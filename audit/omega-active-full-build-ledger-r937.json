@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1036: repair R1035 inherited R443/R444 source contracts by retaining explicit workspace API loaders and fail-closed device fallback; synchronize R126 maximum compiler and R125 dispatch projection and specialist budgets. Historical R922/R925, R126 and R503 authority retained. Candidate only.",
+  "latestGovernedWork": "R1037: one shared R126/R125 scope and topology count policy, explicit AUTO request cap, source hash/type carry, stale preview isolation, runtime plan parity and mandatory cross-engine matrix tests; no extra runtime or Canon authority. Candidate only.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -768,6 +768,11 @@
     {
       "revision": "R1036",
       "conservation": "Restore inherited workspace contracts and reconcile maximum compiler projection and explicit bounded specialist budgets",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1037",
+      "conservation": "Single R126/R125 execution-count policy and source evidence carry",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],

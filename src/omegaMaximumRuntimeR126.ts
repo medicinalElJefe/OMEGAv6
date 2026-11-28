@@ -4,6 +4,7 @@ import {ULTIMATE_DEVELOPMENT_FABRIC_R107,SOURCE_CORPUS_AUTHORITIES_R107} from '.
 import {R123_LAWS,deviceTier,inferIntent,normalizeMetrics,omegaDecision,renderBudget,type LivingMetricPacket,type OmegaDeviceTier,type OmegaProjection} from './livingOmegaRuntimeR123';
 import {R124_SELF_BUILD_LAWS} from './selfBuildRuntimeR124';
 import {R125_LAWS as R125_ACCURACY_LAWS} from './accuracyResidualEngineR125';
+import {chooseAutonomicCountR1037} from './swarm/swarmAutonomicR125.js';
 
 export const R126_RUNTIME='OMEGA_R126_TOTAL_MAXIMUM_BUILD' as const;
 export const R126_RELEASE='R126' as const;
@@ -25,7 +26,7 @@ export type R126ModePolicy='ALL'|'RELEVANT'|'EXPLICIT';
 export type R126ScalePolicy='AUTO'|'SOLO'|'FLOCK'|'TREE'|'PIPELINE'|'CONSENSUS'|'MIRROR'|'FULL';
 export type R126Scope={type:'BODY'|'ORGAN'|'BRANCH'|'CELL';domain?:number;phase?:number;regulation?:number};
 export type R126TruthState='LIVE'|'READY'|'DEGRADED'|'UNAVAILABLE'|'UNPROVEN';
-export type R126EvidencePacket={id:string;summary:string;authority?:string;source?:string};
+export type R126EvidencePacket={id:string;summary:string;authority?:string;source?:string;type?:string;sha256?:string};
 export type R126CompileInput={
  intent:string;
  record?:any;
@@ -58,17 +59,6 @@ const sanitizeScope=(scope:R126Scope|undefined):R126Scope=>{
  return out;
 };
 
-function autoCells(decision:'STAY'|'TURN'|'ESCALATE'){return decision==='STAY'?24:decision==='TURN'?144:288}
-function policyCells(input:R126CompileInput,decision:'STAY'|'TURN'|'ESCALATE',scope:R126Scope){
- if(scope.type==='ORGAN')return 144;
- if(scope.type==='BRANCH')return 12;
- if(scope.type==='CELL')return 1;
- if(input.scalePolicy==='FULL')return 1728;
- const requested=Math.floor(clamp(Number(input.requestedCells??autoCells(decision)),1,1728));
- if(input.allowFullAuto===true)return requested;
- return Math.min(requested,autoCells(decision));
-}
-
 function relevantCanonIds(intent:string,projection:OmegaProjection){
  const t=`${intent} ${projection}`.toLowerCase();
  const hits=CANON_AUTHORITY_STACK.filter(x=>{
@@ -91,7 +81,9 @@ export function compileOmegaMaximumR126(input:R126CompileInput){
  const inferred=inferIntent(intent);
  const projection=(input.requestedProjection??inferred.requestedProjection??'FIELD') as OmegaProjection;
  const scope=sanitizeScope(input.scope);
- const cells=policyCells(input,decision,scope);
+ const scalePolicy=input.scalePolicy??'AUTO';
+ const available=scope.type==='BODY'?1728:scope.type==='ORGAN'?144:scope.type==='BRANCH'?12:1;
+ const cells=chooseAutonomicCountR1037({mode:scalePolicy,requestedCells:input.requestedCells,allowFullAuto:input.allowFullAuto},scope,decision,available);
  const providerTotal=Math.floor(clamp(Number(input.providerBudget??0),0,12));
  const providerReconvergence=providerTotal>0?1:0;
  const providerCells=Math.max(0,providerTotal-providerReconvergence);
@@ -106,13 +98,14 @@ export function compileOmegaMaximumR126(input:R126CompileInput){
  const canonEvaluations=input.record?evaluateCanonAuthorityStack(input.record).filter(x=>canonIds.includes(x.id)):[];
  const tier:OmegaDeviceTier=deviceTier(Number(input.width??1280),input.nativePc===true);
  const render=renderBudget(tier,metrics,true);
- const evidence=(input.evidence??[]).slice(0,16).map((x,i)=>({id:String(x.id||`evidence-${i+1}`).slice(0,120),summary:String(x.summary||'').slice(0,2000),source:String(x.source||'operator').slice(0,300),authority:String(x.authority||'OPERATOR_SUPPLIED_NOT_INDEPENDENTLY_VERIFIED').slice(0,160)}));
+ const evidence=(input.evidence??[]).slice(0,16).map((x,i)=>({id:String(x.id||`evidence-${i+1}`).trim().slice(0,100),type:String(x.type||'OPERATOR_CONTEXT').trim().slice(0,80),sha256:/^[a-f0-9]{64}$/i.test(String(x.sha256||''))?String(x.sha256).toLowerCase():null,summary:String(x.summary||'').trim().slice(0,1200),source:String(x.source||'operator').slice(0,300),authority:String(x.authority||'OPERATOR_SUPPLIED_NOT_INDEPENDENTLY_VERIFIED').trim().slice(0,140)}));
  const requiredCapabilities=unique([...(inferred.requiredCapabilities??[]),projection.toLowerCase(),...R126_SYSTEM_FAMILIES]);
  const sourceModeContract={catalogCount:R21_MODE_AUTHORITY.catalogCount,hostedEvaluationContracts:sourceSummary?.rows.length??20,appliedNow:sourceSummary?.appliedCount??0,exactNow:sourceSummary?.exactCount??0,gatedNow:sourceSummary?.gatedCount??0,policy:modePolicy,allCatalogEntriesInformRouting:modePolicy==='ALL',truthBoundary:R21_MODE_AUTHORITY.boundary};
  const modeContract={source:sourceModeContract,canon:{available:CANON_AUTHORITY_COUNT,selected:canonModes.length,modes:canonModes,evaluations:canonEvaluations},countingRule:ALL_MODES_BOUNDARY.countingRule,truthBoundary:ALL_MODES_BOUNDARY.truthBoundary};
  const execution={scope,detached:scope.type!=='BODY',cells,fullExplicit:input.scalePolicy==='FULL',allowFullAuto:input.allowFullAuto===true,providerBudget:{total:providerTotal,cells:providerCells,reconvergence:providerReconvergence},machineBudget:{genesis:Math.floor(clamp(Number(input.genesisBudget??0),0,2)),optical:Math.floor(clamp(Number(input.opticalBudget??0),0,2))},stages:R126_EXECUTION_STAGES};
+ const executionPayload={intent,mode:scalePolicy,scope,projection,metrics,requestedCells:input.requestedCells,allowFullAuto:input.allowFullAuto===true,providerBudget:providerTotal,genesisBudget:execution.machineBudget.genesis,opticalBudget:execution.machineBudget.optical,reconvergeWithAI:providerReconvergence>0,evidence};
  return{
-  ok:Boolean(intent),schema:'OMEGA_R126_TOTAL_MAXIMUM_PLAN',runtime:R126_RUNTIME,release:R126_RELEASE,intent,projection,deviceTier:tier,decision,metrics,renderBudget:render,
+  executionPayload,ok:Boolean(intent),schema:'OMEGA_R126_TOTAL_MAXIMUM_PLAN',runtime:R126_RUNTIME,release:R126_RELEASE,intent,projection,deviceTier:tier,decision,metrics,renderBudget:render,
   hierarchy:R126_HIERARCHY,scaleAtlas:R126_SCALE_ATLAS,systemFamilies:R126_SYSTEM_FAMILIES,requiredCapabilities,modeContract,execution,
   corpusAuthorities:SOURCE_CORPUS_AUTHORITIES_R107.map(x=>({id:x.id,title:x.title,kind:x.kind,boundary:x.truthBoundary})),
   corpusFabric:ULTIMATE_DEVELOPMENT_FABRIC_R107,evidence,constraints:(input.constraints??[]).slice(0,32).map(x=>String(x).slice(0,800)),accuracyTarget:clamp(Number(input.accuracyTarget??.98),0,1),
