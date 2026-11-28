@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1034: atomic deterministic full-atlas sweep through twelve existing R123 missions, recovery, group cancellation, unique lane coverage digest, studio controls and mandatory hierarchy CI. Prior 10/10 CI did not prove unwired hierarchy regressions.",
+  "latestGovernedWork": "R1035: independently recover status/restoration availability across development, creation and system workspaces; open existing local training/knowledge surface by default in SAI Lab; mandatory R520 desktop/mobile menu destination and instrument-mount census. R1034 exact-head 10/10 CI and full atlas dispatch test confirmed, not production.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -758,6 +758,11 @@
     {
       "revision": "R1034",
       "conservation": "Full atlas sweep, source-bound coordinator return coverage, required hierarchy CI",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1035",
+      "conservation": "Full native route navigation acceptance and independent workspace status availability",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],

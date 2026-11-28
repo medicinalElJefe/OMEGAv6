@@ -124,6 +124,23 @@ async function check(browser,label,viewport){
   await assertHeaderHitboxes(page,label+' after lazy function library loaded');
   if(await page.locator('.o7-native-failure').count())throw new Error(label+': recovered menu route opens broken Atlas');
   if(errors.length)throw new Error(label+': uncaught browser error '+errors.join(' | ').slice(0,1200));
+  for(const route of routeIds){
+   await trigger.click();
+   await pane.waitFor({state:'visible',timeout:15000});
+   await pane.locator('button[data-r520-tab="ROUTES"]').click();
+   await pane.getByRole('combobox',{name:'Filter function group'}).selectOption('ALL');
+   await expandAll();
+   await pane.locator('[data-r520-route="'+route+'"]').getByRole('button').click();
+   await page.waitForFunction(name=>document.querySelector('.o7-main')?.getAttribute('data-native-route')===name,route,{timeout:20000});
+   const host=page.locator('.o7-native-host');
+   await host.locator('[data-omega7-native]').first().waitFor({state:'visible',timeout:35000});
+   const open=host.locator('.o7-open-instrument').first();
+   if(await open.isVisible())await open.click({timeout:10000});
+   await host.locator('.o7-native-surface').first().waitFor({state:'visible',timeout:35000});
+   if(await host.locator('.o7-native-failure').count())throw Error(label+': native workspace failed '+route);
+   if(errors.length)throw Error(label+': uncaught page error at '+route+': '+errors.join(' | ').slice(0,1200));
+  }
+  console.log('R1035 '+label+' ALL 44 NATIVE MENU DESTINATIONS PASS · actual menu click and mounted instrument surface · not external executor acceptance');
   console.log('R520 '+label+' COMPLETE FUNCTION LIBRARY PASS · 44 routes · 72 lineages · 100 historical records · source filters · archived donor disclosure · remembered-name search · real Atlas launch');
  }finally{await context.close()}
 }

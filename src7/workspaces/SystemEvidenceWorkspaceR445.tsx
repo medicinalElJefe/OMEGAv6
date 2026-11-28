@@ -16,6 +16,7 @@ import UniversalQualityControl from '../../src/UniversalQualityControl';
 import SystemAtlasControl from '../../src/SystemAtlasControl';
 import SomaAudioEngine from '../../src/SomaAudioEngine';
 import {api} from '../../src/platformAdapter';
+import {useWorkspaceServiceStatusR1035,WorkspaceServiceNoticeR1035} from './useWorkspaceServiceStatusR1035';
 import {corpusState,decodeAddress,initCorpusPack} from '../../src/corpusRuntime';
 import {sourceBackedModeSummary} from '../../src/sourceBackedModeRuntimeR21';
 import type {Omega7Depth} from '../capabilityRegistry';
@@ -30,11 +31,11 @@ const writeAddress=(n:number)=>{const next=clamp(n);try{localStorage.setItem('om
 
 export default function SystemEvidenceWorkspaceR445({route,onNavigate,onLaunchRecoveredSystem,depth}:Props){
  const[ready,setReady]=useState(false),[error,setError]=useState(''),[address,setAddress]=useState(readAddress),[instrumentOpen,setInstrumentOpen]=useState(depth!=='STANDARD'),[soundOpen,setSoundOpen]=useState(false);
- const[status,setStatus]=useState<any>(null),[restore,setRestore]=useState<any>(null),[uiMode,setUiMode]=useState('AUTO');
+ const {status,restore,errors,retry}=useWorkspaceServiceStatusR1035(api);const[uiMode,setUiMode]=useState('AUTO');
  const [auditRelease,setAuditRelease]=useState<string|null>(null);
  useEffect(()=>setInstrumentOpen(depth!=='STANDARD'),[depth,route]);
  useEffect(()=>{let live=true;initCorpusPack().then(()=>{if(live){setReady(true);setError('')}}).catch(e=>{if(live)setError(e instanceof Error?e.message:String(e))});return()=>{live=false}},[]);
- useEffect(()=>{let live=true;Promise.all([api.get<any>('/api/status'),api.get<any>('/api/restoration')]).then(([s,r])=>{if(live){setStatus(s.data);setRestore(r.data)}}).catch(()=>{});return()=>{live=false}},[]);
+
  useEffect(()=>{const sync=()=>setAddress(current=>{const next=readAddress();return current===next?current:next});const id=window.setInterval(sync,850);window.addEventListener('storage',sync);window.addEventListener('omega7-address-changed',sync as EventListener);return()=>{window.clearInterval(id);window.removeEventListener('storage',sync);window.removeEventListener('omega7-address-changed',sync as EventListener)}},[]);
  const commit=(next:number)=>setAddress(writeAddress(next));
  const record=useMemo(()=>ready?corpusState(address):null,[ready,address]);
@@ -60,6 +61,7 @@ export default function SystemEvidenceWorkspaceR445({route,onNavigate,onLaunchRe
        :'Inspect and operate the system through the accepted authority surfaces without creating a second runtime or hidden state owner.';
 
  return <section className='o7-native-workspace o7-system-evidence-workspace' data-omega7-native='system.evidence' data-route={route} data-address={address}>
+  <WorkspaceServiceNoticeR1035 errors={errors} retry={retry}/>
   <header className='o7-native-head'>
    <div><span>System · Evidence & Authority</span><h1>{route}</h1><p>{plain}</p></div>
    <aside><b>State {record.stateId.toLocaleString()}</b><small>{modeSummary.appliedCount} modes applied · {modeSummary.gatedCount} gated · {record.metrics.decision}</small></aside>

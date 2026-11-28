@@ -8,6 +8,7 @@ import SAISovereignControl from '../../src/SAISovereignControl';
 import IntelligenceFabricPanel from '../../src/IntelligenceFabricPanel';
 import OmegaIntentWorkbenchR85 from '../../src/OmegaIntentWorkbenchR85';
 import {api} from '../../src/platformAdapter';
+import {useWorkspaceServiceStatusR1035,WorkspaceServiceNoticeR1035} from './useWorkspaceServiceStatusR1035';
 import {corpusState,decodeAddress,initCorpusPack} from '../../src/corpusRuntime';
 import {sourceBackedModeSummary} from '../../src/sourceBackedModeRuntimeR21';
 import type {Omega7Depth} from '../capabilityRegistry';
@@ -24,15 +25,15 @@ const readAddress=()=>{try{return clamp(Number(localStorage.getItem('omega.v6.ad
 const writeAddress=(n:number)=>{const next=clamp(n);try{localStorage.setItem('omega.v6.address',String(next));window.dispatchEvent(new CustomEvent('omega7-address-changed',{detail:{address:next}}))}catch{}return next};
 
 export default function DevelopmentComputeWorkspaceR444({route,onNavigate,depth}:Props){
- const[ready,setReady]=useState(false),[error,setError]=useState(''),[address,setAddress]=useState(readAddress),[instrumentOpen,setInstrumentOpen]=useState(depth!=='STANDARD');
- const[status,setStatus]=useState<any>(null),[restore,setRestore]=useState<any>(null);
+ const[ready,setReady]=useState(false),[error,setError]=useState(''),[address,setAddress]=useState(readAddress),[instrumentOpen,setInstrumentOpen]=useState(depth!=='STANDARD'||route==='SAI Lab');
+ const {status,restore,errors,retry}=useWorkspaceServiceStatusR1035(api);
  const[swarmOpen,setSwarmOpen]=useState(false);
  const[organismOpen,setOrganismOpen]=useState(false),[autonomicOpen,setAutonomicOpen]=useState(false);
  const[selfbuild,setSelfbuild]=useState<any>(null),[selfbuildError,setSelfbuildError]=useState('');
  useEffect(()=>{let live=true;fetch('/omega-r170-selfbuild-state.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).then(data=>{if(live)setSelfbuild(data)}).catch(e=>{if(live)setSelfbuildError(String(e))});return()=>{live=false}},[]);
- useEffect(()=>setInstrumentOpen(depth!=='STANDARD'),[depth,route]);
+ useEffect(()=>setInstrumentOpen(depth!=='STANDARD'||route==='SAI Lab'),[depth,route]);
  useEffect(()=>{let live=true;initCorpusPack().then(()=>{if(live){setReady(true);setError('')}}).catch(e=>{if(live)setError(e instanceof Error?e.message:String(e))});return()=>{live=false}},[]);
- useEffect(()=>{let live=true;Promise.all([api.get<any>('/api/status'),api.get<any>('/api/restoration')]).then(([s,r])=>{if(live){setStatus(s.data);setRestore(r.data)}}).catch(()=>{});return()=>{live=false}},[]);
+
  useEffect(()=>{const sync=()=>setAddress(current=>{const next=readAddress();return current===next?current:next});const id=window.setInterval(sync,850);window.addEventListener('storage',sync);window.addEventListener('omega7-address-changed',sync as EventListener);return()=>{window.clearInterval(id);window.removeEventListener('storage',sync);window.removeEventListener('omega7-address-changed',sync as EventListener)}},[]);
  const commit=(next:number)=>setAddress(writeAddress(next));
  const record=useMemo(()=>ready?corpusState(address):null,[ready,address]);
@@ -42,7 +43,7 @@ export default function DevelopmentComputeWorkspaceR444({route,onNavigate,depth}
  if(error)return <section className='o7-native-failure' role='alert'><b>Development runtime is unavailable.</b><p>{error}</p><button onClick={()=>location.reload()}>Retry runtime</button></section>;
  if(!ready||!record||!modeSummary)return <section className='o7-native-loading' role='status' aria-live='polite'>Preparing development and compute state…</section>;
 
- const deviceState=String(status?.hybridLink?.state||'DEVICE_PROOF_REQUIRED');
+ const deviceState=String(status?.hybridLink?.state||(errors.status?'STATUS_UNAVAILABLE':'DEVICE_PROOF_REQUIRED'));
  const selfbuildExhausted=!!selfbuild&&Number(selfbuild.generation)>=Number(selfbuild.maxAutonomousGenerations);
  const plain=route==='Hybrid Link'
   ?'Connect an authorized PC and distinguish browser pairing, authentication, heartbeat proof, and real device execution.'
@@ -59,6 +60,7 @@ export default function DevelopmentComputeWorkspaceR444({route,onNavigate,depth}
    <p>Published capsules: {Array.isArray(selfbuild?.admittedSourceCapsules)?selfbuild.admittedSourceCapsules.join(', '):'not verified'}. These are source generation records, not evidence of a running autonomous developer or a deployed capability.</p>
    <a href='https://github.com/medicinalElJefe/OMEGAv6/actions/workflows/r170-governed-selfbuild.yml' target='_blank' rel='noreferrer'>Inspect governed self-build workflow and actual run results</a>
   </section>
+  <WorkspaceServiceNoticeR1035 errors={errors} retry={retry}/>
   <header className='o7-native-head'>
    <div><span>Develop · Governed Compute</span><h1>{route}</h1><p>{plain}</p></div>
    <aside><b>{route==='Hybrid Link'?deviceState:`State ${record.stateId.toLocaleString()}`}</b><small>{modeSummary.appliedCount} source-backed modes applied · {modeSummary.gatedCount} gated</small></aside>
