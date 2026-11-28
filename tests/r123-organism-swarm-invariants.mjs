@@ -166,3 +166,26 @@ const another=(await(await restartedSweep.fetch(request1031('/atlas-sweeps',swee
 const stopped=(await(await restartedSweep.fetch(request1031('/atlas-sweeps/'+another.id+'/cancel',{}))).json()).sweep;
 assert.equal(stopped.status,'CANCELLED');assert.equal(stopped.cancelled,20736);assert.equal(stopped.coverageVerified,false);
 console.log('R1034 ATLAS SWEEP PASS: atomic admission, restart recovery, all 20,736 real deterministic cell dispatches, complete identity coverage and cancellation');
+
+const {validateHierarchyBranchR1031}=await import('../src/swarm/hierarchyLifecycleR1031.js');
+const {resultDigestR1012}=await import('../src/sphereResultBytesR1012.mjs');
+for(const C of [OmegaSwarmOrganismCoordinator,OmegaSwarmAutonomicCoordinator]){
+ const storage=store1031(),root=new C({storage},env1031);
+ const response=await root.fetch(request1031('/missions',{intent:'full return bytes integrity',mode:'SOLO',laneSlot:5,providerBudget:0}));
+ const id=(await response.json()).mission.id,m=await root.get(id),b=m.queue[0];
+ const raw=(await root.runBranch(m,b)).data;
+ const valid=await validateHierarchyBranchR1031(m,b,raw);assert.ok(valid);
+ const altered=structuredClone(raw);altered.branch.results[0].resultJson=JSON.stringify({kind:'DETERMINISTIC_CELL_ANALYSIS',summary:'tampered'});
+ assert.equal(await validateHierarchyBranchR1031(m,b,altered),null);
+ const spoof=structuredClone(raw);spoof.branch.results[0].summary='forged summary';
+ assert.notEqual((await validateHierarchyBranchR1031(m,b,spoof)).rows[0].summary,'forged summary');
+ await root.alarm();
+ const lane=b.cells[0].lane,key='/missions/'+id+'/lane-result?lane='+lane;
+ const recovered=new C({storage},env1031),payload=await(await recovered.fetch(request1031(key))).json();
+ assert.equal(payload.schema,'OMEGA_HIERARCHY_RESULT_R1038');assert.equal(payload.missionId,id);assert.equal(payload.lane,lane);assert.equal(await resultDigestR1012(payload.resultJson),payload.receipt.resultSha256);
+ const storageKey='hierarchy-return:'+id+':'+b.domain+':'+b.phase,records=await storage.get(storageKey);
+ records[0].resultJson='{}';await storage.put(storageKey,records);
+ assert.equal((await recovered.fetch(request1031(key))).status,409);
+ assert.equal((await recovered.fetch(request1031('/missions/'+id+'/lane-result?lane=20736'))).status,400);
+}
+console.log('R1038 HIERARCHY RESULT BYTES PASS: independent root validation, summary reconstruction, durable result recovery, tamper refusal on both coordinators');

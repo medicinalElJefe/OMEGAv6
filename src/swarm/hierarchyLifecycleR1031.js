@@ -23,6 +23,14 @@ export class HierarchyLifecycleR1031{
   await this.arm();
   await this.storage.put(Object.fromEntries([['mission_ids',[...missions.map(m=>m.id).reverse(),...ids.filter(id=>keep.has(id))]],['sweep:'+group.id,group],...missions.map(m=>['mission:'+m.id,m])]));
  }
+ async commitBatch(owner,m,recordKey,batch,verified){
+  const writes={[recordKey+m.id]:m};
+  for(let i=0;i<batch.length;i++){
+   const b=batch[i],out=verified[i];
+   if(out)writes['hierarchy-return:'+m.id+':'+b.domain+':'+b.phase]=out.rows.filter(x=>x.ok).map(x=>({lane:x.lane,cellId:x.cellId,index:x.index,executor:x.executor,receipt:x.receipt,resultJson:x.resultJson}));
+  }
+  await this.storage.put(writes);return m;
+ }
  async next(owner){for(const id of (await owner.ids()).slice().reverse()){const m=await owner.get(id);if(m&&ACTIVE.has(m.status))return id}return null}
  async alarm(owner){return this.run(async()=>{const id=await this.next(owner);if(!id)return;await this.arm(30000);try{await owner.process(id)}finally{if(await this.next(owner))await this.arm(250)}})}
 }
@@ -45,13 +53,26 @@ export async function validHierarchyCellR1031(data,task){
 export async function validateHierarchyBranchR1031(m,b,data){
  const payload=data?.branch||data,receipt=payload?.receipt,rows=payload?.results;
  if(receipt?.schema!=='OMEGA_BRANCH_RECEIPT_R123'||receipt.missionId!==m.id||receipt.domain!==b.domain||receipt.phase!==b.phase||receipt.cells!==b.cells.length||receipt.canonicalMutation!==false||!Array.isArray(rows)||rows.length!==b.cells.length||!hex(receipt.merkleRoot))return null;
- const seen=new Set(),leaves=[];
- for(const row of rows){const cell=b.cells.find(c=>c.id===row.cellId);if(!cell||seen.has(row.cellId)||row.index!==cell.index||row.lane!==cell.lane||row.executor!==cell.executor||typeof row.ok!=='boolean'||(row.ok&&!hex(row.receiptSha)))return null;seen.add(row.cellId);if(row.ok)leaves.push(row.receiptSha)}
+ const seen=new Set(),leaves=[],verifiedRows=[],contributions=[];
+ for(const row of rows){
+  const cell=b.cells.find(c=>c.id===row.cellId);
+  if(!cell||seen.has(row.cellId)||row.index!==cell.index||row.lane!==cell.lane||row.executor!==cell.executor||typeof row.ok!=='boolean')return null;
+  seen.add(row.cellId);
+  if(!row.ok){verifiedRows.push({...row,receiptSha:null,receipt:null,resultJson:null,summary:'Cell return failed; no payload admitted'});continue}
+  if(!hex(row.receiptSha)||typeof row.resultJson!=='string'||new TextEncoder().encode(row.resultJson).length>65536||row.receipt?.resultSha256!==row.receiptSha)return null;
+  let result;try{result=JSON.parse(row.resultJson)}catch{return null}
+  const task={taskId:m.id+':'+cell.index,missionId:m.id,cellId:cell.id,index:cell.index,lane:cell.lane,executor:cell.executor};
+  if(!await validHierarchyCellR1031({ok:true,result,receipt:row.receipt},task)||await resultDigestR1012(row.resultJson)!==row.receiptSha)return null;
+  const summary=String(result.summary||result.truthBoundary||'').trim();
+  verifiedRows.push({...row,summary:summary.slice(0,900)});
+  leaves.push(row.receiptSha);
+  if(cell.executor==='WORKERS_AI'&&summary)contributions.push({cellId:cell.id,role:cell.profile?.domainRole,summary:summary.slice(0,1400)});
+ }
  if(receipt.completed!==leaves.length||receipt.failed!==rows.length-leaves.length)return null;
  let level=leaves.sort();if(!level.length)level=[await resultDigestR1012('OMEGA_EMPTY_MERKLE_R123')];
  while(level.length>1){const next=[];for(let i=0;i<level.length;i+=2)next.push(await resultDigestR1012(level[i]+'|'+(level[i+1]||level[i])));level=next}
  if(level[0]!==receipt.merkleRoot)return null;
- return {receipt,rows,contributions:Array.isArray(payload.contributions)?payload.contributions.filter(c=>rows.some(row=>row.ok&&row.executor==='WORKERS_AI'&&row.cellId===c.cellId)):[]};
+ return {receipt,rows:verifiedRows,contributions};
 }
 export function accountHierarchyBranchR1031(m,b,verified){
  const receipt=verified?.receipt,ok=receipt?.completed||0,bad=b.cells.length-ok,success=bad===0;
@@ -109,4 +130,17 @@ export async function summarizeAtlasSweepR1034(group,missions){
  let digest=null;
  if(allReturned){leaves.sort((a,b)=>a[0]-b[0]);digest=await resultDigestR1012(JSON.stringify(leaves))}
  return {schema:'OMEGA_ATLAS_SWEEP_R1034',id:group.id,createdAt:group.createdAt,status:invalid?'HELD':active?'RUNNING':paused?'PAUSED':allReturned?'COMPLETE':cancelled?'CANCELLED':timedOut?'TIMED_OUT':'FAILED',total:20736,completed,failed,cancelled,timedOut,interrupted,settled,uniqueDispatchReturns:seen.size,planes,coverageSha256:digest,coverageVerified:allReturned,canonicalMutation:false,authority:'COORDINATOR_REPORTED_DETERMINISTIC_LANE_EXECUTION_NOT_CANON'}
+}
+
+export async function readHierarchyResultR1038(storage,m,params){
+ const value=params.get('lane');
+ if(value===null||!/^\d{1,5}$/.test(value)||Number(value)>=20736)return {status:400,data:{ok:false,code:'INVALID_LANE_ADDRESS'}};
+ const lane=Number(value),entry=(m.laneReturnArchive||[]).find(x=>x.lane===lane);
+ if(!entry||!entry.ok)return {status:404,data:{ok:false,code:'SUCCESSFUL_LANE_RETURN_NOT_FOUND'}};
+ const rows=await storage.get('hierarchy-return:'+m.id+':'+Math.floor(lane/1728)+':'+Math.floor(lane%1728/144));
+ const row=Array.isArray(rows)?rows.find(x=>x.lane===lane):null;
+ if(!row)return {status:404,data:{ok:false,code:'RESULT_BYTES_NOT_RETAINED_LEGACY_RETURN'}};
+ let result;try{result=JSON.parse(row.resultJson)}catch{return {status:409,data:{ok:false,code:'RESULT_BYTES_INVALID'}}}
+ if(row.receipt?.resultSha256!==entry.receiptSha||await resultDigestR1012(row.resultJson)!==entry.receiptSha||!await validHierarchyCellR1031({ok:true,result,receipt:row.receipt},{missionId:m.id,taskId:m.id+':'+Math.floor(lane/12),index:Math.floor(lane/12),lane,cellId:row.cellId,executor:row.executor}))return {status:409,data:{ok:false,code:'RESULT_BYTES_INTEGRITY_MISMATCH'}};
+ return {status:200,data:{ok:true,schema:'OMEGA_HIERARCHY_RESULT_R1038',missionId:m.id,...row,authority:'HASH_VERIFIED_EXECUTION_RETURN_NOT_CANON',canonicalMutation:false}};
 }

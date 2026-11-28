@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1037: one shared R126/R125 scope and topology count policy, explicit AUTO request cap, source hash/type carry, stale preview isolation, runtime plan parity and mandatory cross-engine matrix tests; no extra runtime or Canon authority. Candidate only.",
+  "latestGovernedWork": "R1038: independently validate successful branch payload bytes at root, derive summaries/contributions from verified bytes, atomically persist bounded branch results with mission accounting, recover and independently hash payloads from both existing coordinator UIs. R1037 exact-head 10/10 CI and 192 parity cases confirmed. Candidate only.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -773,6 +773,11 @@
     {
       "revision": "R1037",
       "conservation": "Single R126/R125 execution-count policy and source evidence carry",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1038",
+      "conservation": "Result byte conservation and root digest verification across R123/R125, no new runtime",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],
