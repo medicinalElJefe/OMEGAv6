@@ -1,0 +1,112 @@
+import {resultDigestR1012} from '../sphereResultBytesR1012.mjs';
+const ACTIVE=new Set(['QUEUED','RUNNING']),RETAINED=new Set(['QUEUED','RUNNING','PAUSED']);
+const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+export class HierarchyLifecycleR1031{
+ constructor(storage){this.storage=storage;this.tail=Promise.resolve()}
+ run(action){const result=this.tail.then(action);this.tail=result.catch(()=>{});return result}
+ async arm(delay=100){const now=Date.now()+delay,prior=await this.storage.getAlarm();if(prior===null||prior<=Date.now()||prior>now)await this.storage.setAlarm(now)}
+ async save(owner,m,indexKey,recordKey,admission=false){
+  if(!admission){await this.storage.put(recordKey+m.id,m);return m}
+  const ids=await owner.ids(),live=[],closed=[];
+  for(const id of ids){const row=await owner.get(id);(row&&RETAINED.has(row.status)?live:closed).push(id)}
+  if(live.length>=64)throw Error('HIERARCHY_MISSION_CAPACITY_REACHED');
+  const keep=new Set([...live,...closed.slice(0,63-live.length)]);
+  await this.arm();
+  await this.storage.put({[recordKey+m.id]:m,[indexKey]:[m.id,...ids.filter(id=>keep.has(id))]});
+  return m;
+ }
+ async admitSweep(owner,group,missions){
+  const ids=await owner.ids(),live=[],closed=[];
+  for(const id of ids){const row=await owner.get(id);(row&&RETAINED.has(row.status)?live:closed).push(id)}
+  if(missions.length!==12||live.length+missions.length>64)throw Error('HIERARCHY_MISSION_CAPACITY_REACHED');
+  const keep=new Set([...live,...closed.slice(0,64-live.length-missions.length)]);
+  await this.arm();
+  await this.storage.put(Object.fromEntries([['mission_ids',[...missions.map(m=>m.id).reverse(),...ids.filter(id=>keep.has(id))]],['sweep:'+group.id,group],...missions.map(m=>['mission:'+m.id,m])]));
+ }
+ async next(owner){for(const id of (await owner.ids()).slice().reverse()){const m=await owner.get(id);if(m&&ACTIVE.has(m.status))return id}return null}
+ async alarm(owner){return this.run(async()=>{const id=await this.next(owner);if(!id)return;await this.arm(30000);try{await owner.process(id)}finally{if(await this.next(owner))await this.arm(250)}})}
+}
+export function reserveHierarchyBatchR1031(m,count){
+ const batch=m.queue.splice(0,count);m.inFlightBranches=batch.map(b=>({domain:b.domain,phase:b.phase,count:b.cells.length}));return batch
+}
+export function recoverHierarchyBatchR1031(m){
+ const uncertain=Array.isArray(m.inFlightBranches)?m.inFlightBranches:[];
+ if(uncertain.length){for(const branch of uncertain){m.failedCells+=branch.count;m.failedBranches++;if(m.organ)m.organ.failed[branch.domain]++}
+  m.interruptedBranches=(m.interruptedBranches||0)+uncertain.length;m.interruptedCells=(m.interruptedCells||0)+uncertain.reduce((n,b)=>n+b.count,0);
+  m.inFlightBranches=[];m.activeBranches=0;
+ }
+ const queued=m.queue.reduce((n,b)=>n+b.cells.length,0);
+ return m.completedCells+m.failedCells+queued===m.totalCells&&m.completedBranches+m.failedBranches+m.queue.length===m.totalBranches;
+}
+export async function validHierarchyCellR1031(data,task){
+ const r=data?.receipt,result=data?.result;
+ return data?.ok===true&&r?.schema==='OMEGA_SWARM_CELL_RECEIPT_R121'&&r.taskId===task.taskId&&r.missionId===task.missionId&&r.cellId===task.cellId&&r.index===task.index&&r.lane===task.lane&&r.executor===task.executor&&r.canonicalMutation===false&&hex(r.resultSha256)&&result&&typeof result.kind==='string'&&!['PROVIDER_GATED','SERVICE_GATED','OPTICAL_CHAIN_FAILED'].includes(result.kind)&&result.ok!==false&&await resultDigestR1012(JSON.stringify(result))===r.resultSha256;
+}
+export async function validateHierarchyBranchR1031(m,b,data){
+ const payload=data?.branch||data,receipt=payload?.receipt,rows=payload?.results;
+ if(receipt?.schema!=='OMEGA_BRANCH_RECEIPT_R123'||receipt.missionId!==m.id||receipt.domain!==b.domain||receipt.phase!==b.phase||receipt.cells!==b.cells.length||receipt.canonicalMutation!==false||!Array.isArray(rows)||rows.length!==b.cells.length||!hex(receipt.merkleRoot))return null;
+ const seen=new Set(),leaves=[];
+ for(const row of rows){const cell=b.cells.find(c=>c.id===row.cellId);if(!cell||seen.has(row.cellId)||row.index!==cell.index||row.lane!==cell.lane||row.executor!==cell.executor||typeof row.ok!=='boolean'||(row.ok&&!hex(row.receiptSha)))return null;seen.add(row.cellId);if(row.ok)leaves.push(row.receiptSha)}
+ if(receipt.completed!==leaves.length||receipt.failed!==rows.length-leaves.length)return null;
+ let level=leaves.sort();if(!level.length)level=[await resultDigestR1012('OMEGA_EMPTY_MERKLE_R123')];
+ while(level.length>1){const next=[];for(let i=0;i<level.length;i+=2)next.push(await resultDigestR1012(level[i]+'|'+(level[i+1]||level[i])));level=next}
+ if(level[0]!==receipt.merkleRoot)return null;
+ return {receipt,rows,contributions:Array.isArray(payload.contributions)?payload.contributions.filter(c=>rows.some(row=>row.ok&&row.executor==='WORKERS_AI'&&row.cellId===c.cellId)):[]};
+}
+export function accountHierarchyBranchR1031(m,b,verified){
+ const receipt=verified?.receipt,ok=receipt?.completed||0,bad=b.cells.length-ok,success=bad===0;
+ m.completedCells+=ok;m.failedCells+=bad;m.completedBranches+=success?1:0;m.failedBranches+=success?0:1;
+ if(m.organ){m.organ.completed[b.domain]+=success?1:0;m.organ.failed[b.domain]+=success?0:1}
+ if(receipt)m.branchReceipts.push({...receipt,organ:b.organ});
+ const rows=verified?.rows||b.cells.map(c=>({cellId:c.id,index:c.index,lane:c.lane,executor:c.executor,ok:false,status:502,receiptSha:null,summary:'Branch return unavailable or identity/digest invalid; outcome not admitted'}));
+ if(Array.isArray(m.laneReturnArchive))m.laneReturnArchive.push(...rows.map(x=>({lane:x.lane,ok:x.ok,status:x.status,receiptSha:x.receiptSha??null}))); 
+ m.recentCellReturns=[...rows.map(x=>({cellId:x.cellId,index:x.index,lane:x.lane,executor:x.executor,ok:x.ok,status:x.status,receiptSha:x.receiptSha,summary:String(x.summary||'').slice(0,900)})).reverse(),...(m.recentCellReturns||[])].slice(0,36);
+ m.providerContributions=[...m.providerContributions,...(verified?.contributions||[])].slice(0,24);
+}
+
+/** Settle unstarted work separately from failed or uncertain dispatched work. */
+export function stopHierarchyR1032(m,status,now=Date.now()){
+ if(status!=='CANCELLED'&&status!=='TIMED_OUT')throw Error('INVALID_HIERARCHY_STOP');
+ if(!recoverHierarchyBatchR1031(m)){m.status='FAILED';m.proofState='QUEUE_CONTINUITY_UNPROVED';return m}
+ const cells=m.queue.reduce((n,b)=>n+b.cells.length,0),branches=m.queue.length;
+ if(status==='CANCELLED'){m.cancelledCells=cells;m.cancelledBranches=branches;m.cancelledAt=now}
+ else{m.timedOutCells=cells;m.timedOutBranches=branches}
+ m.queue=[];m.activeBranches=0;m.status=status;m.completedAt=now;m.proofState=status+'_NOT_ADMITTED';
+ if(m.synthesisState==='IN_FLIGHT'){m.synthesisState='OUTCOME_UNKNOWN';m.finalSynthesis={provider:'NOT_CONFIRMED',text:'Interrupted synthesis outcome unknown; not replayed.',authority:'NO_RESULT_FABRICATED'}}
+ return m
+}
+export function hierarchyProgressR1032(m){
+ const settled=m.completedCells+m.failedCells+(m.cancelledCells||0)+(m.timedOutCells||0);
+ return m.totalCells?Math.round(settled/m.totalCells*1000)/10:0
+}
+
+export function laneArchivePageR1033(m,params){
+ const rows=Array.isArray(m.laneReturnArchive)?m.laneReturnArchive:[],rawOffset=Number(params.get('offset')??0),rawLimit=Number(params.get('limit')??144);
+ const offset=Number.isSafeInteger(rawOffset)&&rawOffset>=0?Math.min(rawOffset,rows.length):0,limit=Number.isSafeInteger(rawLimit)?Math.max(1,Math.min(144,rawLimit)):144;
+ const page=rows.slice(offset,offset+limit);
+ return {ok:true,schema:'OMEGA_HIERARCHY_LANE_RETURNS_R1033',missionId:m.id,laneSlot:m.laneSlot??null,status:m.status,total:rows.length,offset,rows:page,nextOffset:offset+page.length<rows.length?offset+page.length:null,archiveAvailable:Array.isArray(m.laneReturnArchive),authority:'COORDINATOR_REPORTED_DISPATCH_RETURNS_NOT_CANON',canonicalMutation:false}
+}
+
+export async function summarizeAtlasSweepR1034(group,missions){
+ if(missions.length!==12||new Set(group.missionIds).size!==12)throw Error('SWEEP_MEMBERSHIP_INVALID');
+ const seen=new Set(),leaves=[],planes=[];
+ let completed=0,failed=0,cancelled=0,timedOut=0,interrupted=0,invalid=false;
+ for(let slot=0;slot<12;slot++){
+  const m=missions[slot];
+  if(!m||m.id!==group.missionIds[slot]||m.sweepId!==group.id||m.laneSlot!==slot||m.totalCells!==1728){invalid=true;continue}
+  completed+=m.completedCells;failed+=m.failedCells;cancelled+=m.cancelledCells||0;timedOut+=m.timedOutCells||0;interrupted+=m.interruptedCells||0;
+  planes.push({slot,missionId:m.id,status:m.status,completed:m.completedCells,failed:m.failedCells,cancelled:m.cancelledCells||0,timedOut:m.timedOutCells||0});
+  let successes=0;
+  for(const row of m.laneReturnArchive||[]){
+   if(!Number.isInteger(row.lane)||row.lane<0||row.lane>=20736||row.lane%12!==slot||seen.has(row.lane)||typeof row.ok!=='boolean'){invalid=true;continue}
+   seen.add(row.lane);
+   if(row.ok){if(!hex(row.receiptSha)){invalid=true;continue}successes++;leaves.push([row.lane,row.receiptSha])}
+  }
+  if(successes!==m.completedCells)invalid=true;
+ }
+ const active=planes.some(p=>ACTIVE.has(p.status)),paused=planes.some(p=>p.status==='PAUSED'),settled=completed+failed+cancelled+timedOut;
+ const allReturned=!invalid&&!active&&!paused&&completed===20736&&settled===20736&&seen.size===20736&&leaves.length===20736&&planes.every(p=>p.status==='COMPLETE');
+ let digest=null;
+ if(allReturned){leaves.sort((a,b)=>a[0]-b[0]);digest=await resultDigestR1012(JSON.stringify(leaves))}
+ return {schema:'OMEGA_ATLAS_SWEEP_R1034',id:group.id,createdAt:group.createdAt,status:invalid?'HELD':active?'RUNNING':paused?'PAUSED':allReturned?'COMPLETE':cancelled?'CANCELLED':timedOut?'TIMED_OUT':'FAILED',total:20736,completed,failed,cancelled,timedOut,interrupted,settled,uniqueDispatchReturns:seen.size,planes,coverageSha256:digest,coverageVerified:allReturned,canonicalMutation:false,authority:'COORDINATOR_REPORTED_DETERMINISTIC_LANE_EXECUTION_NOT_CANON'}
+}

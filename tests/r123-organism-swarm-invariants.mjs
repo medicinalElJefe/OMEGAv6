@@ -62,3 +62,107 @@ assert.ok(ui.includes('LAUNCH ORGANISM'));
 assert.ok(ui.includes('PAUSE')&&ui.includes('RESUME')&&ui.includes('CANCEL')&&ui.includes('REPLAY'));
 assert.ok(convergence.includes('OmegaOrganismR123'));
 console.log('R123 organism swarm invariants PASS · R123 provenance preserved · three SQLite declarative exports live');
+
+const {OmegaSwarmOrganismCoordinator,OmegaSwarmBranch,OmegaSwarmOrgan}=await import('../src/swarm/swarmOrganismR123.js');
+const {OmegaSwarmAutonomicCoordinator}=await import('../src/swarm/swarmAutonomicR125.js');
+const {OmegaSwarmCell}=await import('../src/swarm/swarmCellR121.js');
+const store1031=()=>{const data=new Map();return{alarm:null,async get(k){return structuredClone(data.get(k))},async put(k,v){if(typeof k==='object'){for(const [a,b] of Object.entries(k))data.set(a,structuredClone(b))}else data.set(k,structuredClone(v))},async getAlarm(){return this.alarm},async setAlarm(at){this.alarm=at}}};
+const env1031={};const binding1031=Class=>{const values=new Map();return{idFromName:n=>n,get:id=>{if(!values.has(id))values.set(id,new Class({storage:store1031()},env1031));return values.get(id)}}};
+env1031.OMEGA_SWARM_CELL=binding1031(OmegaSwarmCell);env1031.OMEGA_SWARM_BRANCH=binding1031(OmegaSwarmBranch);env1031.OMEGA_SWARM_ORGAN=binding1031(OmegaSwarmOrgan);
+const request1031=(path,body)=>new Request('https://hierarchy.internal'+path,body===undefined?{}:{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+for(const C of [OmegaSwarmOrganismCoordinator,OmegaSwarmAutonomicCoordinator]){
+ const storage=store1031(),root=new C({storage},env1031),body={intent:'bounded deterministic hierarchy proof',mode:'SOLO',requestedCells:1,scope:{type:'CELL',domain:3,phase:2,regulation:1},providerBudget:0,genesisBudget:0,opticalBudget:0};
+ const savedAlarm=storage.setAlarm;storage.setAlarm=async()=>{throw Error('test alarm failure')};
+ assert.equal((await root.fetch(request1031('/missions',body))).ok,false);assert.equal((await root.ids()).length,0);storage.setAlarm=savedAlarm;
+ const results=await Promise.all([root.fetch(request1031('/missions',body)),root.fetch(request1031('/missions',body))]);assert.ok(results.every(r=>r.status===202));
+ const ids=await Promise.all(results.map(async r=>(await r.json()).mission.id));assert.notEqual(ids[0],ids[1]);
+ const calls=await Promise.all([root.fetch(request1031('/missions/'+ids[0]+'/tick',{})),root.fetch(request1031('/missions/'+ids[0]+'/tick',{}))]);assert.ok(calls.every(r=>r.ok));
+ const done=await root.get(ids[0]);assert.equal(done.status,'COMPLETE');assert.equal(done.completedCells,1);assert.equal(done.failedCells,0);assert.equal(done.recentCellReturns.length,1);assert.match(done.recentCellReturns[0].receiptSha,/^[a-f0-9]{64}$/);
+ await root.alarm();assert.equal((await root.get(ids[1])).status,'COMPLETE');
+ const admission=await root.fetch(request1031('/missions',body)),interrupted=await root.get((await admission.json()).mission.id);
+ const {reserveHierarchyBatchR1031}=await import('../src/swarm/hierarchyLifecycleR1031.js');reserveHierarchyBatchR1031(interrupted,1);interrupted.status='RUNNING';await root.save(interrupted);
+ const restarted=new C({storage},env1031);restarted.runBranch=async()=>{throw Error('must not replay')};
+ await restarted.alarm();const held=await restarted.get(interrupted.id);assert.equal(held.status,'FAILED');assert.equal(held.interruptedCells,1);assert.equal(held.failedCells,1);assert.equal(held.completedCells,0);
+}
+console.log('R1031 HIERARCHY EXECUTION PASS: actual local cell/branch/organ/coordinator execution for both engines, unique admission, alarm failure refusal, serialized ticks, remaining queue progress and interrupted work not replayed.');
+
+const {planAutonomicMissionR125}=await import('../src/swarm/swarmAutonomicR125.js');
+for(const plan of [planOrganismMissionR123,planAutonomicMissionR125]){
+ const p=plan({intent:'build optical convergence',mode:'FULL'});
+ assert.equal(p.budgets.providerTotal,0);assert.equal(p.budgets.genesis,0);assert.equal(p.budgets.optical,0);
+ assert.ok(p.branches.flatMap(b=>b.cells).every(c=>c.executor==='DETERMINISTIC'));
+}
+for(const C of [OmegaSwarmOrganismCoordinator,OmegaSwarmAutonomicCoordinator]){
+ const storage=store1031(),root=new C({storage},env1031),body={intent:'terminal accounting proof',mode:'FULL',scope:{type:'BODY'},providerBudget:0,genesisBudget:0,opticalBudget:0};
+ const admit=async()=>{const response=await root.fetch(request1031('/missions',body));assert.equal(response.status,202);return root.get((await response.json()).mission.id)};
+ const invariant=m=>{
+  assert.equal(m.completedCells+m.failedCells+(m.cancelledCells||0)+(m.timedOutCells||0),m.totalCells);
+  assert.equal(m.completedBranches+m.failedBranches+(m.cancelledBranches||0)+(m.timedOutBranches||0),m.totalBranches);
+  assert.equal(m.queue.length,0);assert.equal(m.activeBranches,0);
+ };
+ const cancelled=await admit();
+ const res=await root.fetch(request1031('/missions/'+cancelled.id+'/cancel',{}));assert.equal(res.status,200);
+ assert.equal((await res.json()).mission.progress,100);
+ const stopped=await root.get(cancelled.id);invariant(stopped);assert.equal(stopped.status,'CANCELLED');assert.equal(stopped.cancelledCells,1728);assert.equal(stopped.failedCells,0);
+ await root.fetch(request1031('/missions/'+cancelled.id+'/cancel',{}));assert.deepEqual(await root.get(cancelled.id),stopped);
+ const expired=await admit();expired.deadlineAt=Date.now()-1;await root.save(expired);
+ root.runBranch=async()=>{throw Error('terminal work must not dispatch')};
+ await root.fetch(request1031('/missions/'+expired.id+'/tick',{}));
+ const timed=await root.get(expired.id);invariant(timed);assert.equal(timed.status,'TIMED_OUT');assert.equal(timed.timedOutCells,1728);
+ const crash=await admit();const {reserveHierarchyBatchR1031}=await import('../src/swarm/hierarchyLifecycleR1031.js');
+ reserveHierarchyBatchR1031(crash,1);crash.status='RUNNING';await root.save(crash);
+ await root.fetch(request1031('/missions/'+crash.id+'/cancel',{}));
+ const recovered=await root.get(crash.id);invariant(recovered);assert.equal(recovered.interruptedCells,12);assert.equal(recovered.failedCells,12);assert.equal(recovered.cancelledCells,1716);
+}
+console.log('R1032 terminal conservation and explicit specialist budget regressions PASS');
+
+const {runCellTaskR121}=await import('../src/swarm/swarmCellR121.js');
+const {decodeCell,capabilityProfile}=await import('../src/swarm/swarmCoreR121.js');
+for(const planner of [planOrganismMissionR123,planAutonomicMissionR125]){
+ const seen=new Set();
+ for(let laneSlot=0;laneSlot<12;laneSlot++){
+  const p=planner({intent:'full lane coverage',mode:'FULL',laneSlot});
+  const cells=p.branches.flatMap(b=>b.cells);assert.equal(cells.length,1728);
+  for(const cell of cells){assert.equal(cell.lane,cell.index*12+laneSlot);assert.ok(!seen.has(cell.lane));seen.add(cell.lane)}
+ }
+ assert.equal(seen.size,20736);assert.throws(()=>planner({intent:'bad lane',laneSlot:12}),/INVALID_LANE_SLOT/);
+}
+for(let index=0;index<1728;index++){
+ const a=decodeCell(index),p=capabilityProfile(a);
+ for(let slot=0;slot<12;slot++){
+  const lane=index*12+slot,out=await runCellTaskR121({}, {intent:'lane computation',executor:'DETERMINISTIC',lane},a,p);
+  assert.equal(out.lane,lane);assert.equal(out.kind,'DETERMINISTIC_CELL_ANALYSIS');
+ }
+}
+for(const C of [OmegaSwarmOrganismCoordinator,OmegaSwarmAutonomicCoordinator]){
+ const storage=store1031(),root=new C({storage},env1031);
+ const res=await root.fetch(request1031('/missions',{intent:'full hierarchy lane plane',mode:'FULL',laneSlot:7,branchConcurrency:12,providerBudget:0,genesisBudget:0,opticalBudget:0}));
+ assert.equal(res.status,202);const id=(await res.json()).mission.id;
+ for(let n=0;n<12;n++)await root.alarm();
+ const done=await root.get(id);assert.equal(done.status,'COMPLETE');assert.equal(done.completedCells,1728);assert.equal(done.completedBranches,144);
+ assert.equal(done.laneReturnArchive.length,1728);const lanes=new Set();
+ for(let offset=0;offset<1728;offset+=144){
+  const result=await root.fetch(request1031('/missions/'+id+'/lane-returns?offset='+offset+'&limit=144')),page=await result.json();
+  assert.equal(page.offset,offset);assert.equal(page.rows.length,144);
+  for(const row of page.rows){assert.equal(row.lane%12,7);assert.equal(row.ok,true);assert.match(row.receiptSha,/^[a-f0-9]{64}$/);assert.ok(!lanes.has(row.lane));lanes.add(row.lane)}
+ }
+ assert.equal(lanes.size,1728);
+}
+console.log('R1033 all 20,736 deterministic lane computations and both full hierarchical lane-plane archive regressions PASS');
+
+const sweepStore=store1031(),sweepRoot=new OmegaSwarmOrganismCoordinator({storage:sweepStore},env1031);
+const sweepBody={intent:'all lane deterministic return',confirmFullAtlas:true,providerBudget:0};
+assert.equal((await sweepRoot.fetch(request1031('/atlas-sweeps',{intent:'no consent'}))).status,400);
+assert.equal((await sweepRoot.fetch(request1031('/atlas-sweeps',{...sweepBody,providerBudget:1}))).status,400);
+const oldPut=sweepStore.put;sweepStore.put=async()=>{throw Error('injected atomic storage failure')};
+assert.equal((await sweepRoot.fetch(request1031('/atlas-sweeps',sweepBody))).status,400);assert.equal((await sweepRoot.ids()).length,0);sweepStore.put=oldPut;
+const admitted=await sweepRoot.fetch(request1031('/atlas-sweeps',sweepBody));assert.equal(admitted.status,202);
+const first=(await admitted.json()).sweep;assert.equal(first.planes.length,12);assert.equal((await sweepRoot.ids()).length,12);
+const restartedSweep=new OmegaSwarmOrganismCoordinator({storage:sweepStore},env1031);
+for(let i=0;i<144;i++)await restartedSweep.alarm();
+const returned=(await(await restartedSweep.fetch(request1031('/atlas-sweeps/'+first.id))).json()).sweep;
+assert.equal(returned.status,'COMPLETE');assert.equal(returned.completed,20736);assert.equal(returned.uniqueDispatchReturns,20736);assert.equal(returned.coverageVerified,true);assert.match(returned.coverageSha256,/^[a-f0-9]{64}$/);
+const another=(await(await restartedSweep.fetch(request1031('/atlas-sweeps',sweepBody))).json()).sweep;
+const stopped=(await(await restartedSweep.fetch(request1031('/atlas-sweeps/'+another.id+'/cancel',{}))).json()).sweep;
+assert.equal(stopped.status,'CANCELLED');assert.equal(stopped.cancelled,20736);assert.equal(stopped.coverageVerified,false);
+console.log('R1034 ATLAS SWEEP PASS: atomic admission, restart recovery, all 20,736 real deterministic cell dispatches, complete identity coverage and cancellation');

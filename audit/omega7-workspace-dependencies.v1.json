@@ -107,7 +107,8 @@
         "./MemoryAnalysisR771",
         "./MemoryRecallR723",
         "./MemoryRecoveryR722",
-        "./SharedArtifactLibraryR864"
+        "./SharedArtifactLibraryR864",
+        "./useWorkspaceServiceStatusR1035"
       ],
       "classification": "STATIC_FIRST_HOP_IMPORTS_ONLY",
       "transitiveClosure": "NOT_AUDITED",
@@ -119,7 +120,9 @@
         "../../src/HybridLinkR32",
         "../../src/HybridRuntimeSnapshotR238",
         "../../src/IntelligenceFabricPanel",
+        "../../src/OmegaAutonomicR125",
         "../../src/OmegaIntentWorkbenchR85",
+        "../../src/OmegaOrganismR123",
         "../../src/OmegaSwarmR121",
         "../../src/SAISovereignControl",
         "../../src/UniversalQualityControl",
@@ -129,7 +132,8 @@
         "../../src/sourceBackedModeRuntimeR21",
         "../SelfBuildTruthR539",
         "../capabilityRegistry",
-        "./OmegaLocalHubPanelR884"
+        "./OmegaLocalHubPanelR884",
+        "./useWorkspaceServiceStatusR1035"
       ],
       "classification": "STATIC_FIRST_HOP_IMPORTS_ONLY",
       "transitiveClosure": "NOT_AUDITED",
@@ -156,7 +160,8 @@
         "./NativeDecisionTruthPanelR681",
         "./OmegaLocalHubPanelR884",
         "./OperationalModesPanelR671",
-        "./OperatorGraphPanelR676"
+        "./OperatorGraphPanelR676",
+        "./useWorkspaceServiceStatusR1035"
       ],
       "classification": "STATIC_FIRST_HOP_IMPORTS_ONLY",
       "transitiveClosure": "NOT_AUDITED",

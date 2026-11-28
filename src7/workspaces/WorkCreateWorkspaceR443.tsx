@@ -7,6 +7,7 @@ import {MemoryRecallR723} from './MemoryRecallR723';
 import MemoryAnalysisR771 from './MemoryAnalysisR771';
 import OmegaIntentWorkbenchR85 from '../../src/OmegaIntentWorkbenchR85';
 import {api} from '../../src/platformAdapter';
+import {useWorkspaceServiceStatusR1035,WorkspaceServiceNoticeR1035} from './useWorkspaceServiceStatusR1035';
 import {corpusState,decodeAddress,evaluateCorpusModes,initCorpusPack} from '../../src/corpusRuntime';
 import type {Omega7Depth} from '../capabilityRegistry';
 
@@ -21,15 +22,16 @@ const clamp=(n:number)=>Math.max(0,Math.min(20735,Number.isFinite(n)?Math.floor(
 const readAddress=()=>{try{return clamp(Number(localStorage.getItem('omega.v6.address')||11498))}catch{return 11498}};
 const writeAddress=(n:number)=>{const next=clamp(n);try{localStorage.setItem('omega.v6.address',String(next));window.dispatchEvent(new CustomEvent('omega7-address-changed',{detail:{address:next}}))}catch{}return next};
 
+const workspaceServicesR1036={status:()=>api.get<any>('/api/status'),restoration:()=>api.get<any>('/api/restoration')};
 export default function WorkCreateWorkspaceR443({route,onNavigate,depth,autoOpen=false}:Props){
- const[ready,setReady]=useState(false),[error,setError]=useState(''),[address,setAddress]=useState(readAddress),[instrumentOpen,setInstrumentOpen]=useState(depth!=='STANDARD'||autoOpen);
- const[status,setStatus]=useState<any>(null),[restore,setRestore]=useState<any>(null),[uiMode,setUiMode]=useState('AUTO');
+ const[ready,setReady]=useState(false),[error,setError]=useState(''),[address,setAddress]=useState(readAddress),[instrumentOpen,setInstrumentOpen]=useState(depth!=='STANDARD'||autoOpen||route==='Render Queue'||route==='Assets');
+ const {status,restore,errors,retry}=useWorkspaceServiceStatusR1035(workspaceServicesR1036);const[uiMode,setUiMode]=useState('AUTO');
  const[soundOpen,setSoundOpen]=useState(false);
  const[studioOpen,setStudioOpen]=useState(false);
  useEffect(()=>{if(route!=='Create')setSoundOpen(false)},[route]);
- useEffect(()=>{setInstrumentOpen(depth!=='STANDARD'||autoOpen)},[depth,route,autoOpen]);
+ useEffect(()=>{setInstrumentOpen(depth!=='STANDARD'||autoOpen||route==='Render Queue'||route==='Assets')},[depth,route,autoOpen]);
  useEffect(()=>{let live=true;initCorpusPack().then(()=>{if(live){setReady(true);setError('')}}).catch(e=>{if(live)setError(e instanceof Error?e.message:String(e))});return()=>{live=false}},[]);
- useEffect(()=>{let live=true;Promise.all([api.get<any>('/api/status'),api.get<any>('/api/restoration')]).then(([s,r])=>{if(live){setStatus(s.data);setRestore(r.data)}}).catch(()=>{});return()=>{live=false}},[]);
+
  useEffect(()=>{const sync=()=>setAddress(current=>{const next=readAddress();return current===next?current:next});const id=window.setInterval(sync,850);window.addEventListener('storage',sync);window.addEventListener('omega7-address-changed',sync as EventListener);return()=>{window.clearInterval(id);window.removeEventListener('storage',sync);window.removeEventListener('omega7-address-changed',sync as EventListener)}},[]);
  const commit=(next:number)=>setAddress(writeAddress(next));
  const record=useMemo(()=>ready?corpusState(address):null,[ready,address]);
@@ -53,6 +55,7 @@ export default function WorkCreateWorkspaceR443({route,onNavigate,depth,autoOpen
       :'Inspect and hash actual selected file bytes without silently promoting them into the corpus, CanonState, Drive, or GitHub authority.';
 
  return <section className='o7-native-workspace o7-work-create-workspace' data-omega7-native='work.create' data-route={route} data-address={address}>
+  <WorkspaceServiceNoticeR1035 errors={errors} retry={retry}/>
   <header className='o7-native-head'>
    <div><span>{route==='Create'||route==='Render Queue'||route==='Assets'?'Create':'Work'} · Continuity</span><h1>{route}</h1><p>{plain}</p></div>
    <aside><b>State {record.stateId.toLocaleString()}</b><small>{record.metrics.decision} · {modeCount} source mode evaluations</small></aside>

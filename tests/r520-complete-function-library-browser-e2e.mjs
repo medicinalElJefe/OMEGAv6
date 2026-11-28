@@ -124,6 +124,23 @@ async function check(browser,label,viewport){
   await assertHeaderHitboxes(page,label+' after lazy function library loaded');
   if(await page.locator('.o7-native-failure').count())throw new Error(label+': recovered menu route opens broken Atlas');
   if(errors.length)throw new Error(label+': uncaught browser error '+errors.join(' | ').slice(0,1200));
+  for(const route of routeIds){
+   await trigger.click();
+   await pane.waitFor({state:'visible',timeout:15000});
+   await pane.locator('button[data-r520-tab="ROUTES"]').click();
+   await pane.getByRole('combobox',{name:'Filter function group'}).selectOption('ALL');
+   await expandAll();
+   await pane.locator('[data-r520-route="'+route+'"]').getByRole('button').click();
+   await page.waitForFunction(name=>document.querySelector('.o7-main')?.getAttribute('data-native-route')===name,route,{timeout:20000});
+   const host=page.locator('.o7-native-host');
+   await host.locator('[data-omega7-native]').first().waitFor({state:'visible',timeout:35000});
+   const open=host.locator('.o7-open-instrument').first();
+   if(await open.isVisible())await open.click({timeout:10000});
+   await host.locator('.o7-native-surface').first().waitFor({state:'visible',timeout:35000});
+   if(await host.locator('.o7-native-failure').count())throw Error(label+': native workspace failed '+route);
+   if(errors.length)throw Error(label+': uncaught page error at '+route+': '+errors.join(' | ').slice(0,1200));
+  }
+  console.log('R1035 '+label+' ALL 44 NATIVE MENU DESTINATIONS PASS · actual menu click and mounted instrument surface · not external executor acceptance');
   console.log('R520 '+label+' COMPLETE FUNCTION LIBRARY PASS · 44 routes · 72 lineages · 100 historical records · source filters · archived donor disclosure · remembered-name search · real Atlas launch');
  }finally{await context.close()}
 }
@@ -195,7 +212,42 @@ async function liveSwarmR1021(browser){
   const selected=await consoleRoot.locator('[data-r1021-mission-status]').getAttribute('data-r1021-mission-id');
   if(selected!==missionId||writes!==0)throw Error('R1021 mobile recovery identity or no-redispatch proof failed');
   console.log('R1021 MOBILE GET-ONLY RECOVERY PASS · '+expectedSha+' · '+missionId);
+  await page.getByRole('button',{name:'Open organism console',exact:true}).click();
+  await page.locator('.r123-organism').waitFor({state:'visible',timeout:25000});
+  await page.locator('[data-r1027-recovery="organism"]').waitFor({state:'visible'});
+  await page.getByRole('button',{name:'Close organism console',exact:true}).click();
+  await page.getByRole('button',{name:'Open autonomic console',exact:true}).click();
+  const autonomic=page.locator('.r125-auto');await autonomic.waitFor({state:'visible',timeout:25000});
+  await page.locator('[data-r1027-recovery="autonomic"]').waitFor({state:'visible'});
+  const planned=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/api/swarm/autonomic/plan',{timeout:25000});
+  await autonomic.getByRole('button',{name:'PREVIEW ROUTE',exact:true}).click();
+  const returned=await planned;if(!returned.ok())throw Error('R1027 live preview rejected '+returned.status());
+  const payload=await returned.json();if(!payload.plan||payload.plan.budgets?.providerTotal!==0)throw Error('R1027 plan lacks explicit zero budget');
+  await autonomic.locator('.r125-plan').waitFor({state:'visible',timeout:15000});
+  console.log('R1027 LIVE ORGANISM/AUTONOMIC ACCESS PASS · original consoles and zero-provider route preview; no mission launch');
  }finally{await mobile.close()}
+}
+async function videoR1029(browser){
+ const context=await browser.newContext({viewport:{width:1440,height:960},acceptDownloads:true});
+ try{
+  const page=await context.newPage();
+  await mockBoundedApis(page);
+  const go=async(route)=>{await page.goto(base+'/?omega7=1&omega7route='+encodeURIComponent(route),{waitUntil:'domcontentloaded',timeout:45000});const panel=page.locator('[data-r1029-video-library]');await panel.waitFor({state:'visible',timeout:35000});return panel};
+  let panel=await go('Render Queue');
+  await panel.getByLabel('Video duration').selectOption('2');
+  await panel.getByRole('button',{name:'Record traversal video',exact:true}).click();
+  const clip=panel.locator('[data-r1029-clip]').first();await clip.waitFor({state:'visible',timeout:25000});
+  const id=await clip.getAttribute('data-r1029-clip');
+  // Reload in another existing route: actual durable video bytes, not a preview-only claim.
+  panel=await go('Assets');
+  const saved=panel.locator('[data-r1029-clip="'+id+'"]');await saved.waitFor({state:'visible',timeout:20000});
+  await saved.getByRole('button',{name:'Play verified video',exact:true}).click();
+  await page.waitForFunction(()=>{const v=document.querySelector('video[aria-label="Verified traversal playback"]');return v&&v.readyState>=1&&v.videoWidth===1280&&v.videoHeight===720},{timeout:15000});
+  const pull=async(name)=>{const pending=page.waitForEvent('download');await saved.getByRole('button',{name,exact:true}).click();const file=await (await pending).path();return readFile(file)};
+  const bytes=await pull('Download WebM'),receipt=JSON.parse((await pull('Download video receipt')).toString('utf8'));
+  if(bytes.length<1000||bytes.subarray(0,4).toString('hex')!=='1a45dfa3'||receipt.sha256!==createHash('sha256').update(bytes).digest('hex')||receipt.bytes!==bytes.length||receipt.sourceAddresses.length!==5||receipt.canonicalMutation!==false)throw Error('R1029 recorded artifact or source receipt mismatch');
+  console.log('R1029 VIDEO PLAYBACK AND BYTE RECOVERY PASS · '+bytes.length+' bytes · '+receipt.sha256+' · browser-local source model');
+ }finally{await context.close()}
 }
 if(expectedSha){
  if(!/^[0-9a-f]{40}$/i.test(expectedSha))throw new Error('R520 expected SHA must be full hexadecimal commit');
@@ -208,6 +260,7 @@ const browser=await chromium.launch({headless:true});
 try{
  await check(browser,'desktop',{width:1440,height:960});
  await check(browser,'mobile',{width:390,height:844});
+ await videoR1029(browser);
  await liveSwarmR1021(browser);
  console.log('R520 ALL FUNCTIONS BROWSER PASS · source inventories are not claims that all historical software executes');
 }finally{await browser.close()}
