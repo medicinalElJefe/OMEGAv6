@@ -54,3 +54,19 @@ export function accountHierarchyBranchR1031(m,b,verified){
  m.recentCellReturns=[...rows.map(x=>({cellId:x.cellId,index:x.index,executor:x.executor,ok:x.ok,status:x.status,receiptSha:x.receiptSha,summary:String(x.summary||'').slice(0,900)})).reverse(),...(m.recentCellReturns||[])].slice(0,36);
  m.providerContributions=[...m.providerContributions,...(verified?.contributions||[])].slice(0,24);
 }
+
+/** Settle unstarted work separately from failed or uncertain dispatched work. */
+export function stopHierarchyR1032(m,status,now=Date.now()){
+ if(status!=='CANCELLED'&&status!=='TIMED_OUT')throw Error('INVALID_HIERARCHY_STOP');
+ if(!recoverHierarchyBatchR1031(m)){m.status='FAILED';m.proofState='QUEUE_CONTINUITY_UNPROVED';return m}
+ const cells=m.queue.reduce((n,b)=>n+b.cells.length,0),branches=m.queue.length;
+ if(status==='CANCELLED'){m.cancelledCells=cells;m.cancelledBranches=branches;m.cancelledAt=now}
+ else{m.timedOutCells=cells;m.timedOutBranches=branches}
+ m.queue=[];m.activeBranches=0;m.status=status;m.completedAt=now;m.proofState=status+'_NOT_ADMITTED';
+ if(m.synthesisState==='IN_FLIGHT'){m.synthesisState='OUTCOME_UNKNOWN';m.finalSynthesis={provider:'NOT_CONFIRMED',text:'Interrupted synthesis outcome unknown; not replayed.',authority:'NO_RESULT_FABRICATED'}}
+ return m
+}
+export function hierarchyProgressR1032(m){
+ const settled=m.completedCells+m.failedCells+(m.cancelledCells||0)+(m.timedOutCells||0);
+ return m.totalCells?Math.round(settled/m.totalCells*1000)/10:0
+}

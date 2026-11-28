@@ -85,3 +85,33 @@ for(const C of [OmegaSwarmOrganismCoordinator,OmegaSwarmAutonomicCoordinator]){
  await restarted.alarm();const held=await restarted.get(interrupted.id);assert.equal(held.status,'FAILED');assert.equal(held.interruptedCells,1);assert.equal(held.failedCells,1);assert.equal(held.completedCells,0);
 }
 console.log('R1031 HIERARCHY EXECUTION PASS: actual local cell/branch/organ/coordinator execution for both engines, unique admission, alarm failure refusal, serialized ticks, remaining queue progress and interrupted work not replayed.');
+
+const {planAutonomicMissionR125}=await import('../src/swarm/swarmAutonomicR125.js');
+for(const plan of [planOrganismMissionR123,planAutonomicMissionR125]){
+ const p=plan({intent:'build optical convergence',mode:'FULL'});
+ assert.equal(p.budgets.providerTotal,0);assert.equal(p.budgets.genesis,0);assert.equal(p.budgets.optical,0);
+ assert.ok(p.branches.flatMap(b=>b.cells).every(c=>c.executor==='DETERMINISTIC'));
+}
+for(const C of [OmegaSwarmOrganismCoordinator,OmegaSwarmAutonomicCoordinator]){
+ const storage=store1031(),root=new C({storage},env1031),body={intent:'terminal accounting proof',mode:'FULL',scope:{type:'BODY'},providerBudget:0,genesisBudget:0,opticalBudget:0};
+ const admit=async()=>{const response=await root.fetch(request1031('/missions',body));assert.equal(response.status,202);return root.get((await response.json()).mission.id)};
+ const invariant=m=>{
+  assert.equal(m.completedCells+m.failedCells+(m.cancelledCells||0)+(m.timedOutCells||0),m.totalCells);
+  assert.equal(m.completedBranches+m.failedBranches+(m.cancelledBranches||0)+(m.timedOutBranches||0),m.totalBranches);
+  assert.equal(m.queue.length,0);assert.equal(m.activeBranches,0);
+ };
+ const cancelled=await admit();
+ const res=await root.fetch(request1031('/missions/'+cancelled.id+'/cancel',{}));assert.equal(res.status,200);
+ assert.equal((await res.json()).mission.progress,100);
+ const stopped=await root.get(cancelled.id);invariant(stopped);assert.equal(stopped.status,'CANCELLED');assert.equal(stopped.cancelledCells,1728);assert.equal(stopped.failedCells,0);
+ await root.fetch(request1031('/missions/'+cancelled.id+'/cancel',{}));assert.deepEqual(await root.get(cancelled.id),stopped);
+ const expired=await admit();expired.deadlineAt=Date.now()-1;await root.save(expired);
+ root.runBranch=async()=>{throw Error('terminal work must not dispatch')};
+ await root.fetch(request1031('/missions/'+expired.id+'/tick',{}));
+ const timed=await root.get(expired.id);invariant(timed);assert.equal(timed.status,'TIMED_OUT');assert.equal(timed.timedOutCells,1728);
+ const crash=await admit();const {reserveHierarchyBatchR1031}=await import('../src/swarm/hierarchyLifecycleR1031.js');
+ reserveHierarchyBatchR1031(crash,1);crash.status='RUNNING';await root.save(crash);
+ await root.fetch(request1031('/missions/'+crash.id+'/cancel',{}));
+ const recovered=await root.get(crash.id);invariant(recovered);assert.equal(recovered.interruptedCells,12);assert.equal(recovered.failedCells,12);assert.equal(recovered.cancelledCells,1716);
+}
+console.log('R1032 terminal conservation and explicit specialist budget regressions PASS');
