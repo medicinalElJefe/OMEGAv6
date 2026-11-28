@@ -1,0 +1,56 @@
+import {resultDigestR1012} from '../sphereResultBytesR1012.mjs';
+const ACTIVE=new Set(['QUEUED','RUNNING']),RETAINED=new Set(['QUEUED','RUNNING','PAUSED']);
+const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+export class HierarchyLifecycleR1031{
+ constructor(storage){this.storage=storage;this.tail=Promise.resolve()}
+ run(action){const result=this.tail.then(action);this.tail=result.catch(()=>{});return result}
+ async arm(delay=100){const now=Date.now()+delay,prior=await this.storage.getAlarm();if(prior===null||prior<=Date.now()||prior>now)await this.storage.setAlarm(now)}
+ async save(owner,m,indexKey,recordKey,admission=false){
+  if(!admission){await this.storage.put(recordKey+m.id,m);return m}
+  const ids=await owner.ids(),live=[],closed=[];
+  for(const id of ids){const row=await owner.get(id);(row&&RETAINED.has(row.status)?live:closed).push(id)}
+  if(live.length>=64)throw Error('HIERARCHY_MISSION_CAPACITY_REACHED');
+  const keep=new Set([...live,...closed.slice(0,63-live.length)]);
+  await this.arm();
+  await this.storage.put({[recordKey+m.id]:m,[indexKey]:[m.id,...ids.filter(id=>keep.has(id))]});
+  return m;
+ }
+ async next(owner){for(const id of (await owner.ids()).slice().reverse()){const m=await owner.get(id);if(m&&ACTIVE.has(m.status))return id}return null}
+ async alarm(owner){return this.run(async()=>{const id=await this.next(owner);if(!id)return;await this.arm(30000);try{await owner.process(id)}finally{if(await this.next(owner))await this.arm(250)}})}
+}
+export function reserveHierarchyBatchR1031(m,count){
+ const batch=m.queue.splice(0,count);m.inFlightBranches=batch.map(b=>({domain:b.domain,phase:b.phase,count:b.cells.length}));return batch
+}
+export function recoverHierarchyBatchR1031(m){
+ const uncertain=Array.isArray(m.inFlightBranches)?m.inFlightBranches:[];
+ if(uncertain.length){for(const branch of uncertain){m.failedCells+=branch.count;m.failedBranches++;if(m.organ)m.organ.failed[branch.domain]++}
+  m.interruptedBranches=(m.interruptedBranches||0)+uncertain.length;m.interruptedCells=(m.interruptedCells||0)+uncertain.reduce((n,b)=>n+b.count,0);
+  m.inFlightBranches=[];m.activeBranches=0;
+ }
+ const queued=m.queue.reduce((n,b)=>n+b.cells.length,0);
+ return m.completedCells+m.failedCells+queued===m.totalCells&&m.completedBranches+m.failedBranches+m.queue.length===m.totalBranches;
+}
+export async function validHierarchyCellR1031(data,task){
+ const r=data?.receipt,result=data?.result;
+ return data?.ok===true&&r?.schema==='OMEGA_SWARM_CELL_RECEIPT_R121'&&r.taskId===task.taskId&&r.missionId===task.missionId&&r.cellId===task.cellId&&r.index===task.index&&r.lane===task.lane&&r.executor===task.executor&&r.canonicalMutation===false&&hex(r.resultSha256)&&result&&typeof result.kind==='string'&&!['PROVIDER_GATED','SERVICE_GATED','OPTICAL_CHAIN_FAILED'].includes(result.kind)&&result.ok!==false&&await resultDigestR1012(JSON.stringify(result))===r.resultSha256;
+}
+export async function validateHierarchyBranchR1031(m,b,data){
+ const payload=data?.branch||data,receipt=payload?.receipt,rows=payload?.results;
+ if(receipt?.schema!=='OMEGA_BRANCH_RECEIPT_R123'||receipt.missionId!==m.id||receipt.domain!==b.domain||receipt.phase!==b.phase||receipt.cells!==b.cells.length||receipt.canonicalMutation!==false||!Array.isArray(rows)||rows.length!==b.cells.length||!hex(receipt.merkleRoot))return null;
+ const seen=new Set(),leaves=[];
+ for(const row of rows){const cell=b.cells.find(c=>c.id===row.cellId);if(!cell||seen.has(row.cellId)||row.index!==cell.index||row.executor!==cell.executor||typeof row.ok!=='boolean'||(row.ok&&!hex(row.receiptSha)))return null;seen.add(row.cellId);if(row.ok)leaves.push(row.receiptSha)}
+ if(receipt.completed!==leaves.length||receipt.failed!==rows.length-leaves.length)return null;
+ let level=leaves.sort();if(!level.length)level=[await resultDigestR1012('OMEGA_EMPTY_MERKLE_R123')];
+ while(level.length>1){const next=[];for(let i=0;i<level.length;i+=2)next.push(await resultDigestR1012(level[i]+'|'+(level[i+1]||level[i])));level=next}
+ if(level[0]!==receipt.merkleRoot)return null;
+ return {receipt,rows,contributions:Array.isArray(payload.contributions)?payload.contributions.filter(c=>rows.some(row=>row.ok&&row.executor==='WORKERS_AI'&&row.cellId===c.cellId)):[]};
+}
+export function accountHierarchyBranchR1031(m,b,verified){
+ const receipt=verified?.receipt,ok=receipt?.completed||0,bad=b.cells.length-ok,success=bad===0;
+ m.completedCells+=ok;m.failedCells+=bad;m.completedBranches+=success?1:0;m.failedBranches+=success?0:1;
+ if(m.organ){m.organ.completed[b.domain]+=success?1:0;m.organ.failed[b.domain]+=success?0:1}
+ if(receipt)m.branchReceipts.push({...receipt,organ:b.organ});
+ const rows=verified?.rows||b.cells.map(c=>({cellId:c.id,index:c.index,executor:c.executor,ok:false,status:502,receiptSha:null,summary:'Branch return unavailable or identity/digest invalid; outcome not admitted'}));
+ m.recentCellReturns=[...rows.map(x=>({cellId:x.cellId,index:x.index,executor:x.executor,ok:x.ok,status:x.status,receiptSha:x.receiptSha,summary:String(x.summary||'').slice(0,900)})).reverse(),...(m.recentCellReturns||[])].slice(0,36);
+ m.providerContributions=[...m.providerContributions,...(verified?.contributions||[])].slice(0,24);
+}
