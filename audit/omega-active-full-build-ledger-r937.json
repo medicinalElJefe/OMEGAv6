@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1031: share durable lifecycle across R123/R125, atomic indexed admission, serialized mutations, oldest active alarm progression, in-flight interruption conservation, validated cell payload and branch Merkle identities, bounded visible result returns and receipt export; explicit zero-default specialist budgets. Candidate only.",
+  "latestGovernedWork": "R1033: explicit lane plane routing in existing R121/R123/R125 planning, lane-bound deterministic result, invalid lane refusal, paginated hierarchical dispatch receipts and UI export; R1032 terminal conservation carried. Candidate only.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -743,6 +743,16 @@
     {
       "revision": "R1031",
       "conservation": "Unified hierarchical execution durability and visible returned results",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1032",
+      "conservation": "Terminal conservation and explicit specialist budgets",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1033",
+      "conservation": "Explicit lane-plane execution and paginated hierarchical dispatch-return archive",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],

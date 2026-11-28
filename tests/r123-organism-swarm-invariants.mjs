@@ -115,3 +115,37 @@ for(const C of [OmegaSwarmOrganismCoordinator,OmegaSwarmAutonomicCoordinator]){
  const recovered=await root.get(crash.id);invariant(recovered);assert.equal(recovered.interruptedCells,12);assert.equal(recovered.failedCells,12);assert.equal(recovered.cancelledCells,1716);
 }
 console.log('R1032 terminal conservation and explicit specialist budget regressions PASS');
+
+const {runCellTaskR121}=await import('../src/swarm/swarmCellR121.js');
+const {decodeCell,capabilityProfile}=await import('../src/swarm/swarmCoreR121.js');
+for(const planner of [planOrganismMissionR123,planAutonomicMissionR125]){
+ const seen=new Set();
+ for(let laneSlot=0;laneSlot<12;laneSlot++){
+  const p=planner({intent:'full lane coverage',mode:'FULL',laneSlot});
+  const cells=p.branches.flatMap(b=>b.cells);assert.equal(cells.length,1728);
+  for(const cell of cells){assert.equal(cell.lane,cell.index*12+laneSlot);assert.ok(!seen.has(cell.lane));seen.add(cell.lane)}
+ }
+ assert.equal(seen.size,20736);assert.throws(()=>planner({intent:'bad lane',laneSlot:12}),/INVALID_LANE_SLOT/);
+}
+for(let index=0;index<1728;index++){
+ const a=decodeCell(index),p=capabilityProfile(a);
+ for(let slot=0;slot<12;slot++){
+  const lane=index*12+slot,out=await runCellTaskR121({}, {intent:'lane computation',executor:'DETERMINISTIC',lane},a,p);
+  assert.equal(out.lane,lane);assert.equal(out.kind,'DETERMINISTIC_CELL_ANALYSIS');
+ }
+}
+for(const C of [OmegaSwarmOrganismCoordinator,OmegaSwarmAutonomicCoordinator]){
+ const storage=store1031(),root=new C({storage},env1031);
+ const res=await root.fetch(request1031('/missions',{intent:'full hierarchy lane plane',mode:'FULL',laneSlot:7,branchConcurrency:12,providerBudget:0,genesisBudget:0,opticalBudget:0}));
+ assert.equal(res.status,202);const id=(await res.json()).mission.id;
+ for(let n=0;n<12;n++)await root.alarm();
+ const done=await root.get(id);assert.equal(done.status,'COMPLETE');assert.equal(done.completedCells,1728);assert.equal(done.completedBranches,144);
+ assert.equal(done.laneReturnArchive.length,1728);const lanes=new Set();
+ for(let offset=0;offset<1728;offset+=144){
+  const result=await root.fetch(request1031('/missions/'+id+'/lane-returns?offset='+offset+'&limit=144')),page=await result.json();
+  assert.equal(page.offset,offset);assert.equal(page.rows.length,144);
+  for(const row of page.rows){assert.equal(row.lane%12,7);assert.equal(row.ok,true);assert.match(row.receiptSha,/^[a-f0-9]{64}$/);assert.ok(!lanes.has(row.lane));lanes.add(row.lane)}
+ }
+ assert.equal(lanes.size,1728);
+}
+console.log('R1033 all 20,736 deterministic lane computations and both full hierarchical lane-plane archive regressions PASS');

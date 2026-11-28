@@ -38,7 +38,7 @@ export async function validateHierarchyBranchR1031(m,b,data){
  const payload=data?.branch||data,receipt=payload?.receipt,rows=payload?.results;
  if(receipt?.schema!=='OMEGA_BRANCH_RECEIPT_R123'||receipt.missionId!==m.id||receipt.domain!==b.domain||receipt.phase!==b.phase||receipt.cells!==b.cells.length||receipt.canonicalMutation!==false||!Array.isArray(rows)||rows.length!==b.cells.length||!hex(receipt.merkleRoot))return null;
  const seen=new Set(),leaves=[];
- for(const row of rows){const cell=b.cells.find(c=>c.id===row.cellId);if(!cell||seen.has(row.cellId)||row.index!==cell.index||row.executor!==cell.executor||typeof row.ok!=='boolean'||(row.ok&&!hex(row.receiptSha)))return null;seen.add(row.cellId);if(row.ok)leaves.push(row.receiptSha)}
+ for(const row of rows){const cell=b.cells.find(c=>c.id===row.cellId);if(!cell||seen.has(row.cellId)||row.index!==cell.index||row.lane!==cell.lane||row.executor!==cell.executor||typeof row.ok!=='boolean'||(row.ok&&!hex(row.receiptSha)))return null;seen.add(row.cellId);if(row.ok)leaves.push(row.receiptSha)}
  if(receipt.completed!==leaves.length||receipt.failed!==rows.length-leaves.length)return null;
  let level=leaves.sort();if(!level.length)level=[await resultDigestR1012('OMEGA_EMPTY_MERKLE_R123')];
  while(level.length>1){const next=[];for(let i=0;i<level.length;i+=2)next.push(await resultDigestR1012(level[i]+'|'+(level[i+1]||level[i])));level=next}
@@ -50,8 +50,9 @@ export function accountHierarchyBranchR1031(m,b,verified){
  m.completedCells+=ok;m.failedCells+=bad;m.completedBranches+=success?1:0;m.failedBranches+=success?0:1;
  if(m.organ){m.organ.completed[b.domain]+=success?1:0;m.organ.failed[b.domain]+=success?0:1}
  if(receipt)m.branchReceipts.push({...receipt,organ:b.organ});
- const rows=verified?.rows||b.cells.map(c=>({cellId:c.id,index:c.index,executor:c.executor,ok:false,status:502,receiptSha:null,summary:'Branch return unavailable or identity/digest invalid; outcome not admitted'}));
- m.recentCellReturns=[...rows.map(x=>({cellId:x.cellId,index:x.index,executor:x.executor,ok:x.ok,status:x.status,receiptSha:x.receiptSha,summary:String(x.summary||'').slice(0,900)})).reverse(),...(m.recentCellReturns||[])].slice(0,36);
+ const rows=verified?.rows||b.cells.map(c=>({cellId:c.id,index:c.index,lane:c.lane,executor:c.executor,ok:false,status:502,receiptSha:null,summary:'Branch return unavailable or identity/digest invalid; outcome not admitted'}));
+ if(Array.isArray(m.laneReturnArchive))m.laneReturnArchive.push(...rows.map(x=>({lane:x.lane,ok:x.ok,status:x.status,receiptSha:x.receiptSha??null}))); 
+ m.recentCellReturns=[...rows.map(x=>({cellId:x.cellId,index:x.index,lane:x.lane,executor:x.executor,ok:x.ok,status:x.status,receiptSha:x.receiptSha,summary:String(x.summary||'').slice(0,900)})).reverse(),...(m.recentCellReturns||[])].slice(0,36);
  m.providerContributions=[...m.providerContributions,...(verified?.contributions||[])].slice(0,24);
 }
 
@@ -69,4 +70,11 @@ export function stopHierarchyR1032(m,status,now=Date.now()){
 export function hierarchyProgressR1032(m){
  const settled=m.completedCells+m.failedCells+(m.cancelledCells||0)+(m.timedOutCells||0);
  return m.totalCells?Math.round(settled/m.totalCells*1000)/10:0
+}
+
+export function laneArchivePageR1033(m,params){
+ const rows=Array.isArray(m.laneReturnArchive)?m.laneReturnArchive:[],rawOffset=Number(params.get('offset')??0),rawLimit=Number(params.get('limit')??144);
+ const offset=Number.isSafeInteger(rawOffset)&&rawOffset>=0?Math.min(rawOffset,rows.length):0,limit=Number.isSafeInteger(rawLimit)?Math.max(1,Math.min(144,rawLimit)):144;
+ const page=rows.slice(offset,offset+limit);
+ return {ok:true,schema:'OMEGA_HIERARCHY_LANE_RETURNS_R1033',missionId:m.id,laneSlot:m.laneSlot??null,status:m.status,total:rows.length,offset,rows:page,nextOffset:offset+page.length<rows.length?offset+page.length:null,archiveAvailable:Array.isArray(m.laneReturnArchive),authority:'COORDINATOR_REPORTED_DISPATCH_RETURNS_NOT_CANON',canonicalMutation:false}
 }
