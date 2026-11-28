@@ -92,7 +92,7 @@ export function compileOmegaMaximumR126(input:R126CompileInput){
  const projection=(input.requestedProjection??inferred.requestedProjection??'FIELD') as OmegaProjection;
  const scope=sanitizeScope(input.scope);
  const cells=policyCells(input,decision,scope);
- const providerTotal=Math.floor(clamp(Number(input.providerBudget??6),0,12));
+ const providerTotal=Math.floor(clamp(Number(input.providerBudget??0),0,12));
  const providerReconvergence=providerTotal>0?1:0;
  const providerCells=Math.max(0,providerTotal-providerReconvergence);
  const modePolicy: R126ModePolicy=input.modePolicy??'ALL';
@@ -106,11 +106,11 @@ export function compileOmegaMaximumR126(input:R126CompileInput){
  const canonEvaluations=input.record?evaluateCanonAuthorityStack(input.record).filter(x=>canonIds.includes(x.id)):[];
  const tier:OmegaDeviceTier=deviceTier(Number(input.width??1280),input.nativePc===true);
  const render=renderBudget(tier,metrics,true);
- const evidence=(input.evidence??[]).slice(0,32).map((x,i)=>({id:String(x.id||`evidence-${i+1}`).slice(0,120),summary:String(x.summary||'').slice(0,2000),source:String(x.source||'operator').slice(0,300),authority:String(x.authority||'OPERATOR_SUPPLIED_NOT_INDEPENDENTLY_VERIFIED').slice(0,160)}));
+ const evidence=(input.evidence??[]).slice(0,16).map((x,i)=>({id:String(x.id||`evidence-${i+1}`).slice(0,120),summary:String(x.summary||'').slice(0,2000),source:String(x.source||'operator').slice(0,300),authority:String(x.authority||'OPERATOR_SUPPLIED_NOT_INDEPENDENTLY_VERIFIED').slice(0,160)}));
  const requiredCapabilities=unique([...(inferred.requiredCapabilities??[]),projection.toLowerCase(),...R126_SYSTEM_FAMILIES]);
  const sourceModeContract={catalogCount:R21_MODE_AUTHORITY.catalogCount,hostedEvaluationContracts:sourceSummary?.rows.length??20,appliedNow:sourceSummary?.appliedCount??0,exactNow:sourceSummary?.exactCount??0,gatedNow:sourceSummary?.gatedCount??0,policy:modePolicy,allCatalogEntriesInformRouting:modePolicy==='ALL',truthBoundary:R21_MODE_AUTHORITY.boundary};
  const modeContract={source:sourceModeContract,canon:{available:CANON_AUTHORITY_COUNT,selected:canonModes.length,modes:canonModes,evaluations:canonEvaluations},countingRule:ALL_MODES_BOUNDARY.countingRule,truthBoundary:ALL_MODES_BOUNDARY.truthBoundary};
- const execution={scope,detached:scope.type!=='BODY',cells,fullExplicit:input.scalePolicy==='FULL',allowFullAuto:input.allowFullAuto===true,providerBudget:{total:providerTotal,cells:providerCells,reconvergence:providerReconvergence},machineBudget:{genesis:Math.floor(clamp(Number(input.genesisBudget??1),0,4)),optical:Math.floor(clamp(Number(input.opticalBudget??1),0,4))},stages:R126_EXECUTION_STAGES};
+ const execution={scope,detached:scope.type!=='BODY',cells,fullExplicit:input.scalePolicy==='FULL',allowFullAuto:input.allowFullAuto===true,providerBudget:{total:providerTotal,cells:providerCells,reconvergence:providerReconvergence},machineBudget:{genesis:Math.floor(clamp(Number(input.genesisBudget??0),0,2)),optical:Math.floor(clamp(Number(input.opticalBudget??0),0,2))},stages:R126_EXECUTION_STAGES};
  return{
   ok:Boolean(intent),schema:'OMEGA_R126_TOTAL_MAXIMUM_PLAN',runtime:R126_RUNTIME,release:R126_RELEASE,intent,projection,deviceTier:tier,decision,metrics,renderBudget:render,
   hierarchy:R126_HIERARCHY,scaleAtlas:R126_SCALE_ATLAS,systemFamilies:R126_SYSTEM_FAMILIES,requiredCapabilities,modeContract,execution,

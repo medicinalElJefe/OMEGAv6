@@ -22,9 +22,10 @@ const clamp=(n:number)=>Math.max(0,Math.min(20735,Number.isFinite(n)?Math.floor(
 const readAddress=()=>{try{return clamp(Number(localStorage.getItem('omega.v6.address')||11498))}catch{return 11498}};
 const writeAddress=(n:number)=>{const next=clamp(n);try{localStorage.setItem('omega.v6.address',String(next));window.dispatchEvent(new CustomEvent('omega7-address-changed',{detail:{address:next}}))}catch{}return next};
 
+const workspaceServicesR1036={status:()=>api.get<any>('/api/status'),restoration:()=>api.get<any>('/api/restoration')};
 export default function WorkCreateWorkspaceR443({route,onNavigate,depth,autoOpen=false}:Props){
  const[ready,setReady]=useState(false),[error,setError]=useState(''),[address,setAddress]=useState(readAddress),[instrumentOpen,setInstrumentOpen]=useState(depth!=='STANDARD'||autoOpen||route==='Render Queue'||route==='Assets');
- const {status,restore,errors,retry}=useWorkspaceServiceStatusR1035(api);const[uiMode,setUiMode]=useState('AUTO');
+ const {status,restore,errors,retry}=useWorkspaceServiceStatusR1035(workspaceServicesR1036);const[uiMode,setUiMode]=useState('AUTO');
  const[soundOpen,setSoundOpen]=useState(false);
  const[studioOpen,setStudioOpen]=useState(false);
  useEffect(()=>{if(route!=='Create')setSoundOpen(false)},[route]);

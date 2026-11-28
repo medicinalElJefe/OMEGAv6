@@ -29,9 +29,10 @@ const clamp=(n:number)=>Math.max(0,Math.min(20735,Number.isFinite(n)?Math.floor(
 const readAddress=()=>{try{return clamp(Number(localStorage.getItem('omega.v6.address')||11498))}catch{return 11498}};
 const writeAddress=(n:number)=>{const next=clamp(n);try{localStorage.setItem('omega.v6.address',String(next));window.dispatchEvent(new CustomEvent('omega7-address-changed',{detail:{address:next}}))}catch{}return next};
 
+const workspaceServicesR1036={status:()=>api.get<any>('/api/status'),restoration:()=>api.get<any>('/api/restoration')};
 export default function SystemEvidenceWorkspaceR445({route,onNavigate,onLaunchRecoveredSystem,depth}:Props){
  const[ready,setReady]=useState(false),[error,setError]=useState(''),[address,setAddress]=useState(readAddress),[instrumentOpen,setInstrumentOpen]=useState(depth!=='STANDARD'),[soundOpen,setSoundOpen]=useState(false);
- const {status,restore,errors,retry}=useWorkspaceServiceStatusR1035(api);const[uiMode,setUiMode]=useState('AUTO');
+ const {status,restore,errors,retry}=useWorkspaceServiceStatusR1035(workspaceServicesR1036);const[uiMode,setUiMode]=useState('AUTO');
  const [auditRelease,setAuditRelease]=useState<string|null>(null);
  useEffect(()=>setInstrumentOpen(depth!=='STANDARD'),[depth,route]);
  useEffect(()=>{let live=true;initCorpusPack().then(()=>{if(live){setReady(true);setError('')}}).catch(e=>{if(live)setError(e instanceof Error?e.message:String(e))});return()=>{live=false}},[]);

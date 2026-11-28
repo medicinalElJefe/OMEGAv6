@@ -24,9 +24,10 @@ const clamp=(n:number)=>Math.max(0,Math.min(20735,Number.isFinite(n)?Math.floor(
 const readAddress=()=>{try{return clamp(Number(localStorage.getItem('omega.v6.address')||11498))}catch{return 11498}};
 const writeAddress=(n:number)=>{const next=clamp(n);try{localStorage.setItem('omega.v6.address',String(next));window.dispatchEvent(new CustomEvent('omega7-address-changed',{detail:{address:next}}))}catch{}return next};
 
+const workspaceServicesR1036={status:()=>api.get<any>('/api/status'),restoration:()=>api.get<any>('/api/restoration')};
 export default function DevelopmentComputeWorkspaceR444({route,onNavigate,depth}:Props){
  const[ready,setReady]=useState(false),[error,setError]=useState(''),[address,setAddress]=useState(readAddress),[instrumentOpen,setInstrumentOpen]=useState(depth!=='STANDARD'||route==='SAI Lab');
- const {status,restore,errors,retry}=useWorkspaceServiceStatusR1035(api);
+ const {status,restore,errors,retry}=useWorkspaceServiceStatusR1035(workspaceServicesR1036);
  const[swarmOpen,setSwarmOpen]=useState(false);
  const[organismOpen,setOrganismOpen]=useState(false),[autonomicOpen,setAutonomicOpen]=useState(false);
  const[selfbuild,setSelfbuild]=useState<any>(null),[selfbuildError,setSelfbuildError]=useState('');
@@ -43,7 +44,7 @@ export default function DevelopmentComputeWorkspaceR444({route,onNavigate,depth}
  if(error)return <section className='o7-native-failure' role='alert'><b>Development runtime is unavailable.</b><p>{error}</p><button onClick={()=>location.reload()}>Retry runtime</button></section>;
  if(!ready||!record||!modeSummary)return <section className='o7-native-loading' role='status' aria-live='polite'>Preparing development and compute state…</section>;
 
- const deviceState=String(status?.hybridLink?.state||(errors.status?'STATUS_UNAVAILABLE':'DEVICE_PROOF_REQUIRED'));
+ const deviceState=String(status?.hybridLink?.state||'DEVICE_PROOF_REQUIRED');
  const selfbuildExhausted=!!selfbuild&&Number(selfbuild.generation)>=Number(selfbuild.maxAutonomousGenerations);
  const plain=route==='Hybrid Link'
   ?'Connect an authorized PC and distinguish browser pairing, authentication, heartbeat proof, and real device execution.'

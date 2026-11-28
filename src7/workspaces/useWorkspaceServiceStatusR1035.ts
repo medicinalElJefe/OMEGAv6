@@ -1,13 +1,12 @@
 import {createElement,useEffect,useState} from 'react';
-type Transport={get<T=unknown>(url:string):Promise<{data:T;status:number;ok:boolean}>};
+type Transport=Record<'status'|'restoration',()=>Promise<{data:unknown;status:number;ok:boolean}>>;
 type ServiceKey='status'|'restoration';
 type Errors=Partial<Record<ServiceKey,string>>;
-const paths:Record<ServiceKey,string>={status:'/api/status',restoration:'/api/restoration'};
 export function useWorkspaceServiceStatusR1035(api:Transport){
  const [status,setStatus]=useState<any>(null),[restore,setRestore]=useState<any>(null),[errors,setErrors]=useState<Errors>({}),[generation,setGeneration]=useState(0);
  useEffect(()=>{let live=true;
   for(const key of ['status','restoration'] as const){
-   void api.get<unknown>(paths[key]).then(result=>{
+   void api[key]().then(result=>{
     if(!result.ok||!result.data||typeof result.data!=='object'||Array.isArray(result.data))throw Error('Invalid service response');
     if(!live)return;
     if(key==='status')setStatus(result.data);else setRestore(result.data);
