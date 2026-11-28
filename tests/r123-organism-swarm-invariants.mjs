@@ -149,3 +149,20 @@ for(const C of [OmegaSwarmOrganismCoordinator,OmegaSwarmAutonomicCoordinator]){
  assert.equal(lanes.size,1728);
 }
 console.log('R1033 all 20,736 deterministic lane computations and both full hierarchical lane-plane archive regressions PASS');
+
+const sweepStore=store1031(),sweepRoot=new OmegaSwarmOrganismCoordinator({storage:sweepStore},env1031);
+const sweepBody={intent:'all lane deterministic return',confirmFullAtlas:true,providerBudget:0};
+assert.equal((await sweepRoot.fetch(request1031('/atlas-sweeps',{intent:'no consent'}))).status,400);
+assert.equal((await sweepRoot.fetch(request1031('/atlas-sweeps',{...sweepBody,providerBudget:1}))).status,400);
+const oldPut=sweepStore.put;sweepStore.put=async()=>{throw Error('injected atomic storage failure')};
+assert.equal((await sweepRoot.fetch(request1031('/atlas-sweeps',sweepBody))).status,400);assert.equal((await sweepRoot.ids()).length,0);sweepStore.put=oldPut;
+const admitted=await sweepRoot.fetch(request1031('/atlas-sweeps',sweepBody));assert.equal(admitted.status,202);
+const first=(await admitted.json()).sweep;assert.equal(first.planes.length,12);assert.equal((await sweepRoot.ids()).length,12);
+const restartedSweep=new OmegaSwarmOrganismCoordinator({storage:sweepStore},env1031);
+for(let i=0;i<144;i++)await restartedSweep.alarm();
+const returned=(await(await restartedSweep.fetch(request1031('/atlas-sweeps/'+first.id))).json()).sweep;
+assert.equal(returned.status,'COMPLETE');assert.equal(returned.completed,20736);assert.equal(returned.uniqueDispatchReturns,20736);assert.equal(returned.coverageVerified,true);assert.match(returned.coverageSha256,/^[a-f0-9]{64}$/);
+const another=(await(await restartedSweep.fetch(request1031('/atlas-sweeps',sweepBody))).json()).sweep;
+const stopped=(await(await restartedSweep.fetch(request1031('/atlas-sweeps/'+another.id+'/cancel',{}))).json()).sweep;
+assert.equal(stopped.status,'CANCELLED');assert.equal(stopped.cancelled,20736);assert.equal(stopped.coverageVerified,false);
+console.log('R1034 ATLAS SWEEP PASS: atomic admission, restart recovery, all 20,736 real deterministic cell dispatches, complete identity coverage and cancellation');

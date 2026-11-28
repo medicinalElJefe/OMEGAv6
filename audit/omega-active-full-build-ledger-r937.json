@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1033: explicit lane plane routing in existing R121/R123/R125 planning, lane-bound deterministic result, invalid lane refusal, paginated hierarchical dispatch receipts and UI export; R1032 terminal conservation carried. Candidate only.",
+  "latestGovernedWork": "R1034: atomic deterministic full-atlas sweep through twelve existing R123 missions, recovery, group cancellation, unique lane coverage digest, studio controls and mandatory hierarchy CI. Prior 10/10 CI did not prove unwired hierarchy regressions.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -753,6 +753,11 @@
     {
       "revision": "R1033",
       "conservation": "Explicit lane-plane execution and paginated hierarchical dispatch-return archive",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1034",
+      "conservation": "Full atlas sweep, source-bound coordinator return coverage, required hierarchy CI",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],
