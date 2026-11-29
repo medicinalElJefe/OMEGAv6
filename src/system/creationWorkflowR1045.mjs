@@ -3,7 +3,7 @@ import {somaWavR1045} from '../somaPacketR1045.mjs';
 export const CREATION_HANDOFF_R1045='omega.r881.sai-handoff';
 const sourceKeys=['continuity','plasticity','contradiction','burden','evidence','scar','rsc','geometry','stability'];
 function sourceRecord(record,address){
- if(record?.address!==address||record.stateId!==address+1||!record.metrics||!sourceKeys.every(k=>typeof record.metrics[k]==='number'&&Number.isFinite(record.metrics[k])))throw Error('SOURCE_PACKET_IDENTITY_OR_METRICS_INVALID');
+ if(!record||!Number.isInteger(address)||address<0||address>=20736||record.address!==address||record.stateId!==address+1||!record.metrics||!sourceKeys.every(k=>typeof record.metrics[k]==='number'&&Number.isFinite(record.metrics[k])))throw Error('SOURCE_PACKET_IDENTITY_OR_METRICS_INVALID');
  return {address,stateId:record.stateId,metrics:Object.fromEntries(sourceKeys.map(k=>[k,record.metrics[k]])),authority:'CURRENT_PACKAGED_PROJECTED_SOURCE_NOT_EMPIRICAL'};
 }
 export async function prepareCreationProjectR1045(storage,session,record,options){
@@ -17,7 +17,7 @@ export async function prepareCreationProjectR1045(storage,session,record,options
  try{session.setItem(CREATION_HANDOFF_R1045,JSON.stringify(handoff))}catch(e){storage.removeItem(key);throw e}
  return handoff;
 }
-export async function readCreationHandoffR1045(storage,session,readRecord){
+export async function readCreationHandoffR1045(storage,session,readRecord,{consume=true}={}){
  const raw=session.getItem(CREATION_HANDOFF_R1045);if(!raw)return null;
  if(raw.length>1024)throw Error('CREATION_HANDOFF_BOUND');
  const h=JSON.parse(raw);
@@ -26,7 +26,8 @@ export async function readCreationHandoffR1045(storage,session,readRecord){
  if(!packet||(await byteReceiptR881(packet)).sha256!==h.packetSha256)throw Error('CREATION_HANDOFF_PROJECT_DIGEST_MISMATCH');
  const scene=await decodeStudioProjectR977(packet);
  if(scene.project!==h.project||scene.address!==h.address||(await byteReceiptR881(sourceRecord(readRecord(h.address),h.address))).sha256!==h.sourceSha256)throw Error('CREATION_HANDOFF_SOURCE_MISMATCH');
- session.removeItem(CREATION_HANDOFF_R1045);return scene;
+ if(session.getItem(CREATION_HANDOFF_R1045)!==raw)throw Error('CREATION_HANDOFF_CHANGED_DURING_VERIFICATION');
+ if(consume)session.removeItem(CREATION_HANDOFF_R1045);return scene;
 }
 const bytes=x=>typeof x==='string'?new TextEncoder().encode(x):x;
 const steps=[['SOURCE',[]],['GEOMETRY',['SOURCE']],['RENDER',['GEOMETRY']],['SOMA',['SOURCE']],['PROJECT',['SOURCE','RENDER']],['RETURN',['RENDER','SOMA','PROJECT']]];

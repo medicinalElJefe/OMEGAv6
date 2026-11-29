@@ -39,6 +39,7 @@ const browser=readFileSync(new URL('./r707-woven-topology-browser-e2e.mjs',impor
 for(const token of ['data-r724-question','data-r724-run','data-r724-source','data-r724-replay','data-r724-export','data-r724-json','data-r724-error','data-r724-boundary'])
  assert.ok(ui.includes(token),'R724 functional UI missing '+token);
 assert.ok(fabric.includes('<GroundedIntelligenceR724 onAddress={onAddress}/>'));
-assert.ok(host.includes('<IntelligenceFabricPanel address={address} onAddress={commit}/>'));
+assert.ok(host.includes('<IntelligenceFabricPanel address={address} onAddress={commit} onNavigate={onNavigate}/>'),'R724 address and navigation ownership must remain in the native host');
+assert.ok(fabric.includes("onNavigate('Create')"),'R1045 must route through the existing host navigation');
 assert.ok(browser.includes('R724 grounded intelligence'));
 console.log('R724 source-grounded composition, stable digest, no-match, tamper/stale refusal, OMEGA7 intelligence integration PASS');

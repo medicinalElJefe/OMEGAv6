@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1045 integrates SAI typed source-bound creative objective with the existing R977 project store, actual R881 renderer and original SOMA packet controls. Explicit local execution returns SVG, full coordinate CSV, optional OBJ, WAV, project and digest-bound ZIP manifest with cancellation and tamper tests. R1044 core full coupled atlas PASS; candidate only. Existing R170→CLOUD-01/R388 handoff retained; production and physical GPU not proven.",
+  "latestGovernedWork": "R1046 repairs R1045 failing R724 host integration assertion while requiring both existing address and new navigation callback, reconciles native workspace import census, preserves pending handoffs through component remount and rejects source mismatch. R1044 core verified including R1043 full coupled atlas. Candidate verification pending.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -813,6 +813,11 @@
     {
       "revision": "R1045",
       "conservation": "A04/P06/P09/P11/P12 integration through existing SAI, Create, R881, R977, SOMA and artifact receipt contracts",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1046",
+      "conservation": "Repair shared R724 assertion and dependency drift; preserve creation handoff across React effect recovery",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],

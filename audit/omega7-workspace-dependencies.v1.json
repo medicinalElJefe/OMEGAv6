@@ -102,6 +102,7 @@
         "../../src/SomaAudioEngine",
         "../../src/corpusRuntime",
         "../../src/platformAdapter",
+        "../../src/system/creationWorkflowR1045.mjs",
         "../capabilityRegistry",
         "./CreationDesignStudioR881",
         "./MemoryAnalysisR771",

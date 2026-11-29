@@ -8,7 +8,9 @@ const storage=map(),session=map(),address=37,record={address,stateId:address+1,m
 const opts={objective:'Recursive shell engraving and SOMA sonification',mode:'dodecahedron',spiral:true};
 await prepareCreationProjectR1045(storage,session,record,opts);
 await assert.rejects(()=>readCreationHandoffR1045(storage,session,()=>({...record,stateId:1})));
-const scene=await readCreationHandoffR1045(storage,session,()=>record);assert.equal(scene.address,address);assert.equal(await readCreationHandoffR1045(storage,session,()=>record),null);
+const preview=await readCreationHandoffR1045(storage,session,()=>record,{consume:false});assert.equal(preview.address,address);assert.deepEqual(await readCreationHandoffR1045(storage,session,()=>record,{consume:false}),preview);
+const scene=await readCreationHandoffR1045(storage,session,()=>record);assert.equal(scene.address,address);assert.deepEqual(scene,preview);assert.equal(await readCreationHandoffR1045(storage,session,()=>record),null);
+await assert.rejects(()=>prepareCreationProjectR1045(storage,session,null,opts),/SOURCE_PACKET_IDENTITY/);
 const points=Array.from({length:20736},(_,i)=>dodecaShellPointR988(i)),options={scene,record,points,renderSvg:svgSource};
 const result=await executeCreationWorkflowR1045(options);
 assert.equal(await verifyCreationBundleR1045(unzipSync(zipSync(result.files,{level:1})),result.manifest),true);
