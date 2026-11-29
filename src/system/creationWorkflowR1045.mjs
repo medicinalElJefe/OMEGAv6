@@ -61,10 +61,16 @@ export async function executeCreationWorkflowR1045({scene:raw,record,points,rend
  files['manifest.json']=bytes(JSON.stringify(manifest,null,2));return {files,manifest};
 }
 export async function verifyCreationBundleR1045(files,manifest){
- if(manifest?.schema!=='OMEGA_SAI_CREATION_RETURN_R1045'||manifest.canonicalMutation!==false||!Array.isArray(manifest.artifacts)||manifest.artifacts.length<5||manifest.artifacts.length>7||JSON.stringify(manifest.stages.map(s=>s.id))!==JSON.stringify(steps.map(s=>s[0])))throw Error('CREATION_MANIFEST_INVALID');
+ if(manifest?.schema!=='OMEGA_SAI_CREATION_RETURN_R1045'||manifest.canonicalMutation!==false||!Array.isArray(manifest.artifacts)||manifest.artifacts.length<6||manifest.artifacts.length>7||!Array.isArray(manifest.stages)||manifest.stages.length!==steps.length||manifest.stages.some((s,i)=>s?.id!==steps[i][0]||s.state!=='RETURNED'||JSON.stringify(s.dependsOn)!==JSON.stringify(steps[i][1])||!(/^[a-f0-9]{64}$/.test(s.receipt||''))))throw Error('CREATION_MANIFEST_INVALID');
  const expected=new Set(['source.json','coordinates.csv','composition.svg','sonification.wav','audio.json','project.json']);
- if(manifest.artifacts.some(r=>r.name==='shells.obj'))expected.add('shells.obj');
+ const scene=await decodeStudioProjectR977(new TextDecoder().decode(files['project.json']));
+ const source=JSON.parse(new TextDecoder().decode(files['source.json'])),normalized=sourceRecord(source,scene.address);
+ if(scene.address!==manifest.address||source.stateId!==manifest.stateId||scene.prompt!==manifest.objective||(await byteReceiptR881(normalized)).sha256!==manifest.sourceSha256||JSON.stringify(source)!==JSON.stringify(normalized))throw Error('CREATION_BUNDLE_SOURCE_IDENTITY_MISMATCH');
+ if(scene.mode==='dodecahedron')expected.add('shells.obj');
  if(Object.keys(files).length!==expected.size+1||manifest.artifacts.length!==expected.size||!files['manifest.json']||JSON.stringify(JSON.parse(new TextDecoder().decode(files['manifest.json'])))!==JSON.stringify(manifest))throw Error('CREATION_BUNDLE_CENSUS_INVALID');
  for(const row of manifest.artifacts){if(!expected.delete(row.name)||!(files[row.name] instanceof Uint8Array))throw Error('CREATION_BUNDLE_ARTIFACT_INVALID');const p=await byteReceiptR881(files[row.name]);if(p.sha256!==row.sha256||p.byteSize!==row.byteSize)throw Error('CREATION_BUNDLE_DIGEST_MISMATCH')}
+ if(expected.size!==0)throw Error('CREATION_BUNDLE_ARTIFACT_MISSING');
+ const replay=somaWavR1045(normalized),audio=JSON.parse(new TextDecoder().decode(files['audio.json']));
+ if(JSON.stringify(audio)!==JSON.stringify(replay.metadata)||JSON.stringify(manifest.audio)!==JSON.stringify(replay.metadata)||(await byteReceiptR881(replay.bytes)).sha256!==(await byteReceiptR881(files['sonification.wav'])).sha256)throw Error('CREATION_BUNDLE_AUDIO_REPLAY_MISMATCH');
  return true;
 }

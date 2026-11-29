@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {zipSync,unzipSync} from 'fflate';
 import {pointFromAddress,svgSource} from '../src7/workspaces/CreationDesignStudioR881';
-import {dodecaShellPointR988} from '../src/system/creationCanonR881.mjs';
+import {byteReceiptR881,dodecaShellPointR988} from '../src/system/creationCanonR881.mjs';
 import {prepareCreationProjectR1045,readCreationHandoffR1045,executeCreationWorkflowR1045,verifyCreationBundleR1045} from '../src/system/creationWorkflowR1045.mjs';
 const map=()=>{const m=new Map<string,string>();return {getItem:(k:string)=>m.get(k)??null,setItem:(k:string,v:string)=>void m.set(k,v),removeItem:(k:string)=>void m.delete(k)}};
 const storage=map(),session=map(),address=37,record={address,stateId:address+1,metrics:{continuity:.8,plasticity:.6,contradiction:.1,burden:.4,evidence:.6,scar:.2,rsc:.4,geometry:.5,stability:.7}};
@@ -18,6 +18,9 @@ assert.equal(result.manifest.stages.length,6);assert.equal(result.manifest.audio
 const bad={...result.files,'sonification.wav':result.files['sonification.wav'].slice()};bad['sonification.wav'][100]^=1;await assert.rejects(()=>verifyCreationBundleR1045(bad,result.manifest));
 await assert.rejects(()=>executeCreationWorkflowR1045({...options,renderSvg:undefined}),/RENDERER_REQUIRED/);
 const controller=new AbortController();controller.abort();await assert.rejects(()=>executeCreationWorkflowR1045({...options,signal:controller.signal}),/CANCELLED/);
+const forgedManifest=structuredClone(result.manifest),forgedFiles={...result.files,'sonification.wav':bad['sonification.wav']};
+const forgedReceipt=await byteReceiptR881(forgedFiles['sonification.wav']);forgedManifest.artifacts.find(r=>r.name==='sonification.wav').sha256=forgedReceipt.sha256;forgedFiles['manifest.json']=new TextEncoder().encode(JSON.stringify(forgedManifest));
+await assert.rejects(()=>verifyCreationBundleR1045(forgedFiles,forgedManifest),/AUDIO_REPLAY_MISMATCH/);
 const badPoints=points.slice();badPoints[0]={...badPoints[0],rowId:1};await assert.rejects(()=>executeCreationWorkflowR1045({...options,points:badPoints}),/GEOMETRY_ADDRESS/);
 const tess=await executeCreationWorkflowR1045({...options,scene:{...scene,mode:'tessellation',spiral:false},points:Array.from({length:20736},(_,i)=>pointFromAddress(i))});assert.equal(tess.manifest.artifacts.some(r=>r.name==='shells.obj'),false);
 console.log('R1045 SAI CREATION WORKFLOW PASS: exact source handoff, existing renderer, all 20,736 coordinates, material invariance, original SOMA PCM, ZIP byte replay and cancellation/refusal');
