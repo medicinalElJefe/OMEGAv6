@@ -1,4 +1,5 @@
-import {replaySourceSphereLaneR1041} from '../sourceSphereLaneR1041.mjs';
+import {decodeCell,capabilityProfile} from './swarmCoreR121.js';
+import {continuationSeedR1042,replaySourceSphereLaneR1041} from '../sourceSphereLaneR1041.mjs';
 import {resultDigestR1012} from '../sphereResultBytesR1012.mjs';
 const ACTIVE=new Set(['QUEUED','RUNNING']),RETAINED=new Set(['QUEUED','RUNNING','PAUSED']);
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
@@ -147,4 +148,39 @@ export async function readHierarchyResultR1038(storage,m,params){
  if(row.receipt?.resultSha256!==entry.receiptSha||await resultDigestR1012(row.resultJson)!==entry.receiptSha||!await validHierarchyCellR1031({ok:true,result,receipt:row.receipt},{missionId:m.id,taskId:m.id+':'+Math.floor(lane/12),index:Math.floor(lane/12),lane,cellId:row.cellId,executor:row.executor}))return {status:409,data:{ok:false,code:'RESULT_BYTES_INTEGRITY_MISMATCH'}};
  if(m.sphereInput==='PROJECTED_SCAR'&&row.executor==='DETERMINISTIC'){try{const p=replaySourceSphereLaneR1041(result.sourceSpherePhase,lane);if(p.source.manifestSha256!==m.sourceManifestSha256)throw Error('SOURCE_MANIFEST_MISMATCH')}catch{return {status:409,data:{ok:false,code:'SOURCE_PHASE_REPLAY_FAILED'}}}}
  return {status:200,data:{ok:true,schema:'OMEGA_HIERARCHY_RESULT_R1038',missionId:m.id,...row,authority:'HASH_VERIFIED_EXECUTION_RETURN_NOT_CANON',canonicalMutation:false}};
+}
+
+/** Exact-membership continuation: no global field mutation, no provider calls. */
+export function canContinueHierarchyR1042(m){
+ return !!m&&m.status==='COMPLETE'&&m.sphereInput==='PROJECTED_SCAR'&&hex(m.sourceManifestSha256)&&hex(m.merkleRoot)&&m.canonicalMutation===false&&m.completedCells===m.totalCells&&m.failedCells===0&&m.totalCells>0&&m.totalCells<=1728&&m.laneReturnArchive?.length===m.totalCells&&m.laneReturnArchive.every(row=>row.ok&&hex(row.receiptSha))&&['providerTotal','genesis','optical'].every(k=>m.budgets?.[k]===0)&&Number.isInteger(m.continuationDepth??0)&&(m.continuationDepth??0)<64;
+}
+export async function continueHierarchyR1042(owner,prior){
+ if(!canContinueHierarchyR1042(prior))throw Error('COMPLETE_DETERMINISTIC_PROJECTED_MISSION_REQUIRED');
+ const seen=new Set(),map=new Map();
+ for(const row of prior.laneReturnArchive){
+  if(!Number.isInteger(row.lane)||row.lane<0||row.lane>=20736||seen.has(row.lane)||seen.has('cell:'+Math.floor(row.lane/12)))throw Error('PARENT_LANE_MEMBERSHIP_INVALID');
+  seen.add(row.lane);seen.add('cell:'+Math.floor(row.lane/12));
+  const index=Math.floor(row.lane/12),address=decodeCell(index),profile=capabilityProfile(address),key=address.domain+':'+address.phase;
+  if(!map.has(key))map.set(key,{key,domain:address.domain,phase:address.phase,organ:profile.domainRole,cells:[]});
+  map.get(key).cells.push({index,address,id:profile.cellId,profile,lane:row.lane,executor:'DETERMINISTIC',providerEligible:false});
+ }
+ const queue=[...map.values()].sort((a,b)=>a.domain-b.domain||a.phase-b.phase),now=Date.now(),isOrganism=prior.schema==='OMEGA_ORGANISM_MISSION_R123';
+ if(!isOrganism&&prior.schema!=='OMEGA_AUTONOMIC_MISSION_R125')throw Error('PARENT_RUNTIME_INVALID');
+ const m={schema:prior.schema,runtimeRevision:prior.runtimeRevision,id:(isOrganism?'organism_':'auto_')+crypto.randomUUID(),status:'QUEUED',intent:prior.intent,laneSlot:prior.laneSlot??null,sphereInput:'PROJECTED_SCAR',sourceManifestSha256:prior.sourceManifestSha256,continuationOf:prior.id,continuationParentRoot:prior.merkleRoot,continuationDepth:(prior.continuationDepth??0)+1,laneReturnArchive:[],createdAt:now,deadlineAt:now+1800000,totalCells:prior.totalCells,totalBranches:queue.length,completedCells:0,failedCells:0,completedBranches:0,failedBranches:0,queue,activeBranches:0,branchConcurrency:prior.branchConcurrency,maxDeterministicRetries:prior.maxDeterministicRetries,evidence:prior.evidence,budgets:{providerTotal:0,providerCells:0,reconvergence:0,genesis:0,optical:0},providerContributions:[],branchReceipts:[],proofState:'QUEUED_NOT_ADMITTED',canonicalMutation:false,...(isOrganism?{mode:prior.mode,seed:prior.seed,authority:prior.authority,organ:{target:Array.from({length:12},(_,d)=>queue.filter(b=>b.domain===d).length),completed:Array(12).fill(0),failed:Array(12).fill(0)}}:{projection:prior.projection,decision:prior.decision,metrics:prior.metrics,scope:prior.scope,detached:prior.detached,buildCapsule:null})};
+ await owner.save(m,true);return m;
+}
+export async function loadContinuationBranchR1042(owner,m,b,parent){
+ if(!parent||parent.id!==m.continuationOf||!canContinueHierarchyR1042(parent)||parent.merkleRoot!==m.continuationParentRoot||parent.sourceManifestSha256!==m.sourceManifestSha256||m.continuationDepth!==(parent.continuationDepth??0)+1)throw Error('CONTINUATION_PARENT_INVALID');
+ const saved=await owner.storage.get('hierarchy-return:'+parent.id+':'+b.domain+':'+b.phase);
+ if(!Array.isArray(saved))throw Error('CONTINUATION_PARENT_BYTES_MISSING');
+ for(const cell of b.cells){
+  const row=saved.find(x=>x.lane===cell.lane),entry=parent.laneReturnArchive.find(x=>x.lane===cell.lane);
+  if(!row||!entry?.ok||row.executor!=='DETERMINISTIC'||row.cellId!==cell.id||row.receipt?.resultSha256!==entry.receiptSha||await resultDigestR1012(row.resultJson)!==entry.receiptSha)throw Error('CONTINUATION_PARENT_RESULT_INVALID');
+  const result=JSON.parse(row.resultJson);
+  if(!await validHierarchyCellR1031({ok:true,result,receipt:row.receipt},{missionId:parent.id,taskId:parent.id+':'+cell.index,index:cell.index,lane:cell.lane,cellId:cell.id,executor:'DETERMINISTIC'}))throw Error('CONTINUATION_PARENT_RECEIPT_INVALID');
+  const p=replaySourceSphereLaneR1041(result.sourceSpherePhase,cell.lane);
+  if(p.source.manifestSha256!==m.sourceManifestSha256||(p.source.generation??0)!==(parent.continuationDepth??0))throw Error('CONTINUATION_SOURCE_MISMATCH');
+  if(parent.continuationOf&&p.source.parentMissionId!==parent.continuationOf)throw Error('CONTINUATION_PARENT_LINEAGE_INVALID');
+  cell.sourcePhase=continuationSeedR1042(p,cell.lane,parent.id,entry.receiptSha,m.continuationDepth);
+ }
 }

@@ -229,3 +229,27 @@ for(const C of [OmegaSwarmOrganismCoordinator,OmegaSwarmAutonomicCoordinator]){
  const unavailable=new C({storage:store1031()},env1031);assert.equal((await unavailable.fetch(request1031('/missions',{intent:'refuse missing source',mode:'SOLO',sphereInput:'PROJECTED_SCAR'}))).status,400);
 }
 console.log('R1041 SOURCE SPHERE PASS: digest-bound projected scar source, numerical replay, both coordinator paths and absent-source refusal');
+
+for(const C of [OmegaSwarmOrganismCoordinator,OmegaSwarmAutonomicCoordinator]){
+ const storage=store1031(),env={...env1031,ASSETS:sourceAssets},root=new C({storage},env);
+ const admission=await root.fetch(request1031('/missions',{intent:'continued projected states',mode:'SOLO',laneSlot:8,providerBudget:0,sphereInput:'PROJECTED_SCAR'}));
+ const first=(await admission.json()).mission;
+ assert.equal((await root.fetch(request1031('/missions/'+first.id+'/continue',{}))).status,400);
+ await root.alarm();const parent=await root.get(first.id),lane=parent.laneReturnArchive[0].lane,read=async(coordinator,id)=>(await(await coordinator.fetch(request1031('/missions/'+id+'/lane-result?lane='+lane))).json());
+ const firstReturn=await read(root,first.id),original=JSON.parse(firstReturn.resultJson).sourceSpherePhase;
+ let prior=first.id,previous=original;
+ // Resume entirely from saved state even with release assets unavailable.
+ const resumed=new C({storage},env1031);
+ for(let generation=1;generation<=3;generation++){
+  const response=await resumed.fetch(request1031('/missions/'+prior+'/continue',{}));assert.equal(response.status,202);
+  const next=(await response.json()).mission;assert.equal(next.continuationOf,prior);assert.equal(next.continuationDepth,generation);assert.equal(next.totalCells,1);
+  await resumed.alarm();const done=await resumed.get(next.id);assert.equal(done.completedCells,1);assert.equal(done.laneReturnArchive[0].lane,lane);
+  const payload=await read(resumed,next.id),result=JSON.parse(payload.resultJson).sourceSpherePhase;
+  assert.equal(result.before,previous.after);assert.equal(result.neighborBefore,previous.neighborAfter);assert.equal(result.source.parentMissionId,prior);assert.equal(result.source.generation,generation);assert.ok(Math.abs(result.residual)<=1e-12);
+  const transfer=await decodeHierarchyTransferR1039(await encodeHierarchyTransferR1039(payload));assert.deepEqual(transfer.sourceReplay,result);
+  previous=result;prior=next.id;
+ }
+ const broken=await resumed.get(prior),key='hierarchy-return:'+prior+':'+Math.floor(lane/1728)+':'+Math.floor(lane%1728/144),rows=await storage.get(key);rows[0].resultJson='{}';await storage.put(key,rows);
+ const rejected=await resumed.fetch(request1031('/missions/'+prior+'/continue',{}));assert.equal(rejected.status,202);const child=(await rejected.json()).mission;await resumed.alarm();assert.equal((await resumed.get(child.id)).completedCells,0);
+}
+console.log('R1042 PERSISTED SPHERE CONTINUITY PASS: exact-address restart, three generations, no source fetch, portable replay and corrupt-parent refusal');

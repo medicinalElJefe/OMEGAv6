@@ -27,9 +27,10 @@ export async function sourceReader(assets){
  const cached=new Map();
  const region=async i=>{
   if(!Number.isInteger(i)||i<0||i>=144)throw Error('SAI_SOURCE_REGION_INVALID');
-  if(!cached.has(i)){const expected=m.regions[i],part=await readAsset(assets,expected.file,524288),v=part.value;
+  if(!cached.has(i)){const pending=(async()=>{const expected=m.regions[i],part=await readAsset(assets,expected.file,524288),v=part.value;
    if(part.sha256!==expected.sha256||part.bytes!==expected.bytes||v?.schema!=='OMEGA_SAI_PROJECTED_REGION_V1'||v.region!==i||!Array.isArray(v.rows)||v.rows.length!==144)throw Error('SAI_SOURCE_REGION_DIGEST_MISMATCH');
-   v.rows.forEach((row,j)=>validateRow(row,i*144+j));cached.set(i,v.rows);
+   v.rows.forEach((row,j)=>validateRow(row,i*144+j));return v.rows;})();cached.set(i,pending);
+   pending.catch(()=>{if(cached.get(i)===pending)cached.delete(i)});
   }
   return cached.get(i);
  };

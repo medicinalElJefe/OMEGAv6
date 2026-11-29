@@ -11,8 +11,8 @@ export async function sourceLaneSeedR1041(reader,lane){
  computeSourceSphereLaneR1041(seed,lane);return seed;
 }
 export function computeSourceSphereLaneR1041(seed,lane){
- if(!Number.isSafeInteger(lane)||lane<0||lane>=20736||seed?.schema!=='OMEGA_SPHERE_SOURCE_SEED_R1041'||seed.lane!==lane||seed.neighbor!==phaseNeighborR919(lane,lane%12)||!hex(seed.manifestSha256)||!hex(seed.regionSha256)||!hex(seed.neighborRegionSha256)||!unit(seed.value)||!unit(seed.neighborValue)||seed.authority!=='RELEASE_PROJECTED_SCAR_NOT_EMPIRICAL'||(seed.neighbor===lane&&seed.value!==seed.neighborValue))throw Error('SOURCE_PHASE_SEED_INVALID');
- const source={schema:seed.schema,lane,neighbor:seed.neighbor,manifestSha256:seed.manifestSha256,regionSha256:seed.regionSha256,neighborRegionSha256:seed.neighborRegionSha256,value:seed.value,neighborValue:seed.neighborValue,authority:seed.authority};
+ if(!Number.isSafeInteger(lane)||lane<0||lane>=20736||!['OMEGA_SPHERE_SOURCE_SEED_R1041','OMEGA_SPHERE_CONTINUATION_SEED_R1042'].includes(seed?.schema)||seed.lane!==lane||seed.neighbor!==phaseNeighborR919(lane,lane%12)||!hex(seed.manifestSha256)||!hex(seed.regionSha256)||!hex(seed.neighborRegionSha256)||!unit(seed.value)||!unit(seed.neighborValue)||(seed.schema==='OMEGA_SPHERE_SOURCE_SEED_R1041'?seed.authority!=='RELEASE_PROJECTED_SCAR_NOT_EMPIRICAL':seed.authority!=='PERSISTED_PROJECTED_MODEL_STATE_NOT_EMPIRICAL'||!/^((organism|auto)_[a-f0-9-]{36})$/.test(seed.parentMissionId)||!hex(seed.parentResultSha256)||!Number.isInteger(seed.generation)||seed.generation<1||seed.generation>64)||(seed.neighbor===lane&&seed.value!==seed.neighborValue))throw Error('SOURCE_PHASE_SEED_INVALID');
+ const source={schema:seed.schema,lane,neighbor:seed.neighbor,manifestSha256:seed.manifestSha256,regionSha256:seed.regionSha256,neighborRegionSha256:seed.neighborRegionSha256,value:seed.value,neighborValue:seed.neighborValue,authority:seed.authority,...(seed.schema==='OMEGA_SPHERE_CONTINUATION_SEED_R1042'?{parentMissionId:seed.parentMissionId,parentResultSha256:seed.parentResultSha256,generation:seed.generation}:{})};
  const agent=agentId(0,lane),fabric=createFabric(),a=getAgent(fabric,agent);
  a.values.set(lane,source.value);a.values.set(source.neighbor,source.neighborValue);
  const phase=lane%12,sample=phaseSampleR918(fabric,agent,lane,phase),weight=sample.turn===0?0:.25;
@@ -25,4 +25,11 @@ export function replaySourceSphereLaneR1041(packet,lane,expectedSeed){
  const expected=computeSourceSphereLaneR1041(expectedSeed??packet?.source,lane);
  if(JSON.stringify(packet)!==JSON.stringify(expected))throw Error('SOURCE_PHASE_REPLAY_MISMATCH');
  return expected;
+}
+
+export function continuationSeedR1042(previous,lane,parentMissionId,parentResultSha256,generation){
+ const p=replaySourceSphereLaneR1041(previous,lane);
+ if(generation!==(p.source.generation??0)+1)throw Error('SOURCE_GENERATION_MISMATCH');
+ const seed={...p.source,schema:'OMEGA_SPHERE_CONTINUATION_SEED_R1042',value:p.after,neighborValue:p.neighborAfter,authority:'PERSISTED_PROJECTED_MODEL_STATE_NOT_EMPIRICAL',parentMissionId,parentResultSha256,generation};
+ computeSourceSphereLaneR1041(seed,lane);return seed;
 }
