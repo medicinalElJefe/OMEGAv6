@@ -286,6 +286,14 @@ const {decodeAtlasOutputR1051,atlasOutputPixelR1051}=await import('../src/atlasC
 const outputResponse=await restoredRoot.fetch(request1031('/atlas-sweeps/'+coupled.id+'/output'));assert.equal(outputResponse.status,200);const output=(await outputResponse.json()).output,replayed=await decodeAtlasOutputR1051(JSON.stringify(output));assert.equal(replayed.coverageSha256,continued.coverageSha256);assert.equal(replayed.input.sweepId,coupled.id);
 for(const plane of continued.planes){const m=await restoredRoot.get(plane.missionId);for(const row of m.laneReturnArchive){assert.equal(atlasOutputPixelR1051(replayed,row.lane),row.projectedAfter);assert.equal(replayed.receiptShas[row.lane],row.receiptSha)}}
 const forgedOutput=structuredClone(output);forgedOutput.values[37]=forgedOutput.values[37]===0?1:0;const {outputSha256:priorOutputHash,...outputBody}=forgedOutput;forgedOutput.outputSha256=await resultDigestR1012(JSON.stringify(outputBody));await assert.rejects(()=>decodeAtlasOutputR1051(JSON.stringify(forgedOutput)),/ATLAS_OUTPUT_LANE_REPLAY_MISMATCH/);
+// Run the original Hub and Python sparse operator with the exact JavaScript
+// coordinator's output, not a second hand-authored numerical fixture.
+const {spawnSync}=await import('node:child_process');
+const local=spawnSync(process.platform==='win32'?'python':'python3',['tests/r1059-cloud-local-atlas-e2e.py'],{input:JSON.stringify(output),encoding:'utf8',timeout:120000,maxBuffer:1024*1024});
+assert.equal(local.error,undefined,local.error?.message);
+assert.equal(local.status,0,local.stdout+'\n'+local.stderr);
+assert.match(local.stdout,/R1059 CLOUD LOCAL EXACT RETURN PASS/);
+console.log(local.stdout.trim());
 console.log('R1051 COMPLETED ATLAS OUTPUT PASS: 20,736 actual returned values and ordered receipts, full numerical replay, premature and rehashed forgery refusal');
 console.log('R1050 COUPLED FIELD TRANSFER PASS: durable parent coverage, complete 20,736-value offline replay and rehashed numerical forgery refusal');
 console.log('R1043 FULL COUPLED ATLAS PASS: 20,736 projected returns, 82,944 periodic edges, atomic idempotent successor, offline restart and another 20,736 real lane executions');

@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1058 targets the sole R1057 failing job: omega7-user-parity locator.selectOption timed out waiting for exact Mode label, after all 44 native destinations on both viewports and video byte recovery passed. Core verify, Windows portability/native repair, and eight of nine workflows passed. Explicit accessible combobox name on actual studio mode control; test uses role and name, checks selected mode and actual recovered editable slider after reopening. Original JSON/manifest, ZIP byte, storage and navigation assertions retained. Candidate only.",
+  "latestGovernedWork": "R1059 continues from merged R1058 exact main a38704f8351230e1b92a3075f5761b8fbcd382bc, nine PR workflows passed, main push release proof in progress. Original R1051 compact wire bytes now independently check output, transfer and field SHA-256 in Python before numeric replay; old R1052 receipt shape retained, so successful earlier authentic export digests remain replay-compatible. Actual existing R123 test coordinator output passed directly to Python Hub via stdin regression: persisted replay→CSV→restart→SVG with no network or simulated device. Synthetic fixture now hashes actual nested envelopes; nested hash tamper refused. Candidate only; not native GPU acceptance.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -878,6 +878,11 @@
     {
       "revision": "R1058",
       "conservation": "Repair accessible Studio mode selection and preserve full R520 edited-world recovery acceptance",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1059",
+      "conservation": "Actual JavaScript coordinator to Python Hub end-to-end regression and exact original envelope byte integrity without changing prior result schema",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],

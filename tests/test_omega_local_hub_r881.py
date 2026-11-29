@@ -44,6 +44,11 @@ class LocalHubTests(unittest.TestCase):
         packet={"schema":"OMEGA_ATLAS_OUTPUT_R1051","input":transfer,"coverageSha256":coverage,"receiptShas":shas,"values":returned,"canonicalMutation":False,"authority":"COORDINATOR_RETURNED_PROJECTED_FIELD_NUMERIC_REPLAY_NOT_AUTHENTICATED","outputSha256":"a"*64}
         path=self.root/"data"/"atlas.json"
         def run(expected=None):
+            def digest(value):
+                return hashlib.sha256(json.dumps(value,separators=(",",":")).encode()).hexdigest()
+            transfer["fieldSha256"]=digest(field)
+            transfer["transferSha256"]=digest({k:v for k,v in transfer.items() if k!="transferSha256"})
+            packet["outputSha256"]=digest({k:v for k,v in packet.items() if k!="outputSha256"})
             raw=json.dumps(packet,separators=(",",":")).encode()
             path.write_bytes(raw)
             job=self.hub.enqueue("SPHERE_ATLAS_OUTPUT_REPLAY",{"source":"data/atlas.json","expected_sha256":expected or hashlib.sha256(raw).hexdigest()})
@@ -78,6 +83,18 @@ class LocalHubTests(unittest.TestCase):
         self.assertEqual(execute("SPHERE_ATLAS_TENSOR_EXPORT",{"source_job_id":saved["id"],"destination":"data/refused.csv"})["state"],"HELD")
         self.assertFalse((self.root/"data"/"refused.csv").exists())
         original_bytes=path.read_bytes()
+        # Recompute outer/file hash after falsifying a nested digest.
+        wire=json.loads(original_bytes)
+        wire["input"]["fieldSha256"]="0"*64
+        def wire_hash(value):
+            return hashlib.sha256(json.dumps(value,separators=(",",":")).encode()).hexdigest()
+        wire["input"]["transferSha256"]=wire_hash({k:v for k,v in wire["input"].items() if k!="transferSha256"})
+        wire["outputSha256"]=wire_hash({k:v for k,v in wire.items() if k!="outputSha256"})
+        forged_raw=json.dumps(wire,separators=(",",":")).encode()
+        path.write_bytes(forged_raw)
+        denied=execute("SPHERE_ATLAS_OUTPUT_REPLAY",{"source":"data/atlas.json","expected_sha256":hashlib.sha256(forged_raw).hexdigest()})
+        self.assertEqual(denied["state"],"HELD")
+        self.assertIn("R1059_FIELDSHA256_MISMATCH_HELD",denied["error"])
         path.write_bytes(original_bytes+b" ")
         with self.assertRaisesRegex(ValueError,"R1052_ATLAS_FILE_DIGEST_HELD"):
             self.hub.verified_csv_artifact(saved["id"])
