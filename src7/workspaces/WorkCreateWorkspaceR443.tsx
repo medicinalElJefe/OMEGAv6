@@ -1,3 +1,4 @@
+import CreationBundleLibraryR1049 from './CreationBundleLibraryR1049';
 import {CREATION_HANDOFF_R1045} from '../../src/system/creationWorkflowR1045.mjs';
 import {lazy,Suspense,useEffect,useMemo,useState} from 'react';
 import OmegaWorkspaceCockpitR18 from '../../src/OmegaWorkspaceCockpitR18';
@@ -74,6 +75,7 @@ export default function WorkCreateWorkspaceR443({route,onNavigate,depth,autoOpen
   </section>}
 
   {(route==='Projects'||route==='Assets')&&<SharedArtifactLibraryR864 onNavigate={onNavigate}/>}
+  {(route==='Projects'||route==='Assets'||route==='Render Queue')&&<CreationBundleLibraryR1049 onNavigate={onNavigate}/>}
 
   {route==='Create'&&<section className='o7-native-surface' data-r881-create-studio='GOVERNED_CANON_EDITOR'>
    <h2>Creation & Design Studio · full 20,736-state atlas</h2><p>WebGL2 geometry, local project registry, five export formats and source-bound SHA-256 receipts. This is definitional rendering, not empirical measurement or native-device acceptance.</p>

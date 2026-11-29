@@ -104,6 +104,7 @@
         "../../src/platformAdapter",
         "../../src/system/creationWorkflowR1045.mjs",
         "../capabilityRegistry",
+        "./CreationBundleLibraryR1049",
         "./CreationDesignStudioR881",
         "./MemoryAnalysisR771",
         "./MemoryRecallR723",

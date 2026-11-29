@@ -11,11 +11,21 @@ export async function prepareCreationProjectR1045(storage,session,record,options
  if(!objective||objective.length>1200)throw Error('EXPLICIT_CREATIVE_OBJECTIVE_REQUIRED');
  const project='sai-'+crypto.randomUUID(),scene=validateStudioProjectR977({project,title:objective.slice(0,160),prompt:objective,mode:options.mode,rotation:22,color:'#5fcecb',spiral:options.spiral===true,materialPhase:0,address:source.address,assets:[]}),packet=await encodeStudioProjectR977(scene);
  await decodeStudioProjectR977(packet);
- const key=STUDIO_PROJECT_PREFIX_R1025+project;if(storage.getItem(key)!==null)throw Error('PROJECT_ID_COLLISION');
+ return persistCreationHandoffR1049(storage,session,scene,packet,source);
+}
+async function persistCreationHandoffR1049(storage,session,scene,packet,source){
+ const project=scene.project,key=STUDIO_PROJECT_PREFIX_R1025+project;if(storage.getItem(key)!==null)throw Error('PROJECT_ID_COLLISION');
  const handoff={project,address:source.address,packetSha256:(await byteReceiptR881(packet)).sha256,sourceSha256:(await byteReceiptR881(source)).sha256};
  storage.setItem(key,packet);
  try{session.setItem(CREATION_HANDOFF_R1045,JSON.stringify(handoff))}catch(e){storage.removeItem(key);throw e}
  return handoff;
+}
+export async function restoreCreationProjectR1049(storage,session,files,manifest,readRecord){
+ await verifyCreationBundleR1045(files,manifest);
+ const original=await decodeStudioProjectR977(new TextDecoder().decode(files['project.json'])),source=sourceRecord(readRecord(original.address),original.address);
+ if((await byteReceiptR881(source)).sha256!==manifest.sourceSha256)throw Error('CREATION_REOPEN_SOURCE_CHANGED');
+ const scene=validateStudioProjectR977({...original,project:'sai-'+crypto.randomUUID()}),packet=await encodeStudioProjectR977(scene);
+ return persistCreationHandoffR1049(storage,session,scene,packet,source);
 }
 export async function readCreationHandoffR1045(storage,session,readRecord,{consume=true}={}){
  const raw=session.getItem(CREATION_HANDOFF_R1045);if(!raw)return null;

@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1048 addresses A02 actual acceptance gap: correct result hashes alone cannot authorize mismatched executor semantics, wrong lane, omitted or forged SPHERE computation. New root branch checks exact kind and numerical replay; historical result read binds authoritative cell ID and archived executor where present. Injected atomic commit failure tests both coordinators after actual work; restart must not replay or manufacture success. R125 settled-queue deadline ordering aligned with R123. Candidate only; physical and production gates remain open.",
+  "latestGovernedWork": "R1049 uses existing R1029 media IndexedDB with non-destructive v2 migration, typed creation bundle store with bounded atomic retention, source/artifact/PCM replay and exact ZIP hash before recovery. Existing R977 project recovery reopens a new editable copy with original representation and current source match. Projects, Render Queue, Assets consume the same retained bytes; R520 browser scenario exercises cross-route recovery and original video preservation. Candidate only.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -828,6 +828,11 @@
     {
       "revision": "R1048",
       "conservation": "Strict root admission and actual atomic return interruption proof; no new hierarchy or authority",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1049",
+      "conservation": "Persist actual R1045 outputs using existing R1029 media database, reopen exact source-bound editable project through existing R977 handoff",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],
