@@ -29,3 +29,8 @@ console.log('R954 PASS: original verified 149,679-row FTS5 SQLite indexed query,
 for(const marker of ['LOCAL_ATLAS_INFER','execute_local_atlas_infer_r1065','R1065_ATLAS_QUERY_REPLAY_DRIFT_HELD','R1065_ROW_NOT_IN_VERIFIED_QUERY_HELD'])assert.ok(hub.includes(marker));
 for(const marker of ['LOCAL_ATLAS_INFER','data-r1065-atlas-advisory','setAtlasInferJob(chosen.id)','setAtlasInferRows(atlasRows.slice(0,5)'])assert.ok(ui.includes(marker));
 assert.ok(tests.includes('R1065_ATLAS_QUERY_REPLAY_DRIFT_HELD'));
+
+// R1066 source identity projection reuses the original tensor/lineage and render operators.
+for(const marker of ['SPHERE_V35_TENSOR_EXPORT','replay_v35_tensor_r1066','ROW_ID_MINUS_ONE_DIVMOD_20736_NOT_SEMANTIC_COORDINATE','R1066_V35_TENSOR_ORIGIN_DRIFT_HELD'])assert.ok(hub.includes(marker));
+assert.ok(ui.includes('data-r1066-v35-origin')&&ui.includes('Project source rows into sparse tensor'));
+assert.ok(tests.includes('r1066-next.csv')&&tests.includes('r1066-art.svg'));

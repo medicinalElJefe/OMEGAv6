@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1065 continues merged R1064 exact main 13af1bc67fa9a37db3c3bb5ae9e297acfe5501ad after eight applicable workflows passed. Existing V35 indexed source query feeds operator-selected 1–5 historical rows to original local Ollama inference only after durable receipt hash and source-pinned query replay. Retains workbook attribution, per-row hashes, context and question digests; advisory model return cannot dispatch tools or mutate Canon. UI prepares explicit jobs, no automatic submission. Actual fixture SQLite query and mock inference regression cover off-page rows, repeated IDs, endpoint injection, receipt/argument drift and no replay of model inference. Candidate only; original physical model/GPU acceptance remains unproven.",
+  "latestGovernedWork": "R1066 continues merged R1065 exact main 45372427a54182cb894a4ba7ced2c3b818e75843 after eight applicable workflows passed. Shared original V35 query replay now supports explicit row-ID seed projection into R902: divmod(rowId-1,20736), operator-selected integer mass and steps, source row hashes and workbook coordinates retained. This is reversible identity encoding, not semantic address discovery. Existing R904 CSV, R1063 lineage, R906 continuation and R907 SVG paths reuse the same persisted root and reverify original source query. Fixture SQLite regression checks restart, continuation, SVG and refusal after source argument drift. Candidate only.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -913,6 +913,11 @@
     {
       "revision": "R1065",
       "conservation": "Original Atlas source query to local AI advisory execution with replay-bound source attribution and explicit operator selection",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1066",
+      "conservation": "Reversible source-row identity projection into existing sparse numerical state and SVG continuation with source-pinned lineage",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],

@@ -384,6 +384,28 @@ class LocalHubTests(unittest.TestCase):
             self.assertEqual(result["canonicalWrites"],0)
             self.assertFalse(result["modelCitationsVerified"])
             self.assertEqual(self.hub.replay(job["id"])["state"],"REPLAY_NOT_ADMISSIBLE")
+            # R1066: exact source -> sparse CSV -> restart -> continuation -> SVG.
+            request_tensor={"query_job_id":queued["id"],"row_ids":[1],"mass_per_row":4096,"steps":1,"destination":"r1066-source.csv"}
+            export=self.hub.enqueue("SPHERE_V35_TENSOR_EXPORT",request_tensor)
+            exported=self.hub.run_one()
+            self.assertEqual(exported["state"],"COMPLETED",exported.get("error"))
+            origin=exported["result"]["v35Origin"]
+            self.assertEqual(origin["sourceRows"][0]["cell"],0)
+            self.assertEqual(origin["sourceRows"][0]["lane"],0)
+            self.assertEqual(origin["sourceRows"][0]["sourceRowSha256"],result["sourceRows"][0]["queryRowSha256"])
+            self.assertEqual(exported["result"]["tensor"]["totalMassAfter"],4096)
+            self.hub=hubmod.Hub(self.root,self.root/".omega"/"jobs.sqlite")
+            self.assertEqual(self.hub.audit_sparse_lineage_r912(export["id"])["entries"][0]["v35Origin"],origin)
+            child=self.hub.enqueue("SPHERE_TENSOR_CONTINUE",{"export_job_id":export["id"],"steps":1,"cell_axis":0,"lane_axis":1,"destination":"r1066-next.csv"})
+            self.assertEqual(self.hub.run_one()["state"],"COMPLETED")
+            art=self.hub.enqueue("SPHERE_TENSOR_RENDER",{"export_job_id":child["id"],"destination":"r1066-art.svg"})
+            rendered=self.hub.run_one()
+            self.assertEqual(rendered["state"],"COMPLETED",rendered.get("error"))
+            self.assertEqual(self.hub.verified_svg_artifact(art["id"])[1],rendered["result"]["artifact"]["sha256"])
+            self.assertEqual(self.hub.audit_sparse_lineage_r912(child["id"])["entries"][-1]["v35Origin"],origin)
+            self.hub.enqueue("SPHERE_V35_TENSOR_EXPORT",{**request_tensor,"row_ids":[2],"destination":"r1066-offpage.csv"})
+            self.assertEqual(self.hub.run_one()["state"],"HELD")
+            self.assertFalse((self.root/"r1066-offpage.csv").exists())
             for invalid in ({"row_ids":[2]},{"row_ids":[1,1]},{"endpoint":"https://example.invalid"}):
                 self.hub.enqueue("LOCAL_ATLAS_INFER",{**request,**invalid})
                 self.assertEqual(self.hub.run_one()["state"],"HELD")
@@ -397,6 +419,10 @@ class LocalHubTests(unittest.TestCase):
                 c.execute("UPDATE jobs SET args_json=? WHERE id=?",(json.dumps({**args,"cursor":1}),queued["id"]))
             self.hub.enqueue("LOCAL_ATLAS_INFER",request)
             self.assertIn("R1065_ATLAS_QUERY_REPLAY_DRIFT_HELD",self.hub.run_one()["error"])
+            with self.assertRaisesRegex(ValueError,"R1065_ATLAS_QUERY_REPLAY_DRIFT_HELD"):
+                self.hub.verified_svg_artifact(art["id"])
+            with self.assertRaisesRegex(ValueError,"R1065_ATLAS_QUERY_REPLAY_DRIFT_HELD"):
+                self.hub.verified_csv_artifact(child["id"])
             self.assertEqual(len(calls),1)
 
     def test_r947_original_b043_stream_assembler_no_overwrite_and_refusal(self):
