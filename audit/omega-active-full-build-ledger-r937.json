@@ -169,7 +169,7 @@
     {
       "id": "BIN_PARITY",
       "state": "OPEN",
-      "description": "24 bin source and execution parity across versions not established",
+      "description": "Original V77 all 24 bins recovered and isolated original runtime/source/shader tests passed; cross-version and current OMEGA7 execution parity remain unestablished.",
       "route": "Archive Operators"
     },
     {
@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "Consolidation acceptance pass on R1068 candidate: independently read and hash-reconcile the entire 6,281,845-byte Drive backup index against its status document; all 300 proof-group file counts and original byte totals match (6,577 originals, 35,159,022,888 bytes, 70 unresolved). This is full index reconciliation, not fresh byte reads of all originals. Extend inherited R1045 and R1059 tests to exercise actual packaged source modes into retained editable creation and actual cloud output into original Hub history, source-pinned lineage, verified artifact reopen and source-drift recovery. No runtime, formula or authority expansion. All prior negative tests remain.",
+  "latestGovernedWork": "Consolidation acceptance pass on R1068 candidate: independently read and hash-reconcile the entire 6,281,845-byte Drive backup index against its status document; all 300 proof-group file counts and original byte totals match (6,577 originals, 35,159,022,888 bytes, 70 unresolved). This is full index reconciliation, not fresh byte reads of all originals. Extend inherited R1045 and R1059 tests to exercise actual packaged source modes into retained editable creation and actual cloud output into original Hub history, source-pinned lineage, verified artifact reopen and source-drift recovery. No runtime, formula or authority expansion. All prior negative tests remain. Original V77 recovery: fetched all 28 Drive ZIP copies, 24 unique bins and four byte-identical duplicates, checked all 225 ZIP members against CRC and 224 assembly entries against SHA-256, 20 runtime-critical entries, reconstructed four original source streams from 96 fragments. Original runtime, source integration and EGL compile/link tests passed in isolated Linux. All 24 archived operator modules exactly match their registry bundle, 3,456 bounded fixture evaluations and pair coherence matched. Current successor parity still held; evidence exposed in existing V77 inventory.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -960,6 +960,7 @@
     ],
     "testScope": "EXACT_HEAD_CI_REQUIRED_NOT_YET_ACCEPTED"
   },
+  "originalV77SourceAndRuntimeEvidence": "audit/omega-v77-original-24bin-source-conservation.json",
   "historicalGpuEvidenceR1054": {
     "source": "PRIOR_CONVERSATION_REPORT_NOT_ORIGINAL_RAW_RECEIPT",
     "reportedDate": "2026-07-11",

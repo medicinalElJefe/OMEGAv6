@@ -1,0 +1,328 @@
+{
+  "schema": "OMEGA_V77_ORIGINAL_24_BIN_SOURCE_CONSERVATION",
+  "build": "OMEGA_CANON_TEMPORAL_FORM_WORLD_V9_1_20260730",
+  "environment": "ISOLATED_LINUX_NODE_22_16_PYTHON_3_13_5_CHROMIUM_ANGLE_EGL_NOT_USER_PC",
+  "zipCopies": 28,
+  "uniqueBins": 24,
+  "duplicateCopies": 4,
+  "allDuplicateBytesEqual": true,
+  "uniqueZipBytes": 147865732,
+  "uniqueZipMembers": 225,
+  "allZipCrcPass": true,
+  "assemblyManifestSha256": "39480a55b489983c62ecb96c23eee86d09d866d96018dc715417453d7f08bb84",
+  "assemblyManifestFiles": 224,
+  "runtimeCriticalFiles": 20,
+  "allManifestFilesMatch": true,
+  "allRuntimeCriticalFilesMatch": true,
+  "sourceReconstruction": [
+    {
+      "name": "full_overall_canon_12pow5_teal_water_atlas_CORRECTED(1).xlsx",
+      "bytes": 29448070,
+      "sha256": "e1ccb57cdfbc78955dd6e86be110cdb91cb15a0cc78a869b74dca7e4ffa55af3",
+      "fragments": 24
+    },
+    {
+      "name": "PSC_20736D_all_domains_parent_accumulation_autoping.csv",
+      "bytes": 144298060,
+      "sha256": "4ed2e058f015eb4deaf13c4ac9005dfa88ddcce835fed535f8fef86776f1e8a9",
+      "fragments": 24
+    },
+    {
+      "name": "Violet_Transfiguration_20736D_Full_Proof_Ledger.csv",
+      "bytes": 15088700,
+      "sha256": "c7a6bdb032fd4e4a9cc03285f8c64043638484fa4746b8fdb9fe6910d602c87d",
+      "fragments": 24
+    },
+    {
+      "name": "Dewey_Full_Research_Coherence_Canon_v6_1_Professional_Teaching_Mastery_and_Source_Integrated_Report.pdf",
+      "bytes": 130245702,
+      "sha256": "196d9e619baec313d3b9973e29fed284272b6a9aaf87c17512d2d13984260554",
+      "fragments": 24
+    }
+  ],
+  "bins": [
+    {
+      "bin": 1,
+      "sourceTitle": "OMEGA_CANON_FORM_BIN_01_OUTVERSE_FRAME_STATE_AUTHORITY_V9_1.zip",
+      "sha256": "38ded3292013db27830f0b04c66097ce89882b751ac84185c9ef2c4961441c89",
+      "bytes": 10272702,
+      "members": 23,
+      "copies": 1,
+      "binModuleSha256": "52552142809e8cd702b1780f55f933b1d0bfe4e4ee4e0917c8f325689cf228ba"
+    },
+    {
+      "bin": 2,
+      "sourceTitle": "OMEGA_CANON_FORM_BIN_02_OUTVERSE_EXACT_ADDRESS_LEMMA_V9_1.zip",
+      "sha256": "02e87501d0422c6815b5bd003468cb118e774608414bd753b0a2854705e6bb6f",
+      "bytes": 6731938,
+      "members": 10,
+      "copies": 1,
+      "binModuleSha256": "6e6b3bf780a91c664f8da68ede619149d6184c2705e58aa77ccb45e9ccb6e0a1"
+    },
+    {
+      "bin": 3,
+      "sourceTitle": "OMEGA_CANON_FORM_BIN_03_OUTVERSE_GEOGRAPHIC_SOLAR_FRAME_V9_1.zip",
+      "sha256": "d086e35fc3e9f36288f083abd3a1557b4e9596e1fa08cb2d7cb27cb930fed5cc",
+      "bytes": 6540754,
+      "members": 9,
+      "copies": 1,
+      "binModuleSha256": "8d2c95c1f9e6e167765716e523f591675045f0816c8c56f79b0fb04523051caf"
+    },
+    {
+      "bin": 4,
+      "sourceTitle": "OMEGA_CANON_FORM_BIN_04_OUTVERSE_CANON_TYPED_SPEC_V9_1.zip",
+      "sha256": "5b3b019e9e271202998c24b596b3fe8cba0a536b7ae7fa4410a81ebe875dba1f",
+      "bytes": 6960881,
+      "members": 9,
+      "copies": 1,
+      "binModuleSha256": "82c2ca86e62149583485c09a61908f4d2949c5b2b5e66d346c031495cdb9ef02"
+    },
+    {
+      "bin": 5,
+      "sourceTitle": "OMEGA_CANON_FORM_BIN_05_OUTVERSE_TEMPORAL_STATUS_LEDGER_V9_1.zip",
+      "sha256": "3977960bd56802a33c8784cf0ba56ca244ab94a98f444755cc0db16c8b34e092",
+      "bytes": 6332821,
+      "members": 8,
+      "copies": 1,
+      "binModuleSha256": "8d7e3f16573cc9d70d1d5f72c8813de78fac26900d254916f4832fbdd3abd522"
+    },
+    {
+      "bin": 6,
+      "sourceTitle": "OMEGA_CANON_FORM_BIN_06_OUTVERSE_SOLAR_LINEAGE_V9_1.zip",
+      "sha256": "f56c7134061f70d6d43964685c82ad842d13965d5cb618ee8d8978acc3966a0b",
+      "bytes": 4560372,
+      "members": 8,
+      "copies": 1,
+      "binModuleSha256": "55249dfba4ee187e691765009bcb99e4af420d4020744efa85575a2fb6926c66"
+    },
+    {
+      "bin": 7,
+      "sourceTitle": "OMEGA_CANON_FORM_BIN_07_OUTVERSE_PARENT_SEED_FORM_COMPILER_V9_1.zip",
+      "sha256": "caafa34ed75de193b521a1f5c7d4a4fc9b8d5cb2599f280e8504905ef057ceae",
+      "bytes": 5280795,
+      "members": 8,
+      "copies": 1,
+      "binModuleSha256": "6fdc4e981945fe9a9f72ef3d681c5600d32b7a038758cfbc009ce8b1fc5427a7"
+    },
+    {
+      "bin": 8,
+      "sourceTitle": "OMEGA_CANON_FORM_BIN_08_OUTVERSE_CONTINUOUS_FORM_SHADER_V9_1.zip",
+      "sha256": "d0b44203c98ce59447df68dee90d1f445304c30e0040d55a73546e1db73cb598",
+      "bytes": 5761004,
+      "members": 8,
+      "copies": 1,
+      "binModuleSha256": "b4713b9cc2b8d7b05677ef4815a0231220bf174b0716bc8c998a3c2a5567a3c2"
+    },
+    {
+      "bin": 9,
+      "sourceTitle": "OMEGA_CANON_FORM_BIN_09_OUTVERSE_FIRST_PERSON_TRAVERSAL_V9_1.zip",
+      "sha256": "3a8dbdef7bb41081a6daff1bb9a762163637bf90a8c19a9dd42a8dc566652036",
+      "bytes": 5985764,
+      "members": 8,
+      "copies": 1,
+      "binModuleSha256": "1fafdcfce28941b1114fc0dc7488b62b030014ebb17c7ec3440a415c0d703228"
+    },
+    {
+      "bin": 10,
+      "sourceTitle": "OMEGA_CANON_FORM_BIN_10_OUTVERSE_PROOF_UI_EVIDENCE_IO_V9_1.zip",
+      "sha256": "5b3340a51c9dfa7f130b84994fa5ce7077e49ee7bf9580660ad1bdb3ff0bf6e3",
+      "bytes": 6004351,
+      "members": 11,
+      "copies": 1,
+      "binModuleSha256": "a52fb4127ae102f0d37cf985fd89b49e9eaaaf1e5fff8cac78333b03d869bd16"
+    },
+    {
+      "bin": 11,
+      "sourceTitle": "OMEGA_CANON_FORM_BIN_11_OUTVERSE_LOCAL_EVIDENCE_TOOLS_V9_1.zip",
+      "sha256": "3c2854a23f7ca109ce3a801eb498ece3505a40ca00518f63868b77c700d3282c",
+      "bytes": 6004754,
+      "members": 10,
+      "copies": 1,
+      "binModuleSha256": "0dd4e2dda97d5e8adec460a3ea40b465e031ff7a8e05222980123e6e11e5d6c9"
+    },
+    {
+      "bin": 12,
+      "sourceTitle": "OMEGA_CANON_FORM_BIN_12_OUTVERSE_VALIDATION_SOURCE_AUDIT_V9_1.zip",
+      "sha256": "b669cb12acf3b911ccbb0db02dac71a3740c2d4506dbbfa627026276fcd2277b",
+      "bytes": 6323485,
+      "members": 29,
+      "copies": 2,
+      "binModuleSha256": "61bfa0f376f635f44162a3d8f73581b692356ac6a40bf5a735708ee3268176f7"
+    },
+    {
+      "bin": 13,
+      "sourceTitle": "OMEGA_CANON_FORM_BIN_13_INVERSE_CONTINUITY_RETENTION_V9_1.zip",
+      "sha256": "b23bf1f90d599ef6e3c4b0906c74dcae27140d63250351b98047aa8e6be23df2",
+      "bytes": 5968100,
+      "members": 7,
+      "copies": 1,
+      "binModuleSha256": "6ca26e242e8e754ae5b18a2311bf28bf53e78912160d8ad8c73f4f6bc47fde63"
+    },
+    {
+      "bin": 14,
+      "sourceTitle": "OMEGA_CANON_FORM_BIN_14_INVERSE_FUTURE_PLASTICITY_V9_1.zip",
+      "sha256": "5d2efa551d4d3205100541c9fb7f72a1423e13d4077126b7ed6efbdb46e778c8",
+      "bytes": 5857882,
+      "members": 7,
+      "copies": 1,
+      "binModuleSha256": "40f4012b7b8cd5588054a1ed65fb28ae69675fa9a73da61afefdac2967adebec"
+    },
+    {
+      "bin": 15,
+      "sourceTitle": "OMEGA_CANON_FORM_BIN_15_INVERSE_CONTRADICTION_BURDEN_V9_1.zip",
+      "sha256": "62604cd3da1d51c10c59cb357f41e879ef28da3e41b885fffce1acbf9885bec3",
+      "bytes": 5964382,
+      "members": 7,
+      "copies": 1,
+      "binModuleSha256": "3ac952f16a1edcdc949b17d9a30948afbacfe49988acdafaf6c275e93a398ff4"
+    },
+    {
+      "bin": 16,
+      "sourceTitle": "OMEGA_CANON_FORM_BIN_16_INVERSE_EXACT_RESIDUAL_CLOSURE_V9_1.zip",
+      "sha256": "50fc58ff818848fc9ab80baec96116e69720324f33f25d8023132d455d44ad1a",
+      "bytes": 5942528,
+      "members": 7,
+      "copies": 1,
+      "binModuleSha256": "55618c807a1ba3983d42e29c5a7cd20954c9da7bf060d38ea9bbc04fabbc4afe"
+    },
+    {
+      "bin": 17,
+      "sourceTitle": "OMEGA_CANON_FORM_BIN_17_INVERSE_011_01M1_OMEGA_V9_1.zip",
+      "sha256": "bf0712c48f94a905d8fed7426753732dbc662482afba2e0c82b8ee7bb36001c6",
+      "bytes": 5966996,
+      "members": 7,
+      "copies": 3,
+      "binModuleSha256": "0181b25574ec603ab3b97039dbaa1a1b67114e722303b266ddc66d98e1b89b0b"
+    },
+    {
+      "bin": 18,
+      "sourceTitle": "OMEGA_CANON_FORM_BIN_18_INVERSE_SCAR_MEMORY_CARRY_V9_1.zip",
+      "sha256": "dff98d54f9db234b178847bfc7432942a59a35c12ecb4e4a1cb257c24219b091",
+      "bytes": 5943599,
+      "members": 7,
+      "copies": 1,
+      "binModuleSha256": "f66fa030a8e790054f4ee892420ddaca4d124e777b10fe7c9064d7e5ebfcf99c"
+    },
+    {
+      "bin": 19,
+      "sourceTitle": "OMEGA_CANON_FORM_BIN_19_INVERSE_AWARENESS_FRONTIER_V9_1.zip",
+      "sha256": "c342fba0e54bebf1b42f95487069cc2696322739f637b61142f1ec7b6c071147",
+      "bytes": 5912729,
+      "members": 7,
+      "copies": 1,
+      "binModuleSha256": "5ae1fc34cb8c7c202cbd11993f7e9d672ef098011ea305075b082201acbb5468"
+    },
+    {
+      "bin": 20,
+      "sourceTitle": "OMEGA_CANON_FORM_BIN_20_INVERSE_DEPENDENCY_INVALIDATION_V9_1.zip",
+      "sha256": "162b661f4c3dc85003096c56c08f08a72ee8e24aac455cd7419a8501a7d798b0",
+      "bytes": 5934313,
+      "members": 7,
+      "copies": 1,
+      "binModuleSha256": "3399d5d199b5576a3e94b512e0a4df18db09c4306048f5ee9999e20f03471b45"
+    },
+    {
+      "bin": 21,
+      "sourceTitle": "OMEGA_CANON_FORM_BIN_21_INVERSE_RELATIONAL_SKIN_BRIDGES_V9_1.zip",
+      "sha256": "ab621daa01e4ae39039078e8a13a168846c382f4f617d061ad0882f09f9e2f2c",
+      "bytes": 5964373,
+      "members": 7,
+      "copies": 1,
+      "binModuleSha256": "acb001f83fb3db48cba8228817c1e99bb018b69ca8c09908229fecd47575d6ee"
+    },
+    {
+      "bin": 22,
+      "sourceTitle": "OMEGA_CANON_FORM_BIN_22_INVERSE_SPECTRAL_MATERIAL_PROJECTION_V9_1.zip",
+      "sha256": "4f8febc769928047cc7d5b362c8d17b3c32502f53760cb6a8d3baa9f03bce3b3",
+      "bytes": 5970345,
+      "members": 7,
+      "copies": 2,
+      "binModuleSha256": "fedf17ca15fc4d26e9971d65fa159293b7899a6f3101498965d983eb184554a2"
+    },
+    {
+      "bin": 23,
+      "sourceTitle": "OMEGA_CANON_FORM_BIN_23_INVERSE_RESOLUTION_SCHEDULER_V9_1.zip",
+      "sha256": "d9eee93a889eea448b84c6f154df7db9f082178b4bf153cf1328014a7ab0871b",
+      "bytes": 5959518,
+      "members": 7,
+      "copies": 1,
+      "binModuleSha256": "359c1e4a7bde3dc7df963f187ab978e288f67c39e0609708a19cc97c86d95c57"
+    },
+    {
+      "bin": 24,
+      "sourceTitle": "OMEGA_CANON_FORM_BIN_24_INVERSE_FINAL_PROOF_PACKAGE_CLOSURE_V9_1.zip",
+      "sha256": "f2fbb4f85fd9d05a1e3d7e001838e09a671c933d3c3fb0262859697c92a8f27f",
+      "bytes": 5721346,
+      "members": 7,
+      "copies": 1,
+      "binModuleSha256": "df351674e74429e42c67c6ceb77be952a964098de0a344b7457e2f94100edd18"
+    }
+  ],
+  "originalRuntimeTest": {
+    "status": "PASS",
+    "version": "9.1.0-canon-temporal-form-world",
+    "atlasRecords": 248832,
+    "atlasClosure": {
+      "pass": true,
+      "scope": "FULL_RELEASE_BLOCK",
+      "integerResidualMax": 0,
+      "addressesChecked": 248832,
+      "fullCellsChecked": 1492992,
+      "projectionCellsChecked": 5971968,
+      "fullMismatchCount": 0,
+      "projectionMismatchCount": 0,
+      "qmax": 16777215,
+      "normalizedMachineStep": 5.960464832810452e-8
+    },
+    "worldAudit": {
+      "pass": true,
+      "lemmaMaxDelta": 0,
+      "renderPacketMismatchCount": 0,
+      "entityCount": 8,
+      "solar": {
+        "pass": true,
+        "day": {
+          "pass": true,
+          "entities": 8,
+          "maxIntegerResidual": 0
+        },
+        "year": {
+          "pass": true,
+          "entities": 8,
+          "maxIntegerResidual": 0
+        }
+      }
+    },
+    "annualTemporalHierarchy": [
+      1,
+      12,
+      144,
+      1728
+    ]
+  },
+  "originalSourceIntegrationTest": "PASS",
+  "originalShaderCompileLinkTest": {
+    "status": "PASS",
+    "context": "OpenGL ES 3.0 (ANGLE 2.1 git hash: unknown hash)",
+    "eglVersion": "1.5",
+    "programs": [
+      {
+        "program": "form",
+        "vertexBytes": 154,
+        "fragmentBytes": 11356,
+        "status": "PASS"
+      }
+    ],
+    "programCount": 1
+  },
+  "originalBinFixtureReplay": {
+    "fixtureContexts": 144,
+    "binEvaluations": 3456,
+    "bundleAndIndividualModulesExact": true,
+    "allPairCoherenceExact": true,
+    "scope": "SYNTHETIC_BOUNDED_INPUTS_NOT_EMPIRICAL_OR_CURRENT_RUNTIME_PARITY"
+  },
+  "nativeDeviceProven": false,
+  "currentRuntimeParityProven": false,
+  "canonicalWrites": 0
+}
