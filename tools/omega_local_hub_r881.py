@@ -659,6 +659,7 @@ class Hub:
                     id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL,
                     at_ms INTEGER NOT NULL, event TEXT NOT NULL, details TEXT);
             """)
+            c.execute("BEGIN IMMEDIATE")
             stranded=[row["id"] for row in c.execute("SELECT id FROM jobs WHERE state='RUNNING'")]
             for job_id in stranded:
                 c.execute("UPDATE jobs SET state='HELD',error='CRASH_RECOVERY_REQUIRES_OPERATOR_REVIEW',updated_ms=? WHERE id=?",(utc_ms(),job_id))
@@ -719,6 +720,8 @@ class Hub:
     def emit_event(self, event_name):
         if not isinstance(event_name,str) or not event_name.isidentifier(): raise ValueError("INVALID_EVENT")
         with self.connection() as c:
+            # Serialize observation, transition and history with claims/cancellation.
+            c.execute("BEGIN IMMEDIATE")
             ids=[r["id"] for r in c.execute("SELECT id FROM jobs WHERE event_name=? AND state='WAIT_EVENT'",(event_name,))]
             c.execute("UPDATE jobs SET state='QUEUED',updated_ms=? WHERE event_name=? AND state='WAIT_EVENT'",(utc_ms(),event_name))
             for i in ids:self._record(c,i,"EVENT_MATCH",event_name)
@@ -1253,7 +1256,10 @@ class Hub:
         path=safe_under(self.root,source["path"],True)
         if not path.is_file() or path.stat().st_size>8*1024*1024:
             raise ValueError("R910_CSV_DOWNLOAD_BOUND_HELD")
-        data=path.read_bytes()
+        with path.open("rb") as stream:
+            data=stream.read(8*1024*1024+1)
+        if len(data)>8*1024*1024:
+            raise ValueError("R910_CSV_DOWNLOAD_BOUND_HELD")
         digest=sha_bytes(data)
         if (digest!=validated["fileSha256"] or len(data)!=source["byteSize"]
             or not data.startswith(b"cell,lane,mass\n")):
@@ -1290,7 +1296,10 @@ class Hub:
         path=safe_under(self.root,artifact["path"],True)
         if not path.is_file() or path.stat().st_size>4*1024*1024:
             raise ValueError("R909_SVG_ARTIFACT_SIZE_HELD")
-        data=path.read_bytes()
+        with path.open("rb") as stream:
+            data=stream.read(4*1024*1024+1)
+        if len(data)>4*1024*1024:
+            raise ValueError("R909_SVG_ARTIFACT_SIZE_HELD")
         digest=sha_bytes(data)
         if (digest!=artifact.get("sha256") or len(data)!=artifact.get("byteSize")
             or not data.startswith(b'<svg xmlns="http://www.w3.org/2000/svg"')
@@ -1311,8 +1320,11 @@ class Hub:
             result={"ok":False,"error":str(exc),"state":"HELD_OR_FAILED"};raw=json_bytes(result)
             state="HELD" if any(x in str(exc) for x in ["HELD","REQUIRED","OUTSIDE_APPROVED_ROOT"]) else "FAILED";err=str(exc)
         with self.connection() as c:
-            c.execute("UPDATE jobs SET state=?,result_json=?,result_sha256=?,updated_ms=?,error=? WHERE id=?",
-                (state,raw.decode(),sha_bytes(raw),utc_ms(),err,id));self._record(c,id,state,err or "")
+            # A late result cannot override a durable recovery hold.
+            changed=c.execute("UPDATE jobs SET state=?,result_json=?,result_sha256=?,updated_ms=?,error=? WHERE id=? AND state='RUNNING'",
+                (state,raw.decode(),sha_bytes(raw),utc_ms(),err,id)).rowcount
+            if changed:
+                self._record(c,id,state,err or "")
         return self.get(id)
     def replay(self,job_id):
         job=self.get(job_id)
@@ -1325,6 +1337,7 @@ class Hub:
         return {"ok":digest==job["result_sha256"],"state":"MATCH" if digest==job["result_sha256"] else "DRIFT","expected":job["result_sha256"],"observed":digest}
     def cancel(self,job_id):
         with self.connection() as c:
+            c.execute("BEGIN IMMEDIATE")
             row=c.execute("SELECT state FROM jobs WHERE id=?",(job_id,)).fetchone()
             if not row:return {"ok":False,"state":"NOT_FOUND"}
             if row["state"] not in ("QUEUED","WAIT_EVENT"):return {"ok":False,"state":"CANNOT_CANCEL_ACTIVE_OR_FINAL"}
