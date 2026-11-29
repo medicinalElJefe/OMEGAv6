@@ -169,6 +169,7 @@ console.log('R1034 ATLAS SWEEP PASS: atomic admission, restart recovery, all 20,
 
 const {validateHierarchyBranchR1031}=await import('../src/swarm/hierarchyLifecycleR1031.js');
 const {resultDigestR1012}=await import('../src/sphereResultBytesR1012.mjs');
+const {encodeHierarchyTransferR1039,decodeHierarchyTransferR1039}=await import('../src/hierarchyReturnTransferR1039.mjs');
 for(const C of [OmegaSwarmOrganismCoordinator,OmegaSwarmAutonomicCoordinator]){
  const storage=store1031(),root=new C({storage},env1031);
  const response=await root.fetch(request1031('/missions',{intent:'full return bytes integrity',mode:'SOLO',laneSlot:5,providerBudget:0}));
@@ -183,9 +184,15 @@ for(const C of [OmegaSwarmOrganismCoordinator,OmegaSwarmAutonomicCoordinator]){
  const lane=b.cells[0].lane,key='/missions/'+id+'/lane-result?lane='+lane;
  const recovered=new C({storage},env1031),payload=await(await recovered.fetch(request1031(key))).json();
  assert.equal(payload.schema,'OMEGA_HIERARCHY_RESULT_R1038');assert.equal(payload.missionId,id);assert.equal(payload.lane,lane);assert.equal(await resultDigestR1012(payload.resultJson),payload.receipt.resultSha256);
+ const portable=await encodeHierarchyTransferR1039(payload),verified=await decodeHierarchyTransferR1039(portable);
+ assert.equal(verified.normalized.resultJson,payload.resultJson);assert.equal(verified.evidence.sha256,payload.receipt.resultSha256);
+ const bad=JSON.parse(portable);bad.return.lane=(lane+1)%20736;await assert.rejects(()=>decodeHierarchyTransferR1039(JSON.stringify(bad)));
+ const changed=JSON.parse(portable);changed.return.resultJson='{}';await assert.rejects(()=>decodeHierarchyTransferR1039(JSON.stringify(changed)));
  const storageKey='hierarchy-return:'+id+':'+b.domain+':'+b.phase,records=await storage.get(storageKey);
  records[0].resultJson='{}';await storage.put(storageKey,records);
  assert.equal((await recovered.fetch(request1031(key))).status,409);
  assert.equal((await recovered.fetch(request1031('/missions/'+id+'/lane-result?lane=20736'))).status,400);
 }
 console.log('R1038 HIERARCHY RESULT BYTES PASS: independent root validation, summary reconstruction, durable result recovery, tamper refusal on both coordinators');
+
+console.log('R1039 PORTABLE HIERARCHY RETURN PASS: offline byte replay, identity mutation refusal and explicit bounded evidence transfer');
