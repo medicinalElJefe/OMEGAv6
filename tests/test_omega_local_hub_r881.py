@@ -717,6 +717,58 @@ class LocalHubTests(unittest.TestCase):
         after=self.hub.enqueue("SPHERE_TENSOR_AUDIT_LINEAGE",{"export_job_id":leaf["id"]})
         self.assertEqual(self.hub.run_one()["state"],"COMPLETED")
 
+    def test_r1063_numerical_checkpoint_replay_and_depth_fence(self):
+        import json
+        from unittest.mock import patch
+        source=self.hub.enqueue("SPHERE_TENSOR_EXPORT",{
+            "seeds":[{"cell":0,"lane":0,"mass":16384}],"steps":1,
+            "cell_axis":0,"lane_axis":1,"destination":"r1063-root.csv"})
+        first=self.hub.run_one()
+        self.assertEqual(first["state"],"COMPLETED")
+        args={"export_job_id":source["id"],"destination":"r1063-child.csv",
+              "steps":1,"cell_axis":0,"lane_axis":1}
+        child=self.hub.enqueue("SPHERE_TENSOR_CONTINUE",args)
+        completed=self.hub.run_one()
+        self.assertEqual(completed["state"],"COMPLETED")
+        audit=self.hub.audit_sparse_lineage_r912(child["id"])
+        self.assertEqual(audit["depth"],2)
+        # Alter the stored operation parameters without changing any CSV,
+        # state, result or parent receipt hashes. Hash-only lineage accepted
+        # this contradiction; actual transition replay must reject it.
+        with self.hub.connection() as c:
+            c.execute("UPDATE jobs SET args_json=? WHERE id=?",
+                      (json.dumps({**args,"cell_axis":2}),child["id"]))
+        try:
+            with self.assertRaisesRegex(ValueError,"R1063_CONTINUATION_NUMERICAL_REPLAY_DRIFT_HELD"):
+                self.hub.audit_sparse_lineage_r912(child["id"])
+            with self.assertRaisesRegex(ValueError,"R1063_CONTINUATION_NUMERICAL_REPLAY_DRIFT_HELD"):
+                self.hub.verified_csv_artifact(child["id"])
+        finally:
+            with self.hub.connection() as c:
+                c.execute("UPDATE jobs SET args_json=? WHERE id=?",(json.dumps(args),child["id"]))
+        # Root parameters are checked too, not merely the child linkage.
+        with self.hub.connection() as c:
+            c.execute("UPDATE jobs SET args_json=? WHERE id=?",
+                      (json.dumps({**first["args"],"cell_axis":3}),source["id"]))
+        try:
+            with self.assertRaisesRegex(ValueError,"R1063_ROOT_NUMERICAL_REPLAY_DRIFT_HELD"):
+                self.hub.audit_sparse_lineage_r912(child["id"])
+        finally:
+            with self.hub.connection() as c:
+                c.execute("UPDATE jobs SET args_json=? WHERE id=?",(json.dumps(first["args"]),source["id"]))
+        self.assertEqual(self.hub.audit_sparse_lineage_r912(child["id"]),audit)
+        self.assertEqual(self.hub.verified_csv_artifact(child["id"])[1],completed["result"]["artifact"]["sha256"])
+        # Test the production boundary without constructing an impossible
+        # 32-step integer-mass fixture under R902's finite mass bound.
+        with patch.object(self.hub,"audit_sparse_lineage_r912",
+                          return_value={**audit,"depth":hubmod.MAX_SPARSE_LINEAGE_DEPTH}):
+            self.hub.enqueue("SPHERE_TENSOR_CONTINUE",{
+                **args,"export_job_id":child["id"],"destination":"r1063-overdepth.csv"})
+            held=self.hub.run_one()
+            self.assertEqual(held["state"],"HELD")
+            self.assertIn("R912_LINEAGE_DEPTH_BOUND_HELD",held["error"])
+        self.assertFalse((self.root/"r1063-overdepth.csv").exists())
+
     def test_r913_intermediate_state_and_sqlite_receipt_tamper_refusal(self):
         """An unchanged leaf cannot launder a corrupted middle CSV or receipt."""
         root = self.hub.enqueue("SPHERE_TENSOR_EXPORT", {
