@@ -347,6 +347,32 @@ class LocalHubTests(unittest.TestCase):
         self.assertFalse(any("TEMP B-TREE" in step for step in plan),"R957 must not require a temporary result-order sort")
         self.assertEqual(next_page["canonicalWrites"],0)
         self.assertFalse(next_page["historicalExecutorParityProven"])
+        # R1068 scans the complete source, not the one-row query preview.
+        census=module._census_v35_r1068(self.root,{"source":args["source"]},hubmod.safe_under,
+            expected_sha256=digest,expected_bytes=path.stat().st_size,expected_rows=3)
+        self.assertEqual(census["originalRows"],3)
+        self.assertEqual(census["gateTotals"],[{"gate":"STAY","count":2},{"gate":"TURN","count":1}])
+        self.assertEqual(census["domainGate"],[
+            {"domain":"stone domain","gate":"STAY","count":1},
+            {"domain":"water domain","gate":"STAY","count":1},
+            {"domain":"water domain","gate":"TURN","count":1}])
+        self.assertEqual(sum(x["count"] for x in census["rootFunction"]),3)
+        self.assertEqual(census["canonicalWrites"],0)
+        self.assertTrue(census["completeSourceCoverage"])
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        def fixture_census(root,request,safe_under):
+            return module._census_v35_r1068(root,request,safe_under,expected_sha256=digest,
+                expected_bytes=path.stat().st_size,expected_rows=3)
+        with patch.object(hubmod,"load_v35_atlas_query_r954",return_value=SimpleNamespace(census_v35_original_atlas_r1068=fixture_census)):
+            queued_census=self.hub.enqueue("HISTORICAL_V35_CENSUS",{"source":args["source"]})
+            completed_census=self.hub.run_one()
+            self.assertEqual(completed_census["state"],"COMPLETED")
+            self.assertEqual(completed_census["result"],census)
+            self.assertEqual(self.hub.replay(queued_census["id"])["state"],"MATCH")
+        with self.assertRaisesRegex(ValueError,"R954_ORIGINAL_SQLITE_SHA256_HELD"):
+            module._census_v35_r1068(self.root,{"source":args["source"]},hubmod.safe_under,
+                expected_sha256="0"*64,expected_bytes=path.stat().st_size,expected_rows=3)
         with self.assertRaisesRegex(ValueError,"R954_ORIGINAL_SQLITE_SIZE_HELD"):
             module.query_v35_original_atlas_r954(self.root,args,hubmod.safe_under)
         with self.assertRaisesRegex(ValueError,"R954_FTS_SAFE_TERMS_REQUIRED_HELD"):

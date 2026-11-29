@@ -34,3 +34,9 @@ assert.ok(tests.includes('R1065_ATLAS_QUERY_REPLAY_DRIFT_HELD'));
 for(const marker of ['SPHERE_V35_TENSOR_EXPORT','replay_v35_tensor_r1066','ROW_ID_MINUS_ONE_DIVMOD_20736_NOT_SEMANTIC_COORDINATE','R1066_V35_TENSOR_ORIGIN_DRIFT_HELD'])assert.ok(hub.includes(marker));
 assert.ok(ui.includes('data-r1066-v35-origin')&&ui.includes('Project source rows into sparse tensor'));
 assert.ok(tests.includes('r1066-next.csv')&&tests.includes('r1066-art.svg'));
+
+// R1068 whole-source analysis uses the same pinned local database and durable replay.
+for(const marker of ['_census_v35_r1068','GROUP BY','R1068_CENSUS_MARGINAL_DRIFT_HELD','R1068_SOURCE_CHANGED_DURING_CENSUS_HELD'])assert.ok(src.includes(marker));
+assert.match(hub,/READ_ONLY_REPLAY = .*"HISTORICAL_V35_CENSUS"/);
+assert.ok(ui.includes('data-r1068-atlas-census')&&ui.includes('Inspect rows'));
+assert.ok(tests.includes('queued_census')&&tests.includes('completed_census'));

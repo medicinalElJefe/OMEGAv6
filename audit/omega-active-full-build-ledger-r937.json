@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1067 extends R1066 candidate without discarding original source or numerical lineage. Existing Hub job-history endpoint reads 50 metadata records with stable (created_ms,id) keyset pagination, indexed ordering, bounded error previews and exact count; retains old full-list API for compatibility. Current Studio uses metadata pages and exact authenticated receipt lookup/refresh, not repeated large result downloads. Tests cover 103 same-time jobs, oversized stored results, invalid cursors and real authenticated HTTP. Candidate only; R1066 final workflows still pending at review.",
+  "latestGovernedWork": "R1068 continues merged R1067 exact main 2c4613feb6330108afe6ab83b9a8ad0df2b46b68 after eight applicable workflows passed. Adds complete original V35 source relational census through existing local Hub, domain×gate and root×function counts with reconciled domain and gate marginals and source SHA checks before and after analysis. Explicit bounded deterministic receipt, replay, and existing Studio drill-through to exact original domain/gate queries. Test SQLite covers all records, exact frequencies and invalid source refusal. No scientific or Canon promotion, no claim of fresh original 149679-row execution until the original database is run.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -923,6 +923,11 @@
     {
       "revision": "R1067",
       "conservation": "Bounded indexed job-history transport and exact historical receipt retrieval in existing Hub and Studio",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1068",
+      "conservation": "Whole-source V35 relational census and exact indexed drill-through in existing local Hub and Studio",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],
