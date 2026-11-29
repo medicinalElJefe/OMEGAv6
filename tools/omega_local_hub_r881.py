@@ -20,7 +20,7 @@ import stat
 import tempfile
 import unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 
 SCHEMA = "OMEGA_LOCAL_EDGE_HUB_R881"
 MAX_BODY = 65536
@@ -692,6 +692,8 @@ class Hub:
                 CREATE TABLE IF NOT EXISTS history(
                     id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL,
                     at_ms INTEGER NOT NULL, event TEXT NOT NULL, details TEXT);
+                CREATE INDEX IF NOT EXISTS jobs_history_order_r1067 ON jobs(created_ms DESC,id DESC);
+                CREATE INDEX IF NOT EXISTS history_job_order_r1067 ON history(job_id,id);
             """)
         # A second Hub may observe jobs, but cannot recover another owner's
         # live work. Recovery occurs only with the same lock used by execution.
@@ -736,6 +738,31 @@ class Hub:
         item=dict(row);item["args"]=json.loads(item.pop("args_json"));item["result"]=json.loads(item.pop("result_json")) if item.get("result_json") else None
         item["history"]=[dict(h) for h in history]
         return item
+    def job_summary_page_r1067(self, cursor=None):
+        """Bounded metadata-only keyset history. Never load result/argument JSON."""
+        params=[]
+        where=""
+        if cursor is not None:
+            if not isinstance(cursor,str) or len(cursor)>53:
+                raise ValueError("R1067_HISTORY_CURSOR_HELD")
+            parts=cursor.split(":")
+            if (len(parts)!=2 or not parts[0].isascii() or not parts[0].isdigit()
+                or len(parts[0])>19 or int(parts[0])>9223372036854775807
+                or len(parts[1])!=32 or any(c not in "0123456789abcdef" for c in parts[1])):
+                raise ValueError("R1067_HISTORY_CURSOR_HELD")
+            where=" WHERE (created_ms,id)<(?,?)"
+            params=[int(parts[0]),parts[1]]
+        with self.connection() as c:
+            rows=c.execute("SELECT id,operation,state,scheduled_ms,created_ms,updated_ms,"
+                "result_sha256,substr(error,1,512) AS error FROM jobs"+where+
+                " ORDER BY created_ms DESC,id DESC LIMIT 51",params).fetchall()
+        page=[dict(row) for row in rows[:50]]
+        next_cursor=str(page[-1]["created_ms"])+":"+page[-1]["id"] if len(rows)>50 else None
+        return {"schema":"OMEGA_JOB_HISTORY_SUMMARY_R1067","jobs":page,"nextCursor":next_cursor,
+                "detailRequired":True}
+    def job_count_r1067(self):
+        with self.connection() as c:
+            return c.execute("SELECT count(*) FROM jobs").fetchone()[0]
     def list(self, limit=100):
         with self.connection() as c:
             ids=[r["id"] for r in c.execute("SELECT id FROM jobs ORDER BY created_ms DESC LIMIT ?",(min(max(1,limit),200),))]
@@ -1616,12 +1643,20 @@ def serve(hub,token,port):
                     return self._send_svg(svg,digest)
                 except ValueError as exc:
                     return self._send({"ok":False,"state":"ARTIFACT_HELD","reason":str(exc)},403)
-            if path=="/api/hub/status":return self._send({"ok":True,"schema":SCHEMA,"jobs":len(hub.list()),"edgeAccepted":False,"physicalPcAccepted":False,"scope":"LOCAL_LOOPBACK_ONLY","R195":"HELD_SOURCE_REQUIRED"})
+            if path=="/api/hub/status":return self._send({"ok":True,"schema":SCHEMA,"jobs":hub.job_count_r1067(),"edgeAccepted":False,"physicalPcAccepted":False,"scope":"LOCAL_LOOPBACK_ONLY","R195":"HELD_SOURCE_REQUIRED"})
             if path=="/api/hub/models":
                 try:
                     return self._send({"ok":True, **load_local_inference_adapter_r899().list_local_models_r899()})
                 except ValueError as exc:
                     return self._send({"ok":False,"state":"LOCAL_MODELS_HELD","reason":str(exc)},503)
+            if path=="/api/hub/job-history":
+                try:
+                    query=parse_qs(urlsplit(self.path).query,keep_blank_values=True,max_num_fields=2,strict_parsing=True)
+                    if set(query)-{"cursor"} or ("cursor" in query and len(query["cursor"])!=1):
+                        raise ValueError("R1067_HISTORY_QUERY_HELD")
+                    return self._send({"ok":True,**hub.job_summary_page_r1067(query.get("cursor",[None])[0])})
+                except ValueError as exc:
+                    return self._send({"ok":False,"state":"HISTORY_QUERY_HELD","reason":str(exc)},400)
             if path=="/api/hub/jobs":return self._send({"ok":True,"jobs":hub.list()})
             if path.startswith("/api/hub/jobs/"):
                 obj=hub.get(path.rsplit("/",1)[-1]);return self._send({"ok":bool(obj),"job":obj},200 if obj else 404)

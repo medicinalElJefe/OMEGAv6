@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1066 continues merged R1065 exact main 45372427a54182cb894a4ba7ced2c3b818e75843 after eight applicable workflows passed. Shared original V35 query replay now supports explicit row-ID seed projection into R902: divmod(rowId-1,20736), operator-selected integer mass and steps, source row hashes and workbook coordinates retained. This is reversible identity encoding, not semantic address discovery. Existing R904 CSV, R1063 lineage, R906 continuation and R907 SVG paths reuse the same persisted root and reverify original source query. Fixture SQLite regression checks restart, continuation, SVG and refusal after source argument drift. Candidate only.",
+  "latestGovernedWork": "R1067 extends R1066 candidate without discarding original source or numerical lineage. Existing Hub job-history endpoint reads 50 metadata records with stable (created_ms,id) keyset pagination, indexed ordering, bounded error previews and exact count; retains old full-list API for compatibility. Current Studio uses metadata pages and exact authenticated receipt lookup/refresh, not repeated large result downloads. Tests cover 103 same-time jobs, oversized stored results, invalid cursors and real authenticated HTTP. Candidate only; R1066 final workflows still pending at review.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -918,6 +918,11 @@
     {
       "revision": "R1066",
       "conservation": "Reversible source-row identity projection into existing sparse numerical state and SVG continuation with source-pinned lineage",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1067",
+      "conservation": "Bounded indexed job-history transport and exact historical receipt retrieval in existing Hub and Studio",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],

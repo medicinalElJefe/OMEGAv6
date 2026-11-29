@@ -1366,6 +1366,29 @@ class LocalHubTests(unittest.TestCase):
         self.assertEqual(recovered["error"],"CRASH_RECOVERY_REQUIRES_OPERATOR_REVIEW")
         self.assertIn("CRASH_RECOVERY_HELD",[x["event"] for x in recovered["history"]])
         self.assertIsNone(restarted.run_one())
+    def test_r1067_bounded_history_and_stable_keyset(self):
+        from unittest.mock import patch
+        ids=[]
+        for i in range(103):
+            ids.append(self.hub.enqueue("CSV_STATS",{"source":"data/one.csv"})["id"])
+        with self.hub.connection() as c:
+            # Equal timestamps must not omit or repeat IDs; large results
+            # must never enter the metadata transport.
+            c.execute("UPDATE jobs SET created_ms=100,result_json=?,error=?",("x"*500000,"e"*800))
+        with patch.object(self.hub,"get",side_effect=AssertionError("history must not deserialize results")):
+            self.assertEqual(self.hub.job_count_r1067(),103)
+            first=self.hub.job_summary_page_r1067()
+            second=self.hub.job_summary_page_r1067(first["nextCursor"])
+            third=self.hub.job_summary_page_r1067(second["nextCursor"])
+            self.assertEqual([len(p["jobs"]) for p in (first,second,third)],[50,50,3])
+            self.assertIsNone(third["nextCursor"])
+            self.assertEqual([j["id"] for p in (first,second,third) for j in p["jobs"]],sorted(ids,reverse=True))
+            self.assertTrue(all("result" not in j and "args" not in j and len(j["error"])==512 for j in first["jobs"]))
+            self.assertLess(len(hubmod.json_bytes(first)),60000)
+            for bad in ("", "1:bad", "-1:"+"a"*32, "9"*19+":"+"a"*32):
+                with self.assertRaisesRegex(ValueError,"R1067_HISTORY_CURSOR_HELD"):
+                    self.hub.job_summary_page_r1067(bad)
+
     def test_real_loopback_http_auth_and_origin(self):
         import socket, subprocess, sys, time, urllib.request, urllib.error, json
         sock=socket.socket()
@@ -1402,6 +1425,18 @@ class LocalHubTests(unittest.TestCase):
                 self.assertEqual(body["schema"],hubmod.SCHEMA)
                 self.assertFalse(body["physicalPcAccepted"])
                 self.assertEqual(res.headers["Access-Control-Allow-Origin"],valid["Origin"])
+            history_endpoint=f"http://127.0.0.1:{port}/api/hub/job-history"
+            with urllib.request.urlopen(urllib.request.Request(history_endpoint,headers=valid),timeout=2) as res:
+                page=json.load(res)
+                self.assertEqual(page["schema"],"OMEGA_JOB_HISTORY_SUMMARY_R1067")
+                self.assertTrue(page["detailRequired"])
+            for bad_query in ("?cursor=bad","?cursor=&cursor=","?other=1"):
+                with self.assertRaises(urllib.error.HTTPError) as held:
+                    urllib.request.urlopen(urllib.request.Request(history_endpoint+bad_query,headers=valid),timeout=2)
+                self.assertEqual(held.exception.code,400)
+            with self.assertRaises(urllib.error.HTTPError) as held:
+                urllib.request.urlopen(history_endpoint,timeout=2)
+            self.assertEqual(held.exception.code,401)
             # The portable studio uses an ephemeral loopback TCP port.
             portable={**valid,"Origin":"http://127.0.0.1:49152"}
             with urllib.request.urlopen(urllib.request.Request(endpoint,headers=portable),timeout=2) as res:
