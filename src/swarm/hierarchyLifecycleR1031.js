@@ -1,3 +1,4 @@
+import {correlateFieldR999} from '../saiRelationalLearningR992.mjs';
 import {decodeCell,capabilityProfile} from './swarmCoreR121.js';
 import {continuationSeedR1042,replaySourceSphereLaneR1041} from '../sourceSphereLaneR1041.mjs';
 import {resultDigestR1012} from '../sphereResultBytesR1012.mjs';
@@ -17,13 +18,13 @@ export class HierarchyLifecycleR1031{
   await this.storage.put({[recordKey+m.id]:m,[indexKey]:[m.id,...ids.filter(id=>keep.has(id))]});
   return m;
  }
- async admitSweep(owner,group,missions){
+ async admitSweep(owner,group,missions,extra={}){
   const ids=await owner.ids(),live=[],closed=[];
   for(const id of ids){const row=await owner.get(id);(row&&RETAINED.has(row.status)?live:closed).push(id)}
   if(missions.length!==12||live.length+missions.length>64)throw Error('HIERARCHY_MISSION_CAPACITY_REACHED');
   const keep=new Set([...live,...closed.slice(0,64-live.length-missions.length)]);
   await this.arm();
-  await this.storage.put(Object.fromEntries([['mission_ids',[...missions.map(m=>m.id).reverse(),...ids.filter(id=>keep.has(id))]],['sweep:'+group.id,group],...missions.map(m=>['mission:'+m.id,m])]));
+  await this.storage.put({...extra,...Object.fromEntries([['mission_ids',[...missions.map(m=>m.id).reverse(),...ids.filter(id=>keep.has(id))]],['sweep:'+group.id,group],...missions.map(m=>['mission:'+m.id,m])])});
  }
  async commitBatch(owner,m,recordKey,batch,verified){
   const writes={[recordKey+m.id]:m};
@@ -84,7 +85,7 @@ export function accountHierarchyBranchR1031(m,b,verified){
  if(m.organ){m.organ.completed[b.domain]+=success?1:0;m.organ.failed[b.domain]+=success?0:1}
  if(receipt)m.branchReceipts.push({...receipt,organ:b.organ});
  const rows=verified?.rows||b.cells.map(c=>({cellId:c.id,index:c.index,lane:c.lane,executor:c.executor,ok:false,status:502,receiptSha:null,summary:'Branch return unavailable or identity/digest invalid; outcome not admitted'}));
- if(Array.isArray(m.laneReturnArchive))m.laneReturnArchive.push(...rows.map(x=>({lane:x.lane,ok:x.ok,status:x.status,receiptSha:x.receiptSha??null}))); 
+ if(Array.isArray(m.laneReturnArchive))m.laneReturnArchive.push(...rows.map(x=>{const projected=x.ok&&m.sphereInput==='PROJECTED_SCAR'&&x.executor==='DETERMINISTIC'?JSON.parse(x.resultJson).sourceSpherePhase:null;return {lane:x.lane,ok:x.ok,status:x.status,receiptSha:x.receiptSha??null,...(projected?{projectedAfter:projected.after}: {})}})); 
  m.recentCellReturns=[...rows.map(x=>({cellId:x.cellId,index:x.index,lane:x.lane,executor:x.executor,ok:x.ok,status:x.status,receiptSha:x.receiptSha,summary:String(x.summary||'').slice(0,900)})).reverse(),...(m.recentCellReturns||[])].slice(0,36);
  m.providerContributions=[...m.providerContributions,...(verified?.contributions||[])].slice(0,24);
 }
@@ -131,9 +132,10 @@ export async function summarizeAtlasSweepR1034(group,missions){
  }
  const active=planes.some(p=>ACTIVE.has(p.status)),paused=planes.some(p=>p.status==='PAUSED'),settled=completed+failed+cancelled+timedOut;
  const allReturned=!invalid&&!active&&!paused&&completed===20736&&settled===20736&&seen.size===20736&&leaves.length===20736&&planes.every(p=>p.status==='COMPLETE');
+ const coupledReady=allReturned&&group.sphereInput==='PROJECTED_SCAR'&&(group.continuationDepth??0)<64&&missions.every(m=>canContinueHierarchyR1042(m)&&m.laneReturnArchive.every(row=>typeof row.projectedAfter==='number'&&Number.isFinite(row.projectedAfter)&&row.projectedAfter>=0&&row.projectedAfter<=1));
  let digest=null;
  if(allReturned){leaves.sort((a,b)=>a[0]-b[0]);digest=await resultDigestR1012(JSON.stringify(leaves))}
- return {schema:'OMEGA_ATLAS_SWEEP_R1034',id:group.id,createdAt:group.createdAt,sphereInput:group.sphereInput??'SYNTHETIC',sourceManifestSha256:group.sourceManifestSha256??null,status:invalid?'HELD':active?'RUNNING':paused?'PAUSED':allReturned?'COMPLETE':cancelled?'CANCELLED':timedOut?'TIMED_OUT':'FAILED',total:20736,completed,failed,cancelled,timedOut,interrupted,settled,uniqueDispatchReturns:seen.size,planes,coverageSha256:digest,coverageVerified:allReturned,canonicalMutation:false,authority:'COORDINATOR_REPORTED_DETERMINISTIC_LANE_EXECUTION_NOT_CANON'}
+ return {schema:'OMEGA_ATLAS_SWEEP_R1034',id:group.id,createdAt:group.createdAt,sphereInput:group.sphereInput??'SYNTHETIC',sourceManifestSha256:group.sourceManifestSha256??null,coupledReady,continuationOf:group.continuationOf??null,continuationDepth:group.continuationDepth??0,coupledField:group.coupledField??null,status:invalid?'HELD':active?'RUNNING':paused?'PAUSED':allReturned?'COMPLETE':cancelled?'CANCELLED':timedOut?'TIMED_OUT':'FAILED',total:20736,completed,failed,cancelled,timedOut,interrupted,settled,uniqueDispatchReturns:seen.size,planes,coverageSha256:digest,coverageVerified:allReturned,canonicalMutation:false,authority:'COORDINATOR_REPORTED_DETERMINISTIC_LANE_EXECUTION_NOT_CANON'}
 }
 
 export async function readHierarchyResultR1038(storage,m,params){
@@ -154,7 +156,7 @@ export async function readHierarchyResultR1038(storage,m,params){
 export function canContinueHierarchyR1042(m){
  return !!m&&m.status==='COMPLETE'&&m.sphereInput==='PROJECTED_SCAR'&&hex(m.sourceManifestSha256)&&hex(m.merkleRoot)&&m.canonicalMutation===false&&m.completedCells===m.totalCells&&m.failedCells===0&&m.totalCells>0&&m.totalCells<=1728&&m.laneReturnArchive?.length===m.totalCells&&m.laneReturnArchive.every(row=>row.ok&&hex(row.receiptSha))&&['providerTotal','genesis','optical'].every(k=>m.budgets?.[k]===0)&&Number.isInteger(m.continuationDepth??0)&&(m.continuationDepth??0)<64;
 }
-export async function continueHierarchyR1042(owner,prior){
+export function prepareContinuationHierarchyR1042(prior){
  if(!canContinueHierarchyR1042(prior))throw Error('COMPLETE_DETERMINISTIC_PROJECTED_MISSION_REQUIRED');
  const seen=new Set(),map=new Map();
  for(const row of prior.laneReturnArchive){
@@ -167,9 +169,10 @@ export async function continueHierarchyR1042(owner,prior){
  const queue=[...map.values()].sort((a,b)=>a.domain-b.domain||a.phase-b.phase),now=Date.now(),isOrganism=prior.schema==='OMEGA_ORGANISM_MISSION_R123';
  if(!isOrganism&&prior.schema!=='OMEGA_AUTONOMIC_MISSION_R125')throw Error('PARENT_RUNTIME_INVALID');
  const m={schema:prior.schema,runtimeRevision:prior.runtimeRevision,id:(isOrganism?'organism_':'auto_')+crypto.randomUUID(),status:'QUEUED',intent:prior.intent,laneSlot:prior.laneSlot??null,sphereInput:'PROJECTED_SCAR',sourceManifestSha256:prior.sourceManifestSha256,continuationOf:prior.id,continuationParentRoot:prior.merkleRoot,continuationDepth:(prior.continuationDepth??0)+1,laneReturnArchive:[],createdAt:now,deadlineAt:now+1800000,totalCells:prior.totalCells,totalBranches:queue.length,completedCells:0,failedCells:0,completedBranches:0,failedBranches:0,queue,activeBranches:0,branchConcurrency:prior.branchConcurrency,maxDeterministicRetries:prior.maxDeterministicRetries,evidence:prior.evidence,budgets:{providerTotal:0,providerCells:0,reconvergence:0,genesis:0,optical:0},providerContributions:[],branchReceipts:[],proofState:'QUEUED_NOT_ADMITTED',canonicalMutation:false,...(isOrganism?{mode:prior.mode,seed:prior.seed,authority:prior.authority,organ:{target:Array.from({length:12},(_,d)=>queue.filter(b=>b.domain===d).length),completed:Array(12).fill(0),failed:Array(12).fill(0)}}:{projection:prior.projection,decision:prior.decision,metrics:prior.metrics,scope:prior.scope,detached:prior.detached,buildCapsule:null})};
- await owner.save(m,true);return m;
+ return m;
 }
-export async function loadContinuationBranchR1042(owner,m,b,parent){
+export async function continueHierarchyR1042(owner,prior){const m=prepareContinuationHierarchyR1042(prior);await owner.save(m,true);return m}
+export async function loadContinuationBranchR1042(owner,m,b,parent,coupling=null){
  if(!parent||parent.id!==m.continuationOf||!canContinueHierarchyR1042(parent)||parent.merkleRoot!==m.continuationParentRoot||parent.sourceManifestSha256!==m.sourceManifestSha256||m.continuationDepth!==(parent.continuationDepth??0)+1)throw Error('CONTINUATION_PARENT_INVALID');
  const saved=await owner.storage.get('hierarchy-return:'+parent.id+':'+b.domain+':'+b.phase);
  if(!Array.isArray(saved))throw Error('CONTINUATION_PARENT_BYTES_MISSING');
@@ -181,6 +184,36 @@ export async function loadContinuationBranchR1042(owner,m,b,parent){
   const p=replaySourceSphereLaneR1041(result.sourceSpherePhase,cell.lane);
   if(p.source.manifestSha256!==m.sourceManifestSha256||(p.source.generation??0)!==(parent.continuationDepth??0))throw Error('CONTINUATION_SOURCE_MISMATCH');
   if(parent.continuationOf&&p.source.parentMissionId!==parent.continuationOf)throw Error('CONTINUATION_PARENT_LINEAGE_INVALID');
-  cell.sourcePhase=continuationSeedR1042(p,cell.lane,parent.id,entry.receiptSha,m.continuationDepth);
+  if(coupling&&coupling.input[cell.lane]!==p.after)throw Error('COUPLED_PARENT_PROJECTION_MISMATCH');
+  cell.sourcePhase=continuationSeedR1042(p,cell.lane,parent.id,entry.receiptSha,m.continuationDepth,coupling);
  }
+}
+
+// R1043 uses the original R999 periodic operator, not a second field engine.
+// Field input is the lane-wise projection of verified R1041/R1042 returns.
+// Conservation is asserted for this projection exchange only, not for an
+// entire nested 20,736 x 20,736 matrix or across projection reductions.
+export async function continueAtlasSweepR1043(owner,group,parents){
+ const status=await summarizeAtlasSweepR1034(group,parents);
+ if(!status.coupledReady)throw Error('COMPLETE_PROJECTED_ATLAS_WITH_RETURN_VALUES_REQUIRED');
+ const previous=await owner.storage.get('atlas-continuation:'+group.id);
+ if(previous){const existing=await owner.readSweep(previous);if(!existing||existing.continuationOf!==group.id)throw Error('COUPLED_SUCCESSOR_POINTER_INVALID');return existing}
+ const input=Array(20736).fill(null);
+ for(const m of parents)for(const row of m.laneReturnArchive){if(input[row.lane]!==null)throw Error('COUPLED_DUPLICATE_LANE');input[row.lane]=row.projectedAfter}
+ if(input.some(v=>typeof v!=='number'||!Number.isFinite(v)||v<0||v>1))throw Error('COUPLED_FIELD_INPUT_INVALID');
+ const result=correlateFieldR999(input,{weight:.0625,steps:1});
+ if(result.values.some(v=>!Number.isFinite(v)||v<0||v>1))throw Error('COUPLED_FIELD_RANGE_INVALID');
+ const field={schema:'OMEGA_ATLAS_COUPLED_FIELD_R1043',parentSweepId:group.id,parentCoverageSha256:status.coverageSha256,sourceManifestSha256:group.sourceManifestSha256,input,values:result.values,weight:result.weight,steps:result.steps,initial:result.initial,total:result.total,residual:result.residual,edges:result.edges,canonicalMutation:false};
+ const sha256=await resultDigestR1012(JSON.stringify(field)),id='atlas_'+crypto.randomUUID(),createdAt=Date.now(),continuationDepth=(group.continuationDepth??0)+1;
+ const missions=parents.map(prior=>{const m=prepareContinuationHierarchyR1042(prior);if(m.continuationDepth!==continuationDepth)throw Error('COUPLED_GENERATION_MISMATCH');m.sweepId=id;m.coupledFieldSha256=sha256;m.coupledParentSweepId=group.id;return m});
+ const next={id,createdAt,sphereInput:'PROJECTED_SCAR',sourceManifestSha256:group.sourceManifestSha256,missionIds:missions.map(m=>m.id),continuationOf:group.id,continuationDepth,coupledField:{sha256,parentCoverageSha256:status.coverageSha256,weight:result.weight,steps:result.steps,initial:result.initial,total:result.total,residual:result.residual,edges:result.edges,authority:'CONSERVATIVE_PROJECTION_EXCHANGE_NOT_CANON'}};
+ await owner.lifecycle.admitSweep(owner,next,missions,{['coupled-field:'+id]:field,['atlas-continuation:'+group.id]:id});
+ return summarizeAtlasSweepR1034(next,missions);
+}
+export async function loadCoupledFieldR1043(storage,m){
+ const field=await storage.get('coupled-field:'+m.sweepId);
+ if(!field||field.schema!=='OMEGA_ATLAS_COUPLED_FIELD_R1043'||field.parentSweepId!==m.coupledParentSweepId||field.sourceManifestSha256!==m.sourceManifestSha256||field.canonicalMutation!==false||await resultDigestR1012(JSON.stringify(field))!==m.coupledFieldSha256)throw Error('COUPLED_FIELD_RECEIPT_INVALID');
+ const r=correlateFieldR999(field.input,{weight:.0625,steps:1});
+ if(field.weight!==r.weight||field.steps!==r.steps||field.initial!==r.initial||field.total!==r.total||field.residual!==r.residual||field.edges!==r.edges||JSON.stringify(field.values)!==JSON.stringify(r.values))throw Error('COUPLED_FIELD_REPLAY_MISMATCH');
+ return {...field,sha256:m.coupledFieldSha256};
 }

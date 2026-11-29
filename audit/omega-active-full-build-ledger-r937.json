@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1042: exact-membership, immutable predecessor-bound projected state continuation across both coordinators, explicit UI control, three-generation restart/no-assets regression, corruption rejection and deduplicated source reads. R1041 all eight CI workflows passed. Candidate only.",
+  "latestGovernedWork": "R1043: reuse R999 periodic graph exchange on exact 20,736 projected returns; atomically admit a full atlas successor with source/coverage/field digests, independently validate persisted parent values at execution, idempotent successor and no source fetch. R1042 core verification passed. Candidate only; conservation scoped to field projection, not all nested state.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -798,6 +798,11 @@
     {
       "revision": "R1042",
       "conservation": "Persistent numerical state evolution through existing hierarchy without resetting source or introducing global mutable state",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1043",
+      "conservation": "Complete projected atlas continuation with existing R999 coupled field and R1042 immutable lineage",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],
