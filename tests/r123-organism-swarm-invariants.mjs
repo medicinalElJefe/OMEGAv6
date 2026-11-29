@@ -254,6 +254,7 @@ for(const C of [OmegaSwarmOrganismCoordinator,OmegaSwarmAutonomicCoordinator]){
 }
 console.log('R1042 PERSISTED SPHERE CONTINUITY PASS: exact-address restart, three generations, no source fetch, portable replay and corrupt-parent refusal');
 
+{
 const coupledStorage=store1031(),coupledRoot=new OmegaSwarmOrganismCoordinator({storage:coupledStorage},{...env1031,ASSETS:sourceAssets});
 const baseSweep=(await(await coupledRoot.fetch(request1031('/atlas-sweeps',{intent:'full source field then coupled continuation',confirmFullAtlas:true,sphereInput:'PROJECTED_SCAR'}))).json()).sweep;
 assert.equal((await coupledRoot.fetch(request1031('/atlas-sweeps/'+baseSweep.id+'/continue',{}))).status,400);
@@ -271,3 +272,4 @@ const continued=(await(await restoredRoot.fetch(request1031('/atlas-sweeps/'+cou
 assert.equal(continued.completed,20736);assert.equal(continued.coverageVerified,true);assert.equal(continued.coupledReady,true);
 for(const plane of continued.planes){const lane=plane.slot,ret=(await(await restoredRoot.fetch(request1031('/missions/'+plane.missionId+'/lane-result?lane='+lane))).json());const p=JSON.parse(ret.resultJson).sourceSpherePhase;assert.equal(p.before,field.values[lane]);assert.equal(p.source.coupledFieldSha256,coupled.coupledField.sha256);assert.equal(p.source.coupledParentSweepId,full.id)}
 console.log('R1043 FULL COUPLED ATLAS PASS: 20,736 projected returns, 82,944 periodic edges, atomic idempotent successor, offline restart and another 20,736 real lane executions');
+}

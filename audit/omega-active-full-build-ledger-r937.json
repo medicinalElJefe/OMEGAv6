@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1043: reuse R999 periodic graph exchange on exact 20,736 projected returns; atomically admit a full atlas successor with source/coverage/field digests, independently validate persisted parent values at execution, idempotent successor and no source fetch. R1042 core verification passed. Candidate only; conservation scoped to field projection, not all nested state.",
+  "latestGovernedWork": "R1044 repairs R1043 duplicate top-level test identifier (six workflows failed before execution), checks every parent return against stored bytes and exact numerical replay before coupled successor admission, preserves completed queue recovery. R1042 core verified. R170 bounded roadmap exhausted (5/5); successor remains subject to R535/R542/R812 and independent production proof. Candidate only.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -803,6 +803,11 @@
     {
       "revision": "R1043",
       "conservation": "Complete projected atlas continuation with existing R999 coupled field and R1042 immutable lineage",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1044",
+      "conservation": "Repair syntax regression and reject forged coupled input before admission; no gate weakening",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],

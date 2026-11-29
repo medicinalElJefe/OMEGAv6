@@ -148,7 +148,7 @@ export async function readHierarchyResultR1038(storage,m,params){
  if(!row)return {status:404,data:{ok:false,code:'RESULT_BYTES_NOT_RETAINED_LEGACY_RETURN'}};
  let result;try{result=JSON.parse(row.resultJson)}catch{return {status:409,data:{ok:false,code:'RESULT_BYTES_INVALID'}}}
  if(row.receipt?.resultSha256!==entry.receiptSha||await resultDigestR1012(row.resultJson)!==entry.receiptSha||!await validHierarchyCellR1031({ok:true,result,receipt:row.receipt},{missionId:m.id,taskId:m.id+':'+Math.floor(lane/12),index:Math.floor(lane/12),lane,cellId:row.cellId,executor:row.executor}))return {status:409,data:{ok:false,code:'RESULT_BYTES_INTEGRITY_MISMATCH'}};
- if(m.sphereInput==='PROJECTED_SCAR'&&row.executor==='DETERMINISTIC'){try{const p=replaySourceSphereLaneR1041(result.sourceSpherePhase,lane);if(p.source.manifestSha256!==m.sourceManifestSha256)throw Error('SOURCE_MANIFEST_MISMATCH')}catch{return {status:409,data:{ok:false,code:'SOURCE_PHASE_REPLAY_FAILED'}}}}
+ if(m.sphereInput==='PROJECTED_SCAR'&&row.executor==='DETERMINISTIC'){try{const p=replaySourceSphereLaneR1041(result.sourceSpherePhase,lane);if(p.source.manifestSha256!==m.sourceManifestSha256||(p.source.generation??0)!==(m.continuationDepth??0)||(m.coupledFieldSha256&&p.source.coupledFieldSha256!==m.coupledFieldSha256))throw Error('SOURCE_MANIFEST_MISMATCH')}catch{return {status:409,data:{ok:false,code:'SOURCE_PHASE_REPLAY_FAILED'}}}}
  return {status:200,data:{ok:true,schema:'OMEGA_HIERARCHY_RESULT_R1038',missionId:m.id,...row,authority:'HASH_VERIFIED_EXECUTION_RETURN_NOT_CANON',canonicalMutation:false}};
 }
 
@@ -199,7 +199,19 @@ export async function continueAtlasSweepR1043(owner,group,parents){
  const previous=await owner.storage.get('atlas-continuation:'+group.id);
  if(previous){const existing=await owner.readSweep(previous);if(!existing||existing.continuationOf!==group.id)throw Error('COUPLED_SUCCESSOR_POINTER_INVALID');return existing}
  const input=Array(20736).fill(null);
- for(const m of parents)for(const row of m.laneReturnArchive){if(input[row.lane]!==null)throw Error('COUPLED_DUPLICATE_LANE');input[row.lane]=row.projectedAfter}
+ for(const m of parents){
+  const archive=new Map(m.laneReturnArchive.map(row=>[row.lane,row]));
+  for(let domain=0;domain<12;domain++)for(let phase=0;phase<12;phase++){
+   const rows=await owner.storage.get('hierarchy-return:'+m.id+':'+domain+':'+phase);
+   if(!Array.isArray(rows)||rows.length!==12)throw Error('COUPLED_PARENT_BRANCH_BYTES_MISSING');
+   for(const row of rows){const entry=archive.get(row.lane);if(!entry?.ok||input[row.lane]!==null||row.executor!=='DETERMINISTIC'||row.receipt?.resultSha256!==entry.receiptSha||await resultDigestR1012(row.resultJson)!==entry.receiptSha)throw Error('COUPLED_PARENT_RETURN_INVALID');
+    const result=JSON.parse(row.resultJson),index=Math.floor(row.lane/12),profile=capabilityProfile(decodeCell(index));
+    if(row.cellId!==profile.cellId||row.lane%12!==m.laneSlot||Math.floor(index/144)!==domain||Math.floor(index%144/12)!==phase||!await validHierarchyCellR1031({ok:true,result,receipt:row.receipt},{missionId:m.id,taskId:m.id+':'+index,index,lane:row.lane,cellId:profile.cellId,executor:'DETERMINISTIC'}))throw Error('COUPLED_PARENT_RECEIPT_INVALID');
+    const p=replaySourceSphereLaneR1041(result.sourceSpherePhase,row.lane);if(p.after!==entry.projectedAfter||p.source.manifestSha256!==m.sourceManifestSha256||(p.source.generation??0)!==(m.continuationDepth??0))throw Error('COUPLED_PARENT_PROJECTION_MISMATCH');
+    input[row.lane]=p.after;
+   }
+  }
+ }
  if(input.some(v=>typeof v!=='number'||!Number.isFinite(v)||v<0||v>1))throw Error('COUPLED_FIELD_INPUT_INVALID');
  const result=correlateFieldR999(input,{weight:.0625,steps:1});
  if(result.values.some(v=>!Number.isFinite(v)||v<0||v>1))throw Error('COUPLED_FIELD_RANGE_INVALID');
