@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1061 continues from merged R1060 exact main 6423643b6c7bf011ff2b6cfb9bb2238ab3b44aa3. Eight applicable candidate workflows passed; R168.1 path filter not triggered. Serialize SQLite recovery, event release and cancellation with worker claims; conditional completion cannot erase a recovery hold. Bound CSV/SVG transport reads even if file size changes after stat. Regression covers competing event/cancel/claim and late completion after recovery. Candidate only; concurrent process ownership remains held rather than inferred.",
+  "latestGovernedWork": "R1062 continues merged R1061 exact main c9a59f546ed5b7a7ca54eb8945700b529b90e080 after eight applicable workflows passed. Existing SQLite Hub uses native nonblocking OS execution ownership on a persistent private lock file. Hold ownership from claim through durable result; recover stranded jobs only under that same lock; existing observer recovers after owner death. Tests cover concurrent Hub reopen, real subprocess kill, queued successor and legacy late-completion fence. No automatic side-effect retry, no new daemon, no database migration. Local filesystem locking assumption; candidate only.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -893,6 +893,11 @@
     {
       "revision": "R1061",
       "conservation": "Serialized local job transitions and recovery fence; bounded artifact download reads without schema changes",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1062",
+      "conservation": "Native local process ownership and crash recovery under one execution fence, retaining existing queue schema and historical receipts",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],
