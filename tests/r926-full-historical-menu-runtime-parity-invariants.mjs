@@ -30,6 +30,20 @@ for(const [name,entries,key,format] of [
   seen.add(id);
  }
 }
+// R1064: every historical source field, not merely row counts, must
+// remain conserved in the existing R83 runtime projection.
+const master=readFileSync('src/softwareMasterLedgerR83.ts','utf8');
+const mappings=[["MASTER_SYSTEMS_R83","software",{"id":"ID","family":"Family","artifact":"Software / Artifact","role":"One-System Role","menuSetting":"Menu Setting","capability":"Primary Capability","disposition":"Disposition","wiring":"Wiring Notes","menu":"Menu ID","growthTier":"Growth Tier","runtimePort":"Runtime Port","inputContract":"Input Contract","outputContract":"Output Contract","sequence":"Upgrade Sequence"}],["MASTER_MENU_OPTIONS_R83","settings",{"menuId":"Menu ID","topMenu":"Top Menu","optionId":"Option ID","label":"Option / Toggle","default":"Default","allowed":"Allowed Values","roles":"Controls Software Roles","output":"Capability Output","stateSpace":"State Space Used","proofGate":"Requires Proof Gate","writesTo":"Writes To","readsFrom":"Reads From","risk":"Operator Risk","upgrade":"Upgrade Action","acceptance":"Acceptance Check"}],["MASTER_CAPABILITIES_R83","capabilities",{"id":"Capability ID","name":"Capability","roles":"Mapped Roles","menu":"Menu","input":"Input","law":"Processing Law","output":"Output","stateTier":"State Tier","renderer":"Renderer Layer","proofGate":"Proof Gate","upgradeLevel":"Upgrade Level","dependsOn":"Depends On","completion":"Completion Definition"}]];
+for(const [runtimeName,sourceName,fieldMap] of mappings){
+ const declaration=master.indexOf('export const '+runtimeName);
+ assert.ok(declaration>=0,'missing runtime projection '+runtimeName);
+ const start=master.indexOf('=[',declaration);
+ const end=master.indexOf('];',start);
+ assert.ok(start>=0&&end>start,'runtime projection is not an inspectable literal '+runtimeName);
+ const runtimeRows=JSON.parse(master.slice(start+1,end+1));
+ const sourceRows=registry[sourceName].map(row=>Object.fromEntries(Object.entries(fieldMap).map(([key,sourceKey])=>[key,row[sourceKey]])));
+ assert.deepEqual(runtimeRows,sourceRows,'historical source field drift '+runtimeName);
+}
 const menus=new Map(registry.menus.map(x=>[x.name,x]));
 assert.equal(menus.size,12);
 for(const menu of menus.values()){

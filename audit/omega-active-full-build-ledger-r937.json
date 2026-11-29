@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1063 continues merged R1062 exact main a57f23bfc0b686ec0829a47406ece4c8ff920db3 after eight applicable workflows passed. R912 lineage now re-executes original R902 root and continuation numerical operators over verified full rows, comparing complete tensor receipts; R1053 Atlas roots retain their independent wire replay. Refuses creating an unauditable successor at the existing 32-checkpoint bound. Tests alter recorded axes with all CSV/state/receipt hashes intact and require refusal, restore exact original audit, and test pre-publication depth fence. No receipt/schema change or origin authentication claim.",
+  "latestGovernedWork": "R1064 extends R1063 on the existing candidate branch. Reconciled 100 software, 36 settings and 18 capabilities against every original charted source field; existing R926 CI now verifies complete field parity, not only counts. Original V35 149679-row query paging restores persisted source path, term, domain, gate and limit; checks cursor against the actual selected result and refuses mismatched source context. No automatic query or Canon mutation. Candidate only; historical execution and device acceptance remain separate.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -903,6 +903,11 @@
     {
       "revision": "R1063",
       "conservation": "Full numerical replay of sparse root and successor receipts from original input and parent rows, with pre-publication lineage depth fence",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1064",
+      "conservation": "Exact charted field parity and durable V35 query-context continuation within the existing runtime",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],

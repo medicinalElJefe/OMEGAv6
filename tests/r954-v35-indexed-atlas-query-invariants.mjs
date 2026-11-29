@@ -13,6 +13,7 @@ assert.ok(hub.includes('query_v35_original_atlas_r954(self.root,args,safe_under)
 assert.ok(ui.includes("operation==='HISTORICAL_V35_ATLAS_QUERY'"));
 assert.ok(ui.includes('data-r954-original-atlas'));
 assert.ok(ui.includes('setAtlasCursor(String(atlasReceipt?.nextCursor))'),'source paging unavailable');
+for(const marker of ["const atlasArgs=atlasReceipt?chosen?.args:null","atlasArgs.term===atlasReceipt?.queryTerm","atlasArgs.domain===atlasReceipt?.domainFilter","atlasArgs.gate===atlasReceipt?.gateFilter","atlasArgs.cursor===atlasReceipt?.cursorBefore","setSource(atlasPageContext.source)","setAtlasSearch(atlasPageContext.term)","setAtlasDomain(atlasPageContext.domain)","setAtlasGate(atlasPageContext.gate)","setAtlasLimit(String(atlasPageContext.limit))","atlasRows.at(-1)?.rowId===atlasReceipt.nextCursor"])assert.ok(ui.includes(marker),'original query context lost '+marker);
 assert.ok(tests.includes('test_r954_original_v35_indexed_query_and_refusal'));
 assert.equal(proof.originalRows,149679);
 assert.equal(proof.originalFtsRows,149679);
