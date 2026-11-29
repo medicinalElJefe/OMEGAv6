@@ -3,6 +3,7 @@
 from __future__ import annotations
 import argparse
 import csv
+import errno
 import hashlib
 import hmac
 import json
@@ -640,6 +641,38 @@ def publish_sparse_artifact_r1060(target, root, *, rows=None, svg=None, collisio
         try: staged.unlink(missing_ok=True)
         except OSError: pass
 
+@contextmanager
+def local_execution_owner_r1062(db: Path):
+    """OS-owned, nonblocking execution fence for a single local SQLite DB.
+
+    Keep the lock inode permanently: removing it would allow two owners on
+    different inodes. Closing the handle (including process death) releases
+    the operating-system lock. No PID reuse or wall-clock expiry assumption.
+    Only local filesystems with working native locks are supported.
+    """
+    lock_path=db.with_name(db.name+".execution.lock")
+    fd=os.open(str(lock_path),os.O_CREAT|os.O_RDWR,0o600)
+    with os.fdopen(fd,"r+b") as stream:
+        try:
+            if os.name=="nt":
+                import msvcrt
+                # Byte-range locks may extend beyond EOF; no file mutation
+                # is needed to establish the sentinel byte.
+                stream.seek(0)
+                msvcrt.locking(stream.fileno(),msvcrt.LK_NBLCK,1)
+            else:
+                import fcntl
+                fcntl.flock(stream.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except OSError as exc:
+            busy={errno.EACCES,errno.EAGAIN,errno.EWOULDBLOCK}
+            if os.name=="nt": busy.add(errno.EDEADLK)
+            if exc.errno not in busy:
+                raise
+            yield False
+            return
+        yield True
+        # The handle is always closed, even on exceptions or process death.
+
 class Hub:
     def __init__(self, root: Path, db: Path):
         self.root = root.resolve()
@@ -659,11 +692,18 @@ class Hub:
                     id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL,
                     at_ms INTEGER NOT NULL, event TEXT NOT NULL, details TEXT);
             """)
-            c.execute("BEGIN IMMEDIATE")
-            stranded=[row["id"] for row in c.execute("SELECT id FROM jobs WHERE state='RUNNING'")]
-            for job_id in stranded:
-                c.execute("UPDATE jobs SET state='HELD',error='CRASH_RECOVERY_REQUIRES_OPERATOR_REVIEW',updated_ms=? WHERE id=?",(utc_ms(),job_id))
-                self._record(c,job_id,"CRASH_RECOVERY_HELD","Previous process ended without durable execution result")
+        # A second Hub may observe jobs, but cannot recover another owner's
+        # live work. Recovery occurs only with the same lock used by execution.
+        with local_execution_owner_r1062(self.db) as owned:
+            if owned:
+                with self.connection() as c:
+                    c.execute("BEGIN IMMEDIATE")
+                    self._recover_stranded_r1062(c)
+    def _recover_stranded_r1062(self,c):
+        stranded=[row["id"] for row in c.execute("SELECT id FROM jobs WHERE state='RUNNING'")]
+        for job_id in stranded:
+            c.execute("UPDATE jobs SET state='HELD',error='CRASH_RECOVERY_REQUIRES_OPERATOR_REVIEW',updated_ms=? WHERE id=?",(utc_ms(),job_id))
+            self._record(c,job_id,"CRASH_RECOVERY_HELD","Previous owner released execution lock without durable result")
     @contextmanager
     def connection(self):
         c = sqlite3.connect(str(self.db), timeout=15)
@@ -1308,8 +1348,15 @@ class Hub:
         return data,digest
 
     def run_one(self):
+        with local_execution_owner_r1062(self.db) as owned:
+            if not owned: return None
+            return self._run_one_owned_r1062()
+    def _run_one_owned_r1062(self):
         with self.connection() as c:
             c.execute("BEGIN IMMEDIATE")
+            # Also recover if this Hub was opened while a different owner
+            # was alive and that owner subsequently exited or crashed.
+            self._recover_stranded_r1062(c)
             row=c.execute("SELECT id,operation,args_json FROM jobs WHERE state='QUEUED' AND scheduled_ms<=? ORDER BY scheduled_ms,created_ms,id LIMIT 1",(utc_ms(),)).fetchone()
             if row is None:return None
             id=row["id"];c.execute("UPDATE jobs SET state='RUNNING',updated_ms=? WHERE id=?",(utc_ms(),id));self._record(c,id,"RUNNING")

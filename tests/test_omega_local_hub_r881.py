@@ -1391,14 +1391,86 @@ class LocalHubTests(unittest.TestCase):
         self.assertEqual(done["state"],"COMPLETED")
         self.assertEqual(sum(h["event"]=="RUNNING" for h in done["history"]),1)
 
+    def test_r1062_reopen_does_not_hold_live_execution(self):
+        from unittest.mock import patch
+        args={"source":"data/one.csv"}
+        first=self.hub.enqueue("CSV_STATS",args)
+        second=self.hub.enqueue("CSV_STATS",args)
+        original=self.hub.execute
+        def observe(operation,args):
+            reopened=hubmod.Hub(self.root,self.root/".omega"/"jobs.sqlite")
+            self.assertEqual(reopened.get(first["id"])["state"],"RUNNING")
+            self.assertIsNone(reopened.run_one())
+            self.assertEqual(reopened.get(second["id"])["state"],"QUEUED")
+            return original(operation,args)
+        # Force unambiguous order even when two enqueues share a clock tick.
+        with self.hub.connection() as c:
+            c.execute("UPDATE jobs SET scheduled_ms=0 WHERE id=?",(first["id"],))
+        with patch.object(self.hub,"execute",side_effect=observe):
+            self.assertEqual(self.hub.run_one()["state"],"COMPLETED")
+        self.assertEqual(self.hub.run_one()["id"],second["id"])
+
+    def test_r1062_real_process_death_releases_execution_owner(self):
+        import subprocess,sys
+        from concurrent.futures import ThreadPoolExecutor
+        args={"source":"data/one.csv"}
+        first=self.hub.enqueue("CSV_STATS",args,scheduled_ms=0)
+        second=self.hub.enqueue("CSV_STATS",args)
+        code="""import importlib.util,sys
+from pathlib import Path
+spec=importlib.util.spec_from_file_location("hub",sys.argv[1])
+m=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+root=Path(sys.argv[2])
+hub=m.Hub(root,root/".omega"/"jobs.sqlite")
+original=hub.execute
+def pause(operation,args):
+    print("OWNED",flush=True)
+    sys.stdin.read(1)
+    return original(operation,args)
+hub.execute=pause
+hub.run_one()
+"""
+        proc=subprocess.Popen([sys.executable,"-c",code,str(MODULE),str(self.root)],
+            stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+        try:
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                ready=pool.submit(proc.stdout.readline)
+                try:
+                    self.assertEqual(ready.result(timeout=15).strip(),"OWNED")
+                except BaseException:
+                    proc.kill()
+                    proc.wait(timeout=10)
+                    raise
+            observer=hubmod.Hub(self.root,self.root/".omega"/"jobs.sqlite")
+            self.assertEqual(observer.get(first["id"])["state"],"RUNNING")
+            self.assertIsNone(observer.run_one())
+            self.assertEqual(observer.get(second["id"])["state"],"QUEUED")
+            proc.kill()
+            proc.wait(timeout=10)
+            # Existing observer, not only a new constructor, recovers after
+            # actual OS process death and can execute an unrelated queued job.
+            done=observer.run_one()
+            self.assertEqual(done["id"],second["id"])
+            self.assertEqual(done["state"],"COMPLETED")
+            held=observer.get(first["id"])
+            self.assertEqual(held["state"],"HELD")
+            self.assertIsNone(held["result"])
+            self.assertEqual(sum(h["event"]=="CRASH_RECOVERY_HELD" for h in held["history"]),1)
+        finally:
+            if proc.poll() is None: proc.kill()
+            proc.communicate(timeout=10)
+
     def test_r1061_late_completion_cannot_overwrite_recovery_hold(self):
         from unittest.mock import patch
         queued=self.hub.enqueue("CSV_STATS",{"source":"data/one.csv"})
         original=self.hub.execute
         def interrupted(operation,args):
             result=original(operation,args)
-            reopened=hubmod.Hub(self.root,self.root/".omega"/"jobs.sqlite")
-            self.assertEqual(reopened.get(queued["id"])["state"],"HELD")
+            # Simulate an independent/legacy authority changing the durable
+            # state; normal R1062 observers cannot do this while owner is live.
+            with self.hub.connection() as c:
+                c.execute("UPDATE jobs SET state='HELD',error='CRASH_RECOVERY_REQUIRES_OPERATOR_REVIEW' WHERE id=?",(queued["id"],))
             return result
         with patch.object(self.hub,"execute",side_effect=interrupted):
             result=self.hub.run_one()
