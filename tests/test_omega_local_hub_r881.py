@@ -356,6 +356,49 @@ class LocalHubTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"R954_GATE_SOURCE_VALUE_HELD"):
             module._query_v35_index(self.root,{**args,"gate":"PROVEN"},hubmod.safe_under,expected_sha256=digest,expected_bytes=path.stat().st_size,expected_rows=3)
 
+        # R1065: use the actual indexed query and durable Hub receipt over
+        # this test database; the original production SHA pin is unchanged.
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        calls=[]
+        def fixture_query(root,query,safe_under):
+            return module._query_v35_index(root,query,safe_under,expected_sha256=digest,
+                expected_bytes=path.stat().st_size,expected_rows=3)
+        def infer(payload):
+            calls.append(payload)
+            return {"schema":"OMEGA_LOCAL_INFER_R899","model":payload["model"],"done":True,"response":"Source row 1 advisory"}
+        with patch.object(hubmod,"load_v35_atlas_query_r954",return_value=SimpleNamespace(query_v35_original_atlas_r954=fixture_query)), patch.object(hubmod,"load_local_inference_adapter_r899",return_value=SimpleNamespace(infer_local_r899=infer)):
+            queued=self.hub.enqueue("HISTORICAL_V35_ATLAS_QUERY",args)
+            saved=self.hub.run_one()
+            self.assertEqual(saved["state"],"COMPLETED")
+            request={"query_job_id":queued["id"],"row_ids":[1],"model":"local-test","prompt":"Explain the source row","num_predict":64}
+            job=self.hub.enqueue("LOCAL_ATLAS_INFER",request)
+            done=self.hub.run_one()
+            self.assertEqual(done["state"],"COMPLETED",done.get("error"))
+            result=done["result"]
+            self.assertEqual(result["queryReceiptSha256"],saved["result_sha256"])
+            self.assertEqual(result["sourceSqliteSha256"],digest)
+            self.assertEqual(result["sourceRows"][0]["rowId"],1)
+            self.assertIn("water motion",calls[0]["prompt"])
+            self.assertNotIn("stone form",calls[0]["prompt"])
+            self.assertEqual(result["canonicalWrites"],0)
+            self.assertFalse(result["modelCitationsVerified"])
+            self.assertEqual(self.hub.replay(job["id"])["state"],"REPLAY_NOT_ADMISSIBLE")
+            for invalid in ({"row_ids":[2]},{"row_ids":[1,1]},{"endpoint":"https://example.invalid"}):
+                self.hub.enqueue("LOCAL_ATLAS_INFER",{**request,**invalid})
+                self.assertEqual(self.hub.run_one()["state"],"HELD")
+            with self.hub.connection() as c:
+                c.execute("UPDATE jobs SET result_sha256=? WHERE id=?",("0"*64,queued["id"]))
+            self.hub.enqueue("LOCAL_ATLAS_INFER",request)
+            self.assertIn("R1065_ATLAS_QUERY_RECEIPT_DRIFT_HELD",self.hub.run_one()["error"])
+            with self.hub.connection() as c:
+                c.execute("UPDATE jobs SET result_sha256=? WHERE id=?",(saved["result_sha256"],queued["id"]))
+                import json
+                c.execute("UPDATE jobs SET args_json=? WHERE id=?",(json.dumps({**args,"cursor":1}),queued["id"]))
+            self.hub.enqueue("LOCAL_ATLAS_INFER",request)
+            self.assertIn("R1065_ATLAS_QUERY_REPLAY_DRIFT_HELD",self.hub.run_one()["error"])
+            self.assertEqual(len(calls),1)
+
     def test_r947_original_b043_stream_assembler_no_overwrite_and_refusal(self):
         import hashlib, json, zipfile
         spec=importlib.util.spec_from_file_location(

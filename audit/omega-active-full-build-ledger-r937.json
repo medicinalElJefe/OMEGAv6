@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1064 extends R1063 on the existing candidate branch. Reconciled 100 software, 36 settings and 18 capabilities against every original charted source field; existing R926 CI now verifies complete field parity, not only counts. Original V35 149679-row query paging restores persisted source path, term, domain, gate and limit; checks cursor against the actual selected result and refuses mismatched source context. No automatic query or Canon mutation. Candidate only; historical execution and device acceptance remain separate.",
+  "latestGovernedWork": "R1065 continues merged R1064 exact main 13af1bc67fa9a37db3c3bb5ae9e297acfe5501ad after eight applicable workflows passed. Existing V35 indexed source query feeds operator-selected 1–5 historical rows to original local Ollama inference only after durable receipt hash and source-pinned query replay. Retains workbook attribution, per-row hashes, context and question digests; advisory model return cannot dispatch tools or mutate Canon. UI prepares explicit jobs, no automatic submission. Actual fixture SQLite query and mock inference regression cover off-page rows, repeated IDs, endpoint injection, receipt/argument drift and no replay of model inference. Candidate only; original physical model/GPU acceptance remains unproven.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -908,6 +908,11 @@
     {
       "revision": "R1064",
       "conservation": "Exact charted field parity and durable V35 query-context continuation within the existing runtime",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1065",
+      "conservation": "Original Atlas source query to local AI advisory execution with replay-bound source attribution and explicit operator selection",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],
