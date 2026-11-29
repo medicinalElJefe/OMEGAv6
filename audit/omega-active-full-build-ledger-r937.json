@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1060 preserves R1059's exact wire replay and repairs the existing R904, R906, R907 and R1053 checkpoint publication paths: same-filesystem staging, sync before no-replace publication, competing-file preservation, failure cleanup and deterministic original artifact receipts. Regression covers write failure, destination collision, concurrent writer, unsupported link and CSV/SVG hashes. Exact candidate CI required; no native GPU or production claim.",
+  "latestGovernedWork": "R1061 continues from merged R1060 exact main 6423643b6c7bf011ff2b6cfb9bb2238ab3b44aa3. Eight applicable candidate workflows passed; R168.1 path filter not triggered. Serialize SQLite recovery, event release and cancellation with worker claims; conditional completion cannot erase a recovery hold. Bound CSV/SVG transport reads even if file size changes after stat. Regression covers competing event/cancel/claim and late completion after recovery. Candidate only; concurrent process ownership remains held rather than inferred.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -888,6 +888,11 @@
     {
       "revision": "R1060",
       "conservation": "Atomic no-replace publication for original sparse export, continuation, atlas export and SVG; negative collision and staging fault coverage without schema migration",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1061",
+      "conservation": "Serialized local job transitions and recovery fence; bounded artifact download reads without schema changes",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],

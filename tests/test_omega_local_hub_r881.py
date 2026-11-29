@@ -1365,6 +1365,48 @@ class LocalHubTests(unittest.TestCase):
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.communicate()
+    def test_r1061_concurrent_queue_transitions(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        def together(action):
+            barrier=Barrier(2)
+            def worker():
+                barrier.wait(timeout=10)
+                return action()
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                futures=[pool.submit(worker) for _ in range(2)]
+                return [future.result(timeout=20) for future in futures]
+        args={"source":"data/one.csv"}
+        waiting=self.hub.enqueue("CSV_STATS",args,event_name="r1061_event")
+        released=together(lambda:self.hub.emit_event("r1061_event"))
+        self.assertEqual(sorted(result["released"] for result in released),[0,1])
+        self.assertEqual(sum(h["event"]=="EVENT_MATCH" for h in self.hub.get(waiting["id"])["history"]),1)
+        cancelled=together(lambda:self.hub.cancel(waiting["id"]))
+        self.assertEqual(sum(result["ok"] for result in cancelled),1)
+        self.assertEqual(sum(h["event"]=="CANCELLED" for h in self.hub.get(waiting["id"])["history"]),1)
+        immediate=self.hub.enqueue("CSV_STATS",args)
+        claimed=together(self.hub.run_one)
+        self.assertEqual(sum(result is not None for result in claimed),1)
+        done=self.hub.get(immediate["id"])
+        self.assertEqual(done["state"],"COMPLETED")
+        self.assertEqual(sum(h["event"]=="RUNNING" for h in done["history"]),1)
+
+    def test_r1061_late_completion_cannot_overwrite_recovery_hold(self):
+        from unittest.mock import patch
+        queued=self.hub.enqueue("CSV_STATS",{"source":"data/one.csv"})
+        original=self.hub.execute
+        def interrupted(operation,args):
+            result=original(operation,args)
+            reopened=hubmod.Hub(self.root,self.root/".omega"/"jobs.sqlite")
+            self.assertEqual(reopened.get(queued["id"])["state"],"HELD")
+            return result
+        with patch.object(self.hub,"execute",side_effect=interrupted):
+            result=self.hub.run_one()
+        self.assertEqual(result["state"],"HELD")
+        self.assertIsNone(result["result"])
+        self.assertEqual(result["error"],"CRASH_RECOVERY_REQUIRES_OPERATOR_REVIEW")
+        self.assertNotIn("COMPLETED",[entry["event"] for entry in result["history"]])
+
     def test_cancel_refusal(self):
         job=self.hub.enqueue("CSV_STATS",{"source":"data/one.csv"},scheduled_ms=hubmod.utc_ms()+100000)
         self.assertEqual(self.hub.cancel(job["id"])["state"],"CANCELLED")
