@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1055 integrates one procedural authored landscape representation into existing R881/R977/R1045/R1049 workflow: 20,736 perspective samples, shared scene with water/rock/vegetation/sky/sun/mirror, secondary reflection rays, five media and exact selection, SVG/HD PNG, source and geometry replay. Explicit procedural scene, no arbitrary object editing, empirical optics or neural generation claim. R1054 physical CUDA proof not yet run. Candidate only.",
+  "latestGovernedWork": "R1056 builds on passing R1055 core and Windows checks. Existing R977 optional bounded scene parameter record retains original project bytes when absent; 11 real world/camera/light parameters change shared R1055 intersections and reflection. Existing R1045 geometry and retained-bundle replay use edited parameters; R520 browser scenario edits mirror position and verifies reopened project. Prior fixed default preserved. Not arbitrary mesh editing or empirically calibrated optics. Candidate only.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -863,6 +863,11 @@
     {
       "revision": "R1055",
       "conservation": "A07 shared authored scene and five representations through existing project, renderer, SAI and retained ZIP pathway",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1056",
+      "conservation": "Editable shared scene parameters in existing project and creation return, backward-compatible default and true persisted browser recovery",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],

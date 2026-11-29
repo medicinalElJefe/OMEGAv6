@@ -40,3 +40,22 @@ const sceneLandscape={...scene,mode:'landscape-microspiral',spiral:true,material
 const returned=await executeCreationWorkflowR1045({...options,scene:sceneLandscape,points:landscape});assert.ok(await verifyCreationBundleR1045(unzipSync(zipSync(returned.files,{level:1})),returned.manifest));
 const alteredSvg={...returned.files,'composition.svg':new TextEncoder().encode(new TextDecoder().decode(returned.files['composition.svg']).replace('data-row="0"','data-row="1"'))},alteredManifest=structuredClone(returned.manifest);alteredManifest.artifacts.find(a=>a.name==='composition.svg').sha256=(await byteReceiptR881(alteredSvg['composition.svg'])).sha256;alteredSvg['manifest.json']=new TextEncoder().encode(JSON.stringify(alteredManifest));await assert.rejects(()=>verifyCreationBundleR1045(alteredSvg,alteredManifest),/LANDSCAPE_BUNDLE_REPLAY_MISMATCH/);
 console.log('R1055 LANDSCAPE PASS: same 20,736 perspective rays, reflected grayscale, five media, continuous path, exact retained output replay');
+
+const {defaultLandscapeEditsR1056,validateLandscapeEditsR1056,encodeStudioProjectR977,decodeStudioProjectR977}=await import('../src/system/creationCanonR881.mjs');
+const defaults=defaultLandscapeEditsR1056();
+assert.deepEqual(landscapeSamplesR1055(22,defaults),landscape);
+const edits=validateLandscapeEditsR1056({...defaults,mirrorX:-.55,mirrorRadius:.63,sunX:.25,waterWidth:1.12,cameraHeight:2.45});
+assert.throws(()=>validateLandscapeEditsR1056({...edits,mirrorRadius:2}),/EDIT_BOUND/);
+assert.throws(()=>validateLandscapeEditsR1056({...edits,arbitrary:'ignored'}),/EDIT_SCHEMA/);
+const editedScene={...sceneLandscape,mode:'landscape-engraving',landscape:edits};
+const projectBytes=await encodeStudioProjectR977(editedScene);
+const decoded=await decodeStudioProjectR977(projectBytes);assert.deepEqual(decoded.landscape,edits);
+assert.ok(!(await decodeStudioProjectR977(await encodeStudioProjectR977(sceneLandscape))).landscape);
+await assert.rejects(()=>encodeStudioProjectR977({...scene,landscape:edits}),/EDIT_MODE_MISMATCH/);
+const editedPoints=landscapeSamplesR1055(22,edits);assert.notDeepEqual(editedPoints,landscape);
+assert.ok(editedPoints.some((p,i)=>p.object==='mirror'&&landscape[i].object!=='mirror'));
+assert.ok(editedPoints.filter(p=>p.object==='mirror').every(p=>p.rgb[0]===p.rgb[1]&&p.rgb[1]===p.rgb[2]));
+await assert.rejects(()=>executeCreationWorkflowR1045({...options,scene:editedScene,points:landscape}),/LANDSCAPE_RAY_REPLAY_MISMATCH/);
+const editedReturn=await executeCreationWorkflowR1045({...options,scene:editedScene,points:editedPoints});
+assert.ok(await verifyCreationBundleR1045(unzipSync(zipSync(editedReturn.files,{level:1})),editedReturn.manifest));
+console.log('R1056 EDITABLE WORLD PASS: default byte-compatible rays, bounded editable geometry, exact project and retained return, stale geometry refused');

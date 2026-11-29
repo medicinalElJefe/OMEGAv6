@@ -255,7 +255,10 @@ async function videoR1029(browser){
   const objective='R1049 retained source-bound creation';await sai.getByLabel('Creative objective').fill(objective);await sai.getByRole('button',{name:'Prepare verified project and open studio'}).click();
   const studio=page.locator('[data-r881-creation-studio]');await studio.waitFor({state:'visible',timeout:35000});
   await page.waitForFunction(goal=>document.querySelector('[data-r881-creation-studio] textarea')?.value===goal,objective,{timeout:15000});
-  const exported=page.waitForEvent('download',{timeout:60000});await studio.locator('[data-r1045-execute]').click();const original=await readFile(await(await exported).path());
+  await studio.getByLabel('Mode',{exact:true}).selectOption('landscape-engraving');
+  await studio.locator('[data-r1056-world-editor] summary').click();
+  const mirror=studio.getByLabel('Landscape mirrorX',{exact:true});await mirror.fill('-0.55');
+  const exported=page.waitForEvent('download',{timeout:90000});await studio.locator('[data-r1045-execute]').click();const original=await readFile(await(await exported).path());
   let bundleId;for(const route of ['Projects','Render Queue','Assets']){
    await page.goto(base+'/?omega7=1&omega7route='+encodeURIComponent(route),{waitUntil:'domcontentloaded',timeout:45000});
    const lib=page.locator('[data-r1049-creation-library]');await lib.waitFor({state:'visible',timeout:35000});const item=lib.locator('[data-r1049-bundle]').filter({hasText:objective});await item.waitFor({state:'visible',timeout:20000});
@@ -265,10 +268,11 @@ async function videoR1029(browser){
     const recovered=await download('Download verified creation ZIP'),proof=JSON.parse((await download('Download creation receipt')).toString('utf8'));
     if(!original.equals(recovered)||proof.sha256!==createHash('sha256').update(recovered).digest('hex')||proof.bytes!==recovered.length||proof.canonicalMutation!==false)throw Error('R1049 byte recovery failed');
     await item.getByRole('button',{name:'Reopen editable copy'}).click();await studio.waitFor({state:'visible',timeout:35000});await page.waitForFunction(goal=>document.querySelector('[data-r881-creation-studio] textarea')?.value===goal,objective,{timeout:15000});
+    await page.waitForFunction(()=>document.querySelector('[aria-label="Landscape mirrorX"]')?.value==='-0.55',null,{timeout:15000});
    }
   }
   panel=await go('Assets');await panel.locator('[data-r1029-clip="'+id+'"]').waitFor({state:'visible',timeout:20000});
-  console.log('R1049 CREATION CONTINUITY PASS · SAI to Studio, retained ZIP byte identity across three routes, editable copy recovery, original video preserved');
+  console.log('R1049 CREATION CONTINUITY PASS · SAI to Studio, retained ZIP byte identity across three routes, editable world copy recovery, original video preserved');
  }finally{await context.close()}
 }
 if(expectedSha){

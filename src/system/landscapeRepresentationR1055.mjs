@@ -1,7 +1,7 @@
 // One fixed procedural world, one camera, one address raster; representation
 // does not change ray intersections. This is authored geometry, not terrain
 // measurement or an empirically calibrated optical model.
-import {coordinatesR881,spiralChromaR976} from './creationCanonR881.mjs';
+import {coordinatesR881,spiralChromaR976,validateLandscapeEditsR1056,defaultLandscapeEditsR1056} from './creationCanonR881.mjs';
 export const LANDSCAPE_MODES_R1055=['landscape-engraving','landscape-spiral','landscape-microspiral','landscape-tessellation','landscape-pointillism'];
 export const isLandscapeR1055=mode=>LANDSCAPE_MODES_R1055.includes(mode);
 const W=144,H=144,N=W*H,VW=1000,VH=660,dx=VW/W,dy=VH/H;
@@ -24,28 +24,37 @@ function intersect(o,d,shape){
  const point=add(o,mul(d,t)),normal=unit(sub(point,shape.center).map((v,i)=>v/(shape.radius[i]**2)));
  return {t,point,normal,id:shape.id,rgb:shape.rgb};
 }
-function trace(o,d,reflection=false){
+function trace(o,d,world,reflection=false){
  let hit=null;
- for(const shape of objects){if(reflection&&shape.id==='mirror')continue;const h=intersect(o,d,shape);if(h&&(!hit||h.t<hit.t))hit=h}
- if(d[1]<-1e-6){const t=-o[1]/d[1];if(t>1e-5&&t<65&&(!hit||t<hit.t)){const point=add(o,mul(d,t)),river=Math.abs(point[0]+.8+.85*Math.sin(point[2]*.29))<.72+.018*Math.abs(point[2]);hit={t,point,normal:[0,1,0],id:river?'water':'ground',rgb:river?[.20,.39,.48]:[.59,.49,.30]}}}
- if(!hit){const solar=dot(d,sun)>.9976,t=65,sky=clamp((d[1]+.12)*1.5);return {id:solar?'sun':'sky',point:add(o,mul(d,t)),depth:t,rgb:solar?[1,.93,.68]:[.68-.24*sky,.79-.19*sky,.88-.10*sky],reflected:null}}
- const shade=.48+.52*Math.max(0,dot(hit.normal,sun));
+ for(const shape of world.objects){if(reflection&&shape.id==='mirror')continue;const h=intersect(o,d,shape);if(h&&(!hit||h.t<hit.t))hit=h}
+ if(d[1]<-1e-6){const t=-o[1]/d[1];if(t>1e-5&&t<65&&(!hit||t<hit.t)){const point=add(o,mul(d,t)),river=Math.abs(point[0]+world.waterOffset+.85*Math.sin(point[2]*.29))<world.waterWidth+.018*Math.abs(point[2]);hit={t,point,normal:[0,1,0],id:river?'water':'ground',rgb:river?[.20,.39,.48]:[.59,.49,.30]}}}
+ if(!hit){const solar=dot(d,world.sun)>.9976,t=65,sky=clamp((d[1]+.12)*1.5);return {id:solar?'sun':'sky',point:add(o,mul(d,t)),depth:t,rgb:solar?[1,.93,.68]:[.68-.24*sky,.79-.19*sky,.88-.10*sky],reflected:null}}
+ const shade=.48+.52*Math.max(0,dot(hit.normal,world.sun));
  const texture=.90+.10*Math.sin(hit.point[0]*17+hit.point[2]*11)*Math.cos(hit.point[1]*13-hit.point[2]*7);
  let rgb=hit.rgb.map(v=>clamp(v*shade*texture)),reflected=null;
  if(!reflection&&(hit.id==='mirror'||hit.id==='water')){
-  const ray=sub(d,mul(hit.normal,2*dot(d,hit.normal))),next=trace(add(hit.point,mul(hit.normal,1e-4)),ray,true);
+  const ray=sub(d,mul(hit.normal,2*dot(d,hit.normal))),next=trace(add(hit.point,mul(hit.normal,1e-4)),ray,world,true);
   reflected=next.id;
   if(hit.id==='mirror'){const y=.2126*next.rgb[0]+.7152*next.rgb[1]+.0722*next.rgb[2];rgb=[y,y,y]}
   else if(!reflection)rgb=rgb.map((v,i)=>.55*v+.45*next.rgb[i]);
  }
  return {id:hit.id,point:hit.point,depth:hit.t,rgb,reflected};
 }
-export function landscapeSamplesR1055(rotation){
+export function landscapeSamplesR1055(rotation,edits){
  if(!Number.isFinite(rotation)||rotation<0||rotation>360)throw Error('LANDSCAPE_CAMERA_BOUND');
- const yaw=.23*Math.sin(rotation*Math.PI/180),origin=[0,2.05,7],forward=unit([Math.sin(yaw),-.10,-Math.cos(yaw)]),right=[Math.cos(yaw),0,Math.sin(yaw)],up=unit([-.10*Math.sin(yaw),1,.10*Math.cos(yaw)]);
+ const v=edits===undefined?defaultLandscapeEditsR1056():validateLandscapeEditsR1056(edits);
+ // Preserve exact R1055 default operations; avoid rounding a default
+ // center via a different arithmetic expression.
+ const world={objects:edits===undefined?objects:objects.map(shape=>{
+  if(shape.id==='mirror')return {...shape,center:[v.mirrorX,v.mirrorRadius===.86?.94:v.mirrorRadius+.08,v.mirrorZ],radius:[v.mirrorRadius,v.mirrorRadius,v.mirrorRadius]};
+  if(shape.id==='hill')return {...shape,radius:[shape.radius[0],shape.radius[1]*v.hillScale,shape.radius[2]]};
+  if(shape.id==='vegetation')return {...shape,center:[shape.center[0],shape.center[1]*v.vegetationScale,shape.center[2]],radius:shape.radius.map(n=>n*v.vegetationScale)};
+  return shape;
+ }),sun:edits===undefined?sun:unit([v.sunX,v.sunY,-1]),waterOffset:v.waterOffset,waterWidth:v.waterWidth};
+ const yaw=.23*Math.sin(rotation*Math.PI/180),origin=[0,v.cameraHeight,v.cameraDistance],forward=unit([Math.sin(yaw),-.10,-Math.cos(yaw)]),right=[Math.cos(yaw),0,Math.sin(yaw)],up=unit([-.10*Math.sin(yaw),1,.10*Math.cos(yaw)]);
  return Array.from({length:N},(_,rowId)=>{
   const col=rowId%W,row=Math.floor(rowId/W),sx=(col+.5)/W*2-1,sy=1-(row+.5)/H*2;
-  const d=unit(add(add(forward,mul(right,sx*.84)),mul(up,sy*.56))),h=trace(origin,d);
+  const d=unit(add(add(forward,mul(right,sx*.84)),mul(up,sy*.56))),h=trace(origin,d,world);
   return {...coordinatesR881(rowId),x:h.point[0],y:h.point[1],z:h.point[2],object:h.id,depth:h.depth,reflected:h.reflected,rgb:h.rgb};
  });
 }

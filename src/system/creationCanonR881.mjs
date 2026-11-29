@@ -213,6 +213,24 @@ export function spiralChromaR976(color,x,y,phase=0){
 // The fixed source geometry is reconstructed by the existing studio kernel.
 export const STUDIO_PROJECT_SCHEMA_R977='OMEGA_CREATION_PROJECT_R977';
 export const STUDIO_PROJECT_MAX_BYTES_R977=2*1024*1024;
+// R1056: bounded world edits. An absent record is the immutable R1055
+// default, preserving all existing R977 packet bytes and their digests.
+export const LANDSCAPE_EDIT_LIMITS_R1056=Object.freeze({
+ mirrorX:Object.freeze([-2,2,.75]),mirrorZ:Object.freeze([-1.5,1.5,0]),mirrorRadius:Object.freeze([.35,1.2,.86]),
+ waterOffset:Object.freeze([-2.5,2.5,.8]),waterWidth:Object.freeze([.25,1.5,.72]),
+ vegetationScale:Object.freeze([.4,1.6,1]),hillScale:Object.freeze([.6,1.4,1]),
+ sunX:Object.freeze([-.85,.85,-.43]),sunY:Object.freeze([.08,.7,.32]),
+ cameraHeight:Object.freeze([1.35,3.5,2.05]),cameraDistance:Object.freeze([5,11,7])
+});
+export function validateLandscapeEditsR1056(raw){
+ if(!raw||typeof raw!=='object'||Array.isArray(raw)||Object.keys(raw).length!==Object.keys(LANDSCAPE_EDIT_LIMITS_R1056).length)throw Error('LANDSCAPE_EDIT_SCHEMA');
+ const out={};for(const [key,[lo,hi]] of Object.entries(LANDSCAPE_EDIT_LIMITS_R1056)){
+  if(!Object.hasOwn(raw,key)||typeof raw[key]!=='number'||!Number.isFinite(raw[key])||raw[key]<lo||raw[key]>hi)throw Error('LANDSCAPE_EDIT_BOUND '+key);
+  out[key]=Object.is(raw[key],-0)?0:raw[key];
+ }
+ return Object.freeze(out);
+}
+export function defaultLandscapeEditsR1056(){return Object.freeze(Object.fromEntries(Object.entries(LANDSCAPE_EDIT_LIMITS_R1056).map(([key,range])=>[key,range[2]])))}
 export function validateStudioProjectR977(raw){
  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new Error('Invalid studio project');
  if(raw.schema!==undefined&&raw.schema!==STUDIO_PROJECT_SCHEMA_R977)throw new Error('Unsupported studio project schema');
@@ -235,7 +253,9 @@ export function validateStudioProjectR977(raw){
   if(!a||typeof a!=='object'||!Number.isSafeInteger(a.byteSize)||a.byteSize<0||typeof a.sha256!=='string'||!/^[a-f0-9]{64}$/.test(a.sha256)||a.proofTier!=='OBS'||a.source!=='USER_SELECTED_FILE')throw new Error('Invalid project asset reference');
   return Object.freeze({name:str(a.name,1024,'asset name'),sha256:a.sha256,byteSize:a.byteSize,proofTier:'OBS',source:'USER_SELECTED_FILE'});
  });
- return Object.freeze({schema:STUDIO_PROJECT_SCHEMA_R977,geometrySource:'CF-D0001/2/3',nodeCount:20736,project,title,prompt,mode:raw.mode,rotation,color,spiral,materialPhase,address,assets:Object.freeze(assets)});
+ const landscape=raw.landscape===undefined?undefined:validateLandscapeEditsR1056(raw.landscape);
+ if(landscape!==undefined&&!raw.mode.startsWith('landscape-'))throw Error('LANDSCAPE_EDIT_MODE_MISMATCH');
+ return Object.freeze({schema:STUDIO_PROJECT_SCHEMA_R977,geometrySource:'CF-D0001/2/3',nodeCount:20736,project,title,prompt,mode:raw.mode,rotation,color,spiral,materialPhase,address,assets:Object.freeze(assets),...(landscape===undefined?{}:{landscape})});
 }
 export async function encodeStudioProjectR977(raw){
  const scene=validateStudioProjectR977(raw);
