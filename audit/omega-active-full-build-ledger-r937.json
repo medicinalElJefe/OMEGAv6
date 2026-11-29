@@ -157,13 +157,13 @@
     {
       "id": "ZIP_BYTES",
       "state": "OPEN",
-      "description": "156 named Drive parts are not independently hashed or reconstructed",
+      "description": "79 of 156 indexed split-distribution parts have recorded independent byte evidence; 77 still require verification. Broader backup-index reconciliation is not runtime parity.",
       "route": "Archive Operators"
     },
     {
       "id": "V61",
       "state": "OPEN",
-      "description": "V61.3 first part not found in targeted Library index, not proven globally absent",
+      "description": "R1028 records 19/20 V61.3 outer parts and 19/24 inner bins; Part 01 remains unlocated in the current verified backup index, not proven globally absent.",
       "route": "Archive Operators"
     },
     {
@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1068 continues merged R1067 exact main 2c4613feb6330108afe6ab83b9a8ad0df2b46b68 after eight applicable workflows passed. Adds complete original V35 source relational census through existing local Hub, domain×gate and root×function counts with reconciled domain and gate marginals and source SHA checks before and after analysis. Explicit bounded deterministic receipt, replay, and existing Studio drill-through to exact original domain/gate queries. Test SQLite covers all records, exact frequencies and invalid source refusal. No scientific or Canon promotion, no claim of fresh original 149679-row execution until the original database is run.",
+  "latestGovernedWork": "Consolidation acceptance pass on R1068 candidate: independently read and hash-reconcile the entire 6,281,845-byte Drive backup index against its status document; all 300 proof-group file counts and original byte totals match (6,577 originals, 35,159,022,888 bytes, 70 unresolved). This is full index reconciliation, not fresh byte reads of all originals. Extend inherited R1045 and R1059 tests to exercise actual packaged source modes into retained editable creation and actual cloud output into original Hub history, source-pinned lineage, verified artifact reopen and source-drift recovery. No runtime, formula or authority expansion. All prior negative tests remain.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -939,6 +939,27 @@
   "recoveredV35SourceEvidence": "audit/omega-v35-full-source-acceptance-r953.json",
   "v35OriginalAtlasSqliteEvidence": "audit/omega-v35-original-atlas-db-r954.json",
   "originalV35IndexedQueryPerformanceEvidence": "audit/omega-v35-fts-performance-r957.json",
+  "consolidationEvidence": {
+    "scope": "CURRENT_DRIVE_BACKUP_INDEX_BYTES_RECONCILED_NOT_FRESH_ORIGINAL_READBACK",
+    "indexSha256": "3626af8ea3bd03b9b13be52cc665866efd22f05b490758c81cb82dd2df9925c5",
+    "indexBytes": 6281845,
+    "proofGroups": 300,
+    "originalRecords": 6577,
+    "originalBytes": 35159022888,
+    "distinctContentDigests": 5010,
+    "unresolvedOriginals": 70,
+    "archiveZipRecords": 1233,
+    "allProofGroupCountsAndBytesReconciled": true,
+    "allOriginalDigestFormatsValid": true,
+    "v613Part01Found": false,
+    "omegaImport": "UNVERIFIED",
+    "freshFullOriginalByteReadback": false,
+    "existingIntegratedTests": [
+      "tests/r1045-sai-creation-workflow.mts",
+      "tests/r1059-cloud-local-atlas-e2e.py"
+    ],
+    "testScope": "EXACT_HEAD_CI_REQUIRED_NOT_YET_ACCEPTED"
+  },
   "historicalGpuEvidenceR1054": {
     "source": "PRIOR_CONVERSATION_REPORT_NOT_ORIGINAL_RAW_RECEIPT",
     "reportedDate": "2026-07-11",

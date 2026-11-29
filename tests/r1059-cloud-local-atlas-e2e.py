@@ -50,6 +50,30 @@ def main():
         assert projection["sourceFullStateSha256"]==proof["tensor"]["fullStateSha256"]
         assert projection["totalMass"]==proof["tensor"]["totalMassAfter"]
         assert len(projection["projectionGrid"])==20736
+        # Continue the exact cross-engine acceptance into the existing
+        # history and lineage authority, rather than starting a separate
+        # test daemon or manufacturing a replacement source packet.
+        lineage=hub.audit_sparse_lineage_r912(export["id"])
+        assert lineage["entries"][-1]["atlasOrigin"]["sourceReceiptSha256"]==first["result_sha256"]
+        page=hub.job_summary_page_r1067()
+        assert page["detailRequired"] is True
+        assert {row["id"] for row in page["jobs"]}=={first["id"],export["id"],render["id"]}
+        assert all("args" not in row and "result" not in row for row in page["jobs"])
+        assert hub.get(render["id"])["result_sha256"]==render["result_sha256"]
+        # The original JS envelope is still required to reopen the SVG and
+        # CSV. A changed source must not be replaced by a display preview.
+        (root/"atlas.json").write_bytes(raw+b" ")
+        for job_id,verify in ((export["id"],hub.verified_csv_artifact),(render["id"],hub.verified_svg_artifact)):
+            try:
+                verify(job_id)
+            except ValueError as exc:
+                assert "R1052_ATLAS_FILE_DIGEST_HELD" in str(exc),str(exc)
+            else:
+                raise AssertionError("changed original atlas bytes incorrectly admitted")
+        (root/"atlas.json").write_bytes(raw)
+        assert hub.verified_csv_artifact(export["id"])==(csv,sha)
+        assert hub.verified_svg_artifact(render["id"])==(svg,svg_sha)
+        print("CONSOLIDATION CLOUD LOCAL HISTORY PASS: full original field, durable history, retained lineage, source drift refusal and exact restoration")
         assert not proof["gpuComputeProven"]
         assert not proof["portableOriginAuthenticated"]
         print("R1059 CLOUD LOCAL EXACT RETURN PASS: actual coordinator wire digests, 20736 numerical returns, "+str(proof["tensor"]["activeComponents"])+" retained sparse components, SQLite reopen, verified CSV and SVG")
