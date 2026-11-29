@@ -258,6 +258,10 @@ async function videoR1029(browser){
   await studio.getByLabel('Mode',{exact:true}).selectOption('landscape-engraving');
   await studio.locator('[data-r1056-world-editor] summary').click();
   const mirror=studio.getByLabel('Landscape mirrorX',{exact:true});await mirror.fill('-0.55');
+  await page.waitForFunction(()=>document.querySelector('[aria-label="Landscape mirrorX"]')?.value==='-0.55',null,{timeout:15000});
+  const downloadJson=async(name)=>{const pending=page.waitForEvent('download',{timeout:45000});await studio.getByRole('button',{name,exact:true}).click();return JSON.parse((await readFile(await(await pending).path())).toString('utf8'))};
+  const atlasJson=await downloadJson('JSON'),proofJson=await downloadJson('Proof manifest');
+  if(atlasJson.rows.length!==20736||atlasJson.representation.landscape.mirrorX!==-.55||JSON.stringify(atlasJson.representation)!==JSON.stringify(proofJson.representation)||atlasJson.source!=='R1055_AUTHORED_SCENE_RAY_SAMPLES'||proofJson.source!==atlasJson.source)throw Error('R1057 editable scene JSON / manifest representation drift');
   const exported=page.waitForEvent('download',{timeout:90000});await studio.locator('[data-r1045-execute]').click();const original=await readFile(await(await exported).path());
   let bundleId;for(const route of ['Projects','Render Queue','Assets']){
    await page.goto(base+'/?omega7=1&omega7route='+encodeURIComponent(route),{waitUntil:'domcontentloaded',timeout:45000});

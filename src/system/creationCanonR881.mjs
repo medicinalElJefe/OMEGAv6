@@ -257,6 +257,12 @@ export function validateStudioProjectR977(raw){
  if(landscape!==undefined&&!raw.mode.startsWith('landscape-'))throw Error('LANDSCAPE_EDIT_MODE_MISMATCH');
  return Object.freeze({schema:STUDIO_PROJECT_SCHEMA_R977,geometrySource:'CF-D0001/2/3',nodeCount:20736,project,title,prompt,mode:raw.mode,rotation,color,spiral,materialPhase,address,assets:Object.freeze(assets),...(landscape===undefined?{}:{landscape})});
 }
+// R1057: one normalized representation for both JSON and proof manifests.
+export function studioRepresentationR1057(raw){
+ const s=validateStudioProjectR977(raw);
+ const {mode,rotation,color,spiral,materialPhase,landscape}=s;
+ return Object.freeze({mode,rotation,color,spiral,materialPhase,...(landscape===undefined?{}:{landscape})});
+}
 export async function encodeStudioProjectR977(raw){
  const scene=validateStudioProjectR977(raw);
  const data=JSON.stringify(scene);

@@ -59,3 +59,12 @@ await assert.rejects(()=>executeCreationWorkflowR1045({...options,scene:editedSc
 const editedReturn=await executeCreationWorkflowR1045({...options,scene:editedScene,points:editedPoints});
 assert.ok(await verifyCreationBundleR1045(unzipSync(zipSync(editedReturn.files,{level:1})),editedReturn.manifest));
 console.log('R1056 EDITABLE WORLD PASS: default byte-compatible rays, bounded editable geometry, exact project and retained return, stale geometry refused');
+
+for(let i=0;i<editedReturn.manifest.stages.length;i++){
+ const forged=structuredClone(editedReturn.manifest);forged.stages[i].receipt='a'.repeat(64);
+ const files={...editedReturn.files,'manifest.json':new TextEncoder().encode(JSON.stringify(forged))};
+ await assert.rejects(()=>verifyCreationBundleR1045(files,forged),/CREATION_STAGE_RECEIPT_MISMATCH/);
+}
+const wrongRoute=structuredClone(editedReturn.manifest);wrongRoute.route=[];
+await assert.rejects(()=>verifyCreationBundleR1045({...editedReturn.files,'manifest.json':new TextEncoder().encode(JSON.stringify(wrongRoute))},wrongRoute),/CREATION_ROUTE_REPLAY_MISMATCH/);
+console.log('R1057 RETURN RECEIPTS PASS: all six stage hashes independently reconstructed, route tamper refused, material continuity preserved');

@@ -54,7 +54,7 @@ export async function executeCreationWorkflowR1045({scene:raw,record,points,rend
   if(isLandscapeR1055(scene.mode)&&JSON.stringify(points)!==JSON.stringify(landscapeSamplesR1055(scene.rotation,scene.landscape)))throw Error('LANDSCAPE_RAY_REPLAY_MISMATCH');
   for(let i=0;i<points.length;i++){const p=points[i],q=coordinatesR881(i);if(p?.rowId!==i||rowIdR881(p)!==i||!['x','y','z'].every(k=>Number.isFinite(p[k]))||['d','p','r','l'].some(k=>p[k]!==q[k]))throw Error('GEOMETRY_ADDRESS_MISMATCH');if(scene.mode==='dodecahedron'){const e=dodecaShellPointR988(i);if(['x','y','z'].some(k=>p[k]!==e[k]))throw Error('SHELL_REPLAY_MISMATCH')}}
   const route=coordinateRouteR884(scene.address,antipodeR881(scene.address));
-  await add('coordinates.csv','rowId,d,p,r,l,x,y,z\n'+points.map(p=>[p.rowId,p.d,p.p,p.r,p.l,p.x,p.y,p.z].join(',')).join('\n')+'\n','CF-D0001/2/3');
+  await add('coordinates.csv','rowId,d,p,r,l,x,y,z\n'+points.map(p=>[p.rowId,p.d,p.p,p.r,p.l,p.x,p.y,p.z].join(',')).join('\n')+'\n',isLandscapeR1055(scene.mode)?'R1055_AUTHORED_SCENE_RAY_SAMPLES':'CF-D0001/2/3');
   if(scene.mode==='dodecahedron')await add('shells.obj',dodecaShellObjR988(),'R988_FORMAL_SHELL_PROJECTION');
   return route;
  });
@@ -85,5 +85,11 @@ export async function verifyCreationBundleR1045(files,manifest){
  if(isLandscapeR1055(scene.mode)){const points=landscapeSamplesR1055(scene.rotation,scene.landscape),csv='rowId,d,p,r,l,x,y,z\n'+points.map(p=>[p.rowId,p.d,p.p,p.r,p.l,p.x,p.y,p.z].join(',')).join('\n')+'\n';if(new TextDecoder().decode(files['coordinates.csv'])!==csv||new TextDecoder().decode(files['composition.svg'])!==landscapeSvgR1055(points,scene.mode,scene.rotation,scene.color,scene.spiral,scene.materialPhase))throw Error('LANDSCAPE_BUNDLE_REPLAY_MISMATCH')}
  const replay=somaWavR1045(normalized),audio=JSON.parse(new TextDecoder().decode(files['audio.json']));
  if(JSON.stringify(audio)!==JSON.stringify(replay.metadata)||JSON.stringify(manifest.audio)!==JSON.stringify(replay.metadata)||(await byteReceiptR881(replay.bytes)).sha256!==(await byteReceiptR881(files['sonification.wav'])).sha256)throw Error('CREATION_BUNDLE_AUDIO_REPLAY_MISMATCH');
+ const route=coordinateRouteR884(scene.address,antipodeR881(scene.address));
+ if(JSON.stringify(route)!==JSON.stringify(manifest.route))throw Error('CREATION_ROUTE_REPLAY_MISMATCH');
+ const svg=new TextDecoder().decode(files['composition.svg']),count=(svg.match(/data-row="/g)||[]).length,edges=(svg.match(/data-src="/g)||[]).length;
+ const renderSha=(await byteReceiptR881(files['composition.svg'])).sha256,projectSha=(await byteReceiptR881(files['project.json'])).sha256;
+ const values=[normalized,route,{sha256:renderSha,count,edges,materialGeometryPreserved:true},replay.metadata,{sha256:projectSha},manifest.artifacts];
+ for(let i=0;i<steps.length;i++)if((await byteReceiptR881(values[i])).sha256!==manifest.stages[i].receipt)throw Error('CREATION_STAGE_RECEIPT_MISMATCH '+steps[i][0]);
  return true;
 }

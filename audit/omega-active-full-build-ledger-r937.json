@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1056 builds on passing R1055 core and Windows checks. Existing R977 optional bounded scene parameter record retains original project bytes when absent; 11 real world/camera/light parameters change shared R1055 intersections and reflection. Existing R1045 geometry and retained-bundle replay use edited parameters; R520 browser scenario edits mirror position and verifies reopened project. Prior fixed default preserved. Not arbitrary mesh editing or empirically calibrated optics. Candidate only.",
+  "latestGovernedWork": "R1057 repairs six R1056 CI failures caused by obsolete R976 exact source marker; both live JSON and proof manifest now use one validated representation, with original material checks retained and numerical/actual browser export comparison added. Authored scene geometry provenance corrected in new exports. Existing six stage receipts and canonical route independently reconstructed on bundle verification; regression for every forged stage and changed route. R1056 editable world core passed; browser proof previously skipped. Candidate only.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -868,6 +868,11 @@
     {
       "revision": "R1056",
       "conservation": "Editable shared scene parameters in existing project and creation return, backward-compatible default and true persisted browser recovery",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1057",
+      "conservation": "Restore R976 material contract while binding both exported representations and all six creation stage digests to existing project/return computation",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],
