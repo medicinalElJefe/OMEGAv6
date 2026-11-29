@@ -9,6 +9,8 @@ This is a computational state space, NOT 20,736 separately trained AI models.
 from __future__ import annotations
 import hashlib
 import json
+import math
+import re
 
 AXIS = 12
 DIMENSIONS = AXIS**4  # 20,736
@@ -139,6 +141,90 @@ def sparse_tensor_rows_r904(args: dict, *, max_seeds: int = MAX_SEEDS):
     """
     return _compute_sparse_r902(args, max_seeds=max_seeds)
 
+
+# R1052: independent CPU replay of the cloud's projected exchange, then
+# a declared, lossy scalar-to-diagonal integer-mass mapping into R902.
+# This does not equate the float projection with the full nested tensor.
+def replay_atlas_output_r1052(raw: bytes, expected_sha256: str) -> dict:
+    if not isinstance(raw, bytes) or not 0 < len(raw) <= 4194304:
+        raise ValueError("R1052_ATLAS_FILE_BOUND_HELD")
+    def hex64(x):
+        return isinstance(x,str) and re.fullmatch(r"[a-f0-9]{64}",x) is not None
+    def atlas_id(x):
+        return isinstance(x,str) and re.fullmatch(r"atlas_[a-f0-9-]{36}",x) is not None
+    actual_sha=hashlib.sha256(raw).hexdigest()
+    if not hex64(expected_sha256) or actual_sha != expected_sha256:
+        raise ValueError("R1052_ATLAS_FILE_DIGEST_HELD")
+    def strict_object(pairs):
+        obj={}
+        for key,value in pairs:
+            if key in obj: raise ValueError("R1052_DUPLICATE_JSON_KEY_HELD")
+            obj[key]=value
+        return obj
+    def invalid_constant(value):
+        raise ValueError("R1052_NONFINITE_JSON_HELD")
+    packet=json.loads(raw.decode("utf-8"),object_pairs_hook=strict_object,parse_constant=invalid_constant)
+    def dense(values):
+        return isinstance(values,list) and len(values)==DIMENSIONS and all(type(v) in (int,float) and 0<=v<=1 for v in values)
+    if not isinstance(packet,dict) or packet.get("schema")!="OMEGA_ATLAS_OUTPUT_R1051" or packet.get("canonicalMutation") is not False or packet.get("authority")!="COORDINATOR_RETURNED_PROJECTED_FIELD_NUMERIC_REPLAY_NOT_AUTHENTICATED" or not hex64(packet.get("outputSha256")) or not hex64(packet.get("coverageSha256")) or not dense(packet.get("values")):
+        raise ValueError("R1052_ATLAS_OUTPUT_SCHEMA_HELD")
+    transfer=packet.get("input")
+    if not isinstance(transfer,dict) or transfer.get("schema")!="OMEGA_ATLAS_COUPLED_TRANSFER_R1050" or transfer.get("canonicalMutation") is not False or transfer.get("authority")!="COORDINATOR_FIELD_EXCHANGE_ORIGIN_NOT_AUTHENTICATED_OFFLINE" or not atlas_id(transfer.get("sweepId")) or type(transfer.get("generation")) is not int or not 1<=transfer["generation"]<=64 or not hex64(transfer.get("fieldSha256")) or not hex64(transfer.get("transferSha256")):
+        raise ValueError("R1052_ATLAS_TRANSFER_SCHEMA_HELD")
+    field=transfer.get("field")
+    if not isinstance(field,dict) or field.get("schema")!="OMEGA_ATLAS_COUPLED_FIELD_R1043" or field.get("canonicalMutation") is not False or not atlas_id(field.get("parentSweepId")) or field["parentSweepId"]==transfer["sweepId"] or not hex64(field.get("parentCoverageSha256")) or not hex64(field.get("sourceManifestSha256")) or type(field.get("steps")) is not int or field["steps"]!=1 or field.get("weight")!=.0625 or field.get("edges")!=82944 or not dense(field.get("input")) or not dense(field.get("values")):
+        raise ValueError("R1052_ATLAS_FIELD_SCHEMA_HELD")
+    shas=packet.get("receiptShas")
+    if not isinstance(shas,list) or len(shas)!=DIMENSIONS or not all(hex64(s) for s in shas):
+        raise ValueError("R1052_ATLAS_RECEIPT_CENSUS_HELD")
+    coverage=hashlib.sha256(json.dumps(list(enumerate(shas)),separators=(",",":"),ensure_ascii=True).encode("ascii")).hexdigest()
+    if coverage!=packet["coverageSha256"]: raise ValueError("R1052_ATLAS_COVERAGE_HELD")
+    original=list(map(float,field["input"]));coupled=list(map(float,field["values"]));returned=list(map(float,packet["values"]))
+    # Match the JavaScript order of operations rather than using a different
+    # vector reduction or fsum. JSON numbers decode to the same binary64.
+    for lane,v in enumerate(original):
+        delta=0.0
+        for axis in range(4):
+            delta+=(original[shift_axis(lane,axis,1)]-v)+(original[shift_axis(lane,axis,-1)]-v)
+        if coupled[lane]!=v+.0625*delta:
+            raise ValueError("R1052_COUPLED_NUMERIC_REPLAY_HELD")
+    def sequential_sum(values):
+        result=0.0
+        for v in values: result+=v
+        return result
+    initial,total=sequential_sum(original),sequential_sum(coupled)
+    residual=total-initial
+    if any(type(field.get(k)) not in (int,float) or field[k]!=v for k,v in (("initial",initial),("total",total),("residual",residual))) or abs(residual)>1e-10*max(1,initial):
+        raise ValueError("R1052_COUPLED_CONSERVATION_HELD")
+    for lane,v in enumerate(coupled):
+        phase=lane%12
+        turn=phase//4-1
+        peer=shift_axis(lane,3-phase%4,turn)
+        expected=v if turn==0 else v+.25*(coupled[peer]-v)/2
+        if returned[lane]!=expected:
+            raise ValueError("R1052_RETURNED_LANE_NUMERIC_REPLAY_HELD")
+    # Diagonal address-to-address mapping is an explicit new computational
+    # representation. Quantize with nearest integer, ties upward, 10^6 units.
+    # Multiply by four to make one R902 integer transition exactly divisible.
+    scale=1000000
+    seeds=[]
+    max_error=0.0
+    for lane,v in enumerate(returned):
+        quantized=math.floor(v*scale+.5)
+        max_error=max(max_error,abs(v-quantized/scale))
+        if quantized: seeds.append({"cell":lane,"lane":lane,"mass":4*quantized})
+    if max_error>0.5/scale+1e-15: raise ValueError("R1052_QUANTIZATION_BOUND_HELD")
+    if not seeds: raise ValueError("R1052_ZERO_MASS_FIELD_HELD")
+    tensor,_=sparse_tensor_rows_r904({"seeds":seeds,"steps":1,"cell_axis":0,"lane_axis":1},max_seeds=DIMENSIONS)
+    return {"schema":"OMEGA_ATLAS_LOCAL_TENSOR_R1052","state":"INDEPENDENT_CPU_NUMERIC_REPLAY_AND_SPARSE_TRANSITION",
+            "sourceFileSha256":actual_sha,"sweepId":transfer["sweepId"],"generation":transfer["generation"],
+            "orderedReceiptCoverageSha256":coverage,"reportedSourceManifestSha256":field["sourceManifestSha256"],
+            "reportedOutputSha256":packet["outputSha256"],"replayedAddresses":DIMENSIONS,
+            "mapping":"DIAGONAL_CELL_EQUALS_LANE_QUANTIZED_INTEGER_MASS","scale":scale,"massMultiplier":4,
+            "maximumScalarQuantizationError":max_error,"nonzeroSeeds":len(seeds),"zeroSeeds":DIMENSIONS-len(seeds),
+            "tensor":tensor,"canonicalMutation":False,"portableOriginAuthenticated":False,
+            "fullJavaScriptEnvelopeDigestReplayed":False,"physicalPcAccepted":False,"gpuComputeProven":False,
+            "authority":"LOCAL_CPU_MODEL_COMPUTATION_NOT_CANON_OR_NATIVE_DEVICE_ACCEPTANCE"}
 
 if __name__ == "__main__":
     print(json.dumps(sparse_tensor_run_r902({

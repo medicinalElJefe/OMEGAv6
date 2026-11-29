@@ -18,6 +18,57 @@ class LocalHubTests(unittest.TestCase):
         self.hub = hubmod.Hub(self.root, self.root / ".omega" / "jobs.sqlite")
     def tearDown(self):
         self.tmp.cleanup()
+    def test_r1052_atlas_independent_cpu_replay_and_tensor(self):
+        import json,hashlib
+        n=20736
+        original=[(i%17)/16 for i in range(n)]
+        def shift(i,axis,d):
+            stride=12**axis
+            digit=(i//stride)%12
+            return i+(((digit+d)%12)-digit)*stride
+        coupled=[]
+        for i,v in enumerate(original):
+            delta=0.0
+            for a in range(4): delta+=(original[shift(i,a,1)]-v)+(original[shift(i,a,-1)]-v)
+            coupled.append(v+.0625*delta)
+        returned=[v if i%12//4==1 else v+.25*(coupled[shift(i,3-(i%12)%4,i%12//4-1)]-v)/2 for i,v in enumerate(coupled)]
+        def ordered_sum(values):
+            result=0.0
+            for v in values: result+=v
+            return result
+        initial,total=ordered_sum(original),ordered_sum(coupled)
+        shas=[hashlib.sha256(str(i).encode()).hexdigest() for i in range(n)]
+        coverage=hashlib.sha256(json.dumps(list(enumerate(shas)),separators=(",",":")).encode()).hexdigest()
+        field={"schema":"OMEGA_ATLAS_COUPLED_FIELD_R1043","parentSweepId":"atlas_"+"a"*36,"parentCoverageSha256":"b"*64,"sourceManifestSha256":"c"*64,"input":original,"values":coupled,"weight":.0625,"steps":1,"initial":initial,"total":total,"residual":total-initial,"edges":82944,"canonicalMutation":False}
+        transfer={"schema":"OMEGA_ATLAS_COUPLED_TRANSFER_R1050","sweepId":"atlas_"+"d"*36,"generation":1,"fieldSha256":"e"*64,"field":field,"canonicalMutation":False,"authority":"COORDINATOR_FIELD_EXCHANGE_ORIGIN_NOT_AUTHENTICATED_OFFLINE","transferSha256":"f"*64}
+        packet={"schema":"OMEGA_ATLAS_OUTPUT_R1051","input":transfer,"coverageSha256":coverage,"receiptShas":shas,"values":returned,"canonicalMutation":False,"authority":"COORDINATOR_RETURNED_PROJECTED_FIELD_NUMERIC_REPLAY_NOT_AUTHENTICATED","outputSha256":"a"*64}
+        path=self.root/"data"/"atlas.json"
+        def run(expected=None):
+            raw=json.dumps(packet,separators=(",",":")).encode()
+            path.write_bytes(raw)
+            job=self.hub.enqueue("SPHERE_ATLAS_OUTPUT_REPLAY",{"source":"data/atlas.json","expected_sha256":expected or hashlib.sha256(raw).hexdigest()})
+            self.hub.run_one()
+            return self.hub.get(job["id"])
+        job=run()
+        self.assertEqual(job["state"],"COMPLETED",job.get("error"))
+        proof=job["result"]
+        self.assertEqual(proof["replayedAddresses"],n)
+        self.assertEqual(proof["orderedReceiptCoverageSha256"],coverage)
+        self.assertEqual(proof["nonzeroSeeds"]+proof["zeroSeeds"],n)
+        self.assertEqual(proof["tensor"]["totalMassBefore"],proof["tensor"]["totalMassAfter"])
+        self.assertFalse(proof["gpuComputeProven"])
+        self.assertFalse(proof["portableOriginAuthenticated"])
+        self.assertEqual(run()["result"]["tensor"]["fullStateSha256"],proof["tensor"]["fullStateSha256"])
+        self.assertEqual(run("0"*64)["state"],"HELD")
+        saved=returned[37];returned[37]=1 if saved!=1 else 0
+        self.assertEqual(run()["state"],"HELD")
+        returned[37]=saved
+        shas[37]="0"*64
+        self.assertEqual(run()["state"],"HELD")
+        shas[37]=hashlib.sha256(b"37").hexdigest()
+        coupled[37]=1 if coupled[37]!=1 else 0
+        self.assertEqual(run()["state"],"HELD")
+
     def test_loopback_and_boundaries(self):
         self.assertEqual(hubmod.SCHEMA, "OMEGA_LOCAL_EDGE_HUB_R881")
         with self.assertRaises(ValueError): hubmod.safe_under(self.root, "../outside")

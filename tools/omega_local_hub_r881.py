@@ -570,8 +570,8 @@ def correlate_duplex24_r924(root:Path,args:dict):
             "productionReady":False,"gpuComputeProven":False,
             "basis":"HISTORICAL_SOURCE_AND_LOCAL_FILE_HASHES_NOT_RUNTIME_PARITY"}
 
-READ_ONLY_REPLAY = frozenset({"HASH_TREE", "CSV_STATS", "VERIFY_LEDGER_SPLIT", "SPHERE_TENSOR_STEP", "SPHERE_TENSOR_VERIFY", "SPHERE_TENSOR_AUDIT_LINEAGE", "HISTORICAL_ZIP_AUDIT", "HISTORICAL_RELEASE_SET_AUDIT", "HISTORICAL_V35_ATLAS_QUERY", "HISTORICAL_B010_EXECUTE", "HISTORICAL_DUPLEX24_CORRELATE", "CORRELATE_HISTORICAL_FIELD"})
-OPS = frozenset({"HASH_TREE", "CSV_STATS", "COPY_ARTIFACT", "EXPORT_MANIFEST", "VERIFY_LEDGER_SPLIT", "VERIFY_LEDGER_SET", "LOCAL_INFER", "LOCAL_CHAT", "SPHERE_TENSOR_STEP", "SPHERE_TENSOR_EXPORT", "SPHERE_TENSOR_VERIFY", "SPHERE_TENSOR_CONTINUE", "SPHERE_TENSOR_RENDER", "SPHERE_TENSOR_AUDIT_LINEAGE", "HISTORICAL_ZIP_AUDIT", "HISTORICAL_RELEASE_SET_AUDIT", "HISTORICAL_V35_ATLAS_QUERY", "HISTORICAL_V35_ATLAS_PREPARE", "HISTORICAL_B043_RECONSTRUCT", "HISTORICAL_B010_EXECUTE", "HISTORICAL_DUPLEX24_CORRELATE", "CORRELATE_HISTORICAL_FIELD", "RESIDUAL_RESTORE"})
+READ_ONLY_REPLAY = frozenset({"HASH_TREE", "CSV_STATS", "VERIFY_LEDGER_SPLIT", "SPHERE_TENSOR_STEP", "SPHERE_TENSOR_VERIFY", "SPHERE_TENSOR_AUDIT_LINEAGE", "HISTORICAL_ZIP_AUDIT", "HISTORICAL_RELEASE_SET_AUDIT", "HISTORICAL_V35_ATLAS_QUERY", "HISTORICAL_B010_EXECUTE", "HISTORICAL_DUPLEX24_CORRELATE", "CORRELATE_HISTORICAL_FIELD", "SPHERE_ATLAS_OUTPUT_REPLAY"})
+OPS = frozenset({"HASH_TREE", "CSV_STATS", "COPY_ARTIFACT", "EXPORT_MANIFEST", "VERIFY_LEDGER_SPLIT", "VERIFY_LEDGER_SET", "LOCAL_INFER", "LOCAL_CHAT", "SPHERE_TENSOR_STEP", "SPHERE_TENSOR_EXPORT", "SPHERE_TENSOR_VERIFY", "SPHERE_TENSOR_CONTINUE", "SPHERE_TENSOR_RENDER", "SPHERE_TENSOR_AUDIT_LINEAGE", "HISTORICAL_ZIP_AUDIT", "HISTORICAL_RELEASE_SET_AUDIT", "HISTORICAL_V35_ATLAS_QUERY", "HISTORICAL_V35_ATLAS_PREPARE", "HISTORICAL_B043_RECONSTRUCT", "HISTORICAL_B010_EXECUTE", "HISTORICAL_DUPLEX24_CORRELATE", "CORRELATE_HISTORICAL_FIELD", "SPHERE_ATLAS_OUTPUT_REPLAY", "RESIDUAL_RESTORE"})
 STATUS = frozenset({"QUEUED", "WAIT_EVENT", "RUNNING", "COMPLETED", "FAILED", "HELD", "CANCELLED"})
 def utc_ms(): return int(time.time() * 1000)
 def sha_file(path: Path) -> str:
@@ -1063,6 +1063,15 @@ class Hub:
                 "exportedRows":len(rows),
                 "canonicalFullStateSha256":result["fullStateSha256"],
                 "physicalPcAccepted":False,"gpuComputeProven":False}
+        if operation=="SPHERE_ATLAS_OUTPUT_REPLAY":
+            if set(args)!={"source","expected_sha256"}: raise ValueError("R1052_ARGUMENT_SCHEMA_HELD")
+            path=safe_under(self.root,args["source"],True)
+            if path.suffix.lower()!=".json": raise ValueError("R1052_JSON_SOURCE_REQUIRED")
+            with path.open("rb") as stream: raw=stream.read(4194305)
+            import importlib.util
+            spec=importlib.util.spec_from_file_location("_omega_sparse_tensor_r902",Path(__file__).resolve().with_name("omega_sparse_tensor_r902.py"))
+            module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+            return module.replay_atlas_output_r1052(raw,args["expected_sha256"])
         if operation=="SPHERE_TENSOR_STEP":
             import importlib.util
             module_path=Path(__file__).resolve().with_name("omega_sparse_tensor_r902.py")
