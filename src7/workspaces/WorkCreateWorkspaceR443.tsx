@@ -1,3 +1,4 @@
+import {CREATION_HANDOFF_R1045} from '../../src/system/creationWorkflowR1045.mjs';
 import {lazy,Suspense,useEffect,useMemo,useState} from 'react';
 import OmegaWorkspaceCockpitR18 from '../../src/OmegaWorkspaceCockpitR18';
 import OmegaSpecialistSuite from '../../src/OmegaSpecialistSuite';
@@ -28,6 +29,7 @@ export default function WorkCreateWorkspaceR443({route,onNavigate,depth,autoOpen
  const {status,restore,errors,retry}=useWorkspaceServiceStatusR1035(workspaceServicesR1036);const[uiMode,setUiMode]=useState('AUTO');
  const[soundOpen,setSoundOpen]=useState(false);
  const[studioOpen,setStudioOpen]=useState(false);
+ useEffect(()=>{if(route==='Create'&&sessionStorage.getItem(CREATION_HANDOFF_R1045))setStudioOpen(true)},[route]);
  useEffect(()=>{if(route!=='Create')setSoundOpen(false)},[route]);
  useEffect(()=>{setInstrumentOpen(depth!=='STANDARD'||autoOpen||route==='Render Queue'||route==='Assets')},[depth,route,autoOpen]);
  useEffect(()=>{let live=true;initCorpusPack().then(()=>{if(live){setReady(true);setError('')}}).catch(e=>{if(live)setError(e instanceof Error?e.message:String(e))});return()=>{live=false}},[]);

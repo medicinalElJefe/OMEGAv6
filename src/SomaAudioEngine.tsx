@@ -1,3 +1,4 @@
+import {packetPhase,packetControls,phaseGainShape} from './somaPacketR1045.mjs';
 import {parseTempleSomaPresetR784,validateTempleSomaPresetR784} from './templeSomaPresetR784.js';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Pause,Play,RotateCcw,ShieldCheck,Square,Volume2} from 'lucide-react';
@@ -5,14 +6,11 @@ import './somaAudio.css';
 
 type Props={record:any};
 type Lane={osc:OscillatorNode;gain:GainNode;pan:StereoPannerNode;phi:number;k:number};
-const TAU=Math.PI*2,cl=(x:number)=>Math.max(0,Math.min(1,Number.isFinite(x)?x:0));
+const TAU=Math.PI*2;
 const WEB_AUDIO_START_CONTRACT='explicit user gesture required before WebAudio starts';
 const LANE_META=[
  ['α','Alpha seed'],['Base','Yellow carrier'],['Base+','Foundation pressure'],['011','+π/2 construct'],['Build','Constructive expansion'],['Excess','Saturation'],['Oppose','180° reversal'],['Cool','Correction'],['01-1','−π/2 prune'],['Return','Release / return'],['Ω','Integrate'],['α′','Renewal']
 ] as const;
-function packetPhase(record:any){const a=Math.max(0,Number(record?.stateId||1)-1);return Math.floor((a%1728)/144)%12}
-function packetControls(record:any){const m=record?.metrics||{},C=cl(Number(m.continuity)||0),Phi=cl(Number(m.plasticity)||0),q=cl(Number(m.contradiction)||0),L=cl(Number(m.burden)||0),e=cl(Number(m.evidence??C)||0);return{baseFrequency:Math.round(48+40*cl(.45*C+.55*Phi)),masterGain:Number((.035+.025*e).toFixed(3)),contrast:Number((.25+.65*cl((C+Phi+1-q)/3)).toFixed(2)),clockSeconds:Number((3.5+7.5*cl(.55*L+.45*(1-Phi))).toFixed(1)),C,Phi,q,L,e}}
-function phaseGainShape(k:number,active:number,contrast:number){const dist=Math.min((k-active+12)%12,(active-k+12)%12),base=.018,peak=.09,halo=Math.max(0,1-dist/3);return base*(1-contrast)+(base+peak*halo)*contrast}
 export default function SomaAudioEngine({record}:Props){
  const audio=useRef<AudioContext|null>(null),master=useRef<GainNode|null>(null),compressor=useRef<DynamicsCompressorNode|null>(null),lanes=useRef<Lane[]>([]),timer=useRef<number|null>(null),sessionTimer=useRef<number|null>(null),startEpoch=useRef(0);
  const packet=useMemo(()=>packetControls(record),[record]),packetP=useMemo(()=>packetPhase(record),[record]);

@@ -1,5 +1,7 @@
+import {executeCreationWorkflowR1045,verifyCreationBundleR1045,readCreationHandoffR1045,CREATION_HANDOFF_R1045} from '../../src/system/creationWorkflowR1045.mjs';
+import {corpusState} from '../../src/corpusRuntime';
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {zipSync,strToU8} from 'fflate';
+import {zipSync,unzipSync,strToU8} from 'fflate';
 import {rowIdR881,coordinatesR881,antipodeR881,byteReceiptR881,PROOF,spiralChromaR976,validateStudioProjectR977,encodeStudioProjectR977,decodeStudioProjectR977,STUDIO_PROJECT_MAX_BYTES_R977,dodecaShellPointR988,dodecaShellObjR988,dodecaShellEdgesR989,listStudioProjectsR1025,readStudioAssetsR1025} from '../../src/system/creationCanonR881.mjs';
 
 type Mode='atlas3d'|'mandala'|'tessellation'|'pointillism'|'dodecahedron';
@@ -14,7 +16,7 @@ const normals:number[][]=[
 const dot=(a:number[],b:number[])=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const cross=(a:number[],b:number[])=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const normalized=(a:number[])=>{const m=Math.hypot(...a);return a.map(v=>v/m)};
-function pointFromAddress(rowId:number):Pos{
+export function pointFromAddress(rowId:number):Pos{
  const {d,p,r,l}=coordinatesR881(rowId);
  const n=normals[d-1],pivot=Math.abs(n[2])<.85?[0,0,1]:[0,1,0],u=normalized(cross(n,pivot)),v=cross(n,u);
  const ox=(r-6.5)/12*.43,oy=(l-6.5)/12*.43,dir=normalized(n.map((a,i)=>a+ox*u[i]+oy*v[i]));
@@ -48,7 +50,7 @@ function project(p:Pick<Pos,'x'|'y'|'z'>,rotation:number):[number,number]{
  return[500+x*scale*500,330-p.y*scale*330];
 }
 const materialColorR976=(color:string,p:Pick<Pos,'x'|'y'|'z'>,spiral:boolean,phase:number)=>spiral?spiralChromaR976(color,p.x,p.y,phase):color;
-function svgSource(points:readonly Pos[],mode:Mode,rotation:number,color:string,title:string,spiral=false,phase=0){
+export function svgSource(points:readonly Pos[],mode:Mode,rotation:number,color:string,title:string,spiral=false,phase=0){
  let contents='';
  if(mode==='tessellation'){
   const edges=sourceEdgesR884(points);
@@ -136,7 +138,9 @@ export default function CreationDesignStudioR881({address,onAddress}:{address:nu
  const [renderer,setRenderer]=useState<'BROWSER_WEBGL2_RENDER'|'BROWSER_CANVAS2D_RENDER'>('BROWSER_CANVAS2D_RENDER');
  const [title,setTitle]=useState('New Canon composition'),[prompt,setPrompt]=useState(''),[message,setMessage]=useState('');
  const [projectBusy,setProjectBusy]=useState(false);
- const projectBusyRef=useRef(false);
+ const projectBusyRef=useRef(false),workflowAbort=useRef<AbortController|null>(null);
+ const [workflowStep,setWorkflowStep]=useState('');
+ useEffect(()=>()=>workflowAbort.current?.abort(),[]);
  const [savedProjects,setSavedProjects]=useState<string[]>([]),[exportBusy,setExportBusy]=useState(false);
  const exportBusyRef=useRef(false);
  const refreshProjects=()=>{try{setSavedProjects(listStudioProjectsR1025(localStorage))}catch(e){setMessage('Local project directory unavailable: '+String(e))}};
@@ -183,6 +187,8 @@ export default function CreationDesignStudioR881({address,onAddress}:{address:nu
  const snapshotProject=()=>validateStudioProjectR977({project,title,prompt,mode,rotation,color,spiral,materialPhase,address,assets});
  const applyProject=(v:ReturnType<typeof validateStudioProjectR977>)=>{setProject(v.project);setTitle(v.title);setPrompt(v.prompt);setMode(v.mode as Mode);setRotation(v.rotation);setColor(v.color);setSpiral(v.spiral===true);setMaterialPhase(v.materialPhase);onAddress(v.address);setAssets(v.assets.map(a=>({...a,proofTier:'OBS' as const})));setReceipts([])};
  const projectOperation=async(action:()=>Promise<void>)=>{if(projectBusyRef.current||exportBusyRef.current)return;projectBusyRef.current=true;setProjectBusy(true);try{await action()}catch(e){setMessage('Project operation refused: '+(e instanceof Error?e.message:String(e)))}finally{projectBusyRef.current=false;setProjectBusy(false)}};
+ useEffect(()=>{if(!sessionStorage.getItem(CREATION_HANDOFF_R1045))return;let mounted=true;void readCreationHandoffR1045(localStorage,sessionStorage,corpusState).then(scene=>{if(mounted&&scene){applyProject(scene);setMessage('SAI source-bound project opened in existing studio. Execute explicitly to produce artifacts.')}}).catch(e=>{if(mounted)setMessage('SAI handoff refused: '+String(e))});return()=>{mounted=false}},[]);
+ const runCreationWorkflow=()=>void runExport(async()=>{const controller=new AbortController();workflowAbort.current=controller;try{const scene=snapshotProject(),result=await executeCreationWorkflowR1045({scene,record:corpusState(scene.address),points,renderSvg:svgSource,signal:controller.signal,onStep:setWorkflowStep,yieldControl:()=>new Promise(resolve=>setTimeout(resolve,0))});const zipped=zipSync(result.files,{level:1});await verifyCreationBundleR1045(unzipSync(zipped),result.manifest);if(controller.signal.aborted)throw Error('CREATION_WORKFLOW_CANCELLED');await log('omega-creation-workflow.zip',zipped,'application/zip','R1045_SOURCE_BOUND_CREATION_RETURN');setMessage('Verified SVG, coordinates, SOMA audio, project and return manifest exported.')}finally{workflowAbort.current=null;setWorkflowStep('')}});
  const saveProject=()=>void projectOperation(async()=>{const scene=snapshotProject();const packet=await encodeStudioProjectR977(scene);localStorage.setItem('omega.r881.project.'+scene.project,packet);refreshProjects();setMessage('Saved integrity-checked project locally: '+scene.project)});
  const loadProject=(name=project)=>void projectOperation(async()=>{const raw=localStorage.getItem('omega.r881.project.'+name);if(!raw){setMessage('No local project found: '+name);return}if(raw.length>STUDIO_PROJECT_MAX_BYTES_R977)throw new Error('Project exceeds 2 MiB');const parsed=JSON.parse(raw);const scene=parsed?.schema?await decodeStudioProjectR977(raw):validateStudioProjectR977(parsed);applyProject(scene);setMessage('Loaded browser-local project: '+scene.project+(parsed?.schema?' · SHA-256 checked':' · legacy metadata validated; resave to upgrade'))});
  const exportProject=()=>void projectOperation(async()=>{await log('omega-creation-project-r977.json',await encodeStudioProjectR977(snapshotProject()),'application/json','STUDIO_PROJECT_PACKET')});
@@ -204,7 +210,7 @@ export default function CreationDesignStudioR881({address,onAddress}:{address:nu
     {spiral&&<label>Material phase {materialPhase}°<input style={input} type='range' min={0} max={360} value={materialPhase} onChange={e=>setMaterialPhase(Number(e.target.value))}/></label>}
     <small>Material phase changes color only, using source coordinates and linear-light luminance. Geometry, addresses and camera remain unchanged.</small>
     <label>Creative prompt<textarea style={input} rows={3} maxLength={65536} value={prompt} onChange={e=>setPrompt(e.target.value)}/></label>
-    <div style={{display:'flex',flexWrap:'wrap',gap:8}}><button disabled={projectBusy||exportBusy} onClick={saveProject}>Save project</button><button disabled={projectBusy||exportBusy} onClick={()=>loadProject()}>Open project</button><button disabled={projectBusy||exportBusy} onClick={exportProject}>Export project</button></div>
+    <div style={{display:'flex',flexWrap:'wrap',gap:8}}><button disabled={projectBusy||exportBusy} onClick={saveProject}>Save project</button><button disabled={projectBusy||exportBusy} onClick={()=>loadProject()}>Open project</button><button disabled={projectBusy||exportBusy} onClick={exportProject}>Export project</button><button data-r1045-execute disabled={projectBusy||exportBusy} onClick={runCreationWorkflow}>Execute and verify creation workflow</button>{workflowStep&&<><span role='status'>{workflowStep}</span><button onClick={()=>workflowAbort.current?.abort()}>Cancel workflow</button></>}</div>
     <label>Import project packet<input style={input} type='file' accept='.json,application/json' disabled={projectBusy||exportBusy} onChange={e=>{const file=e.target.files?.[0]||null;e.target.value='';importProject(file)}}/></label>
     <small>Project packets preserve source address and representation with SHA-256 corruption detection, not authentication. Asset bytes are not embedded.</small>
     <label>Attach local asset for checksum<input style={input} type='file' multiple disabled={projectBusy||exportBusy} onChange={pickFiles}/></label>
