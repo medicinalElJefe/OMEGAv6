@@ -24,3 +24,19 @@ await assert.rejects(()=>verifyCreationBundleR1045(forgedFiles,forgedManifest),/
 const badPoints=points.slice();badPoints[0]={...badPoints[0],rowId:1};await assert.rejects(()=>executeCreationWorkflowR1045({...options,points:badPoints}),/GEOMETRY_ADDRESS/);
 const tess=await executeCreationWorkflowR1045({...options,scene:{...scene,mode:'tessellation',spiral:false},points:Array.from({length:20736},(_,i)=>pointFromAddress(i))});assert.equal(tess.manifest.artifacts.some(r=>r.name==='shells.obj'),false);
 console.log('R1045 SAI CREATION WORKFLOW PASS: exact source handoff, existing renderer, all 20,736 coordinates, material invariance, original SOMA PCM, ZIP byte replay and cancellation/refusal');
+
+const {landscapeSamplesR1055,landscapeSvgR1055,LANDSCAPE_MODES_R1055,landscapeAddressR1055}=await import('../src/system/landscapeRepresentationR1055.mjs');
+const landscape=landscapeSamplesR1055(22);assert.equal(landscape.length,20736);
+const kinds=new Set(landscape.map(p=>p.object));for(const id of ['mirror','water','rock','vegetation','sky','sun','ground'])assert.ok(kinds.has(id),'missing '+id);
+assert.ok(landscape.some(p=>p.object==='mirror'&&p.reflected!==null));assert.ok(landscape.filter(p=>p.object==='mirror').every(p=>p.rgb[0]===p.rgb[1]&&p.rgb[1]===p.rgb[2]));
+assert.equal(landscapeAddressR1055(999,659,1000,660),20735);assert.equal(landscapeAddressR1055(0,0,1000,660),0);
+for(const mode of LANDSCAPE_MODES_R1055){
+ const plain=landscapeSvgR1055(landscape,mode,22,'#5fcecb',false,0),colored=landscapeSvgR1055(landscape,mode,22,'#5fcecb',true,127);
+ assert.equal(plain.replace(/(fill|stroke)="#[0-9a-f]{6}"/g,'$1="#material"'),colored.replace(/(fill|stroke)="#[0-9a-f]{6}"/g,'$1="#material"'));
+ if(mode==='landscape-spiral'){assert.equal((plain.match(/<path /g)||[]).length,1);const d=plain.match(/<path d="([^"]+)"/)[1];assert.equal((d.match(/M/g)||[]).length,1);assert.equal((d.match(/L/g)||[]).length,20735)}
+ else assert.equal((plain.match(/data-row="/g)||[]).length,20736);
+}
+const sceneLandscape={...scene,mode:'landscape-microspiral',spiral:true,materialPhase:127};
+const returned=await executeCreationWorkflowR1045({...options,scene:sceneLandscape,points:landscape});assert.ok(await verifyCreationBundleR1045(unzipSync(zipSync(returned.files,{level:1})),returned.manifest));
+const alteredSvg={...returned.files,'composition.svg':new TextEncoder().encode(new TextDecoder().decode(returned.files['composition.svg']).replace('data-row="0"','data-row="1"'))},alteredManifest=structuredClone(returned.manifest);alteredManifest.artifacts.find(a=>a.name==='composition.svg').sha256=(await byteReceiptR881(alteredSvg['composition.svg'])).sha256;alteredSvg['manifest.json']=new TextEncoder().encode(JSON.stringify(alteredManifest));await assert.rejects(()=>verifyCreationBundleR1045(alteredSvg,alteredManifest),/LANDSCAPE_BUNDLE_REPLAY_MISMATCH/);
+console.log('R1055 LANDSCAPE PASS: same 20,736 perspective rays, reflected grayscale, five media, continuous path, exact retained output replay');

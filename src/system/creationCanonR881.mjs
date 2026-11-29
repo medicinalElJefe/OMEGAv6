@@ -221,7 +221,7 @@ export function validateStudioProjectR977(raw){
  const degree=(value,label)=>{if(!Number.isFinite(value)||value<0||value>360)throw new Error('Invalid project '+label);return value};
  const project=str(raw.project,256,'name'),title=str(raw.title,1024,'title'),prompt=str(raw.prompt,65536,'prompt');
  if(!project.trim())throw new Error('Project name required');
- if(!['atlas3d','mandala','tessellation','pointillism','dodecahedron'].includes(raw.mode))throw new Error('Invalid project mode');
+ if(!['atlas3d','mandala','tessellation','pointillism','dodecahedron','landscape-engraving','landscape-spiral','landscape-microspiral','landscape-tessellation','landscape-pointillism'].includes(raw.mode))throw new Error('Invalid project mode');
  const rotation=degree(raw.rotation,'rotation'),color=str(raw.color,7,'color');
  if(!/^#[0-9a-f]{6}$/i.test(color))throw new Error('Invalid project color');
  const address=coordinatesR881(raw.address).rowId;

@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1054 preserves historical GPU evidence separately: prior conversation record dated 2026-07-11 reports RTX 2070 SUPER, PyTorch 2.4.1+cu118, CUDA=True, stable-diffusion-v1-5 512x512/20 steps/seed188, step1_proof.png. Original raw device receipt not recovered in this turn; historical report is not exact-head acceptance. Existing R907/R908 projection now has explicit authenticated local Hub CUDA proof job, source lineage and exact SVG replay, 20,736 integer GPU tensor readback, CPU digest parity, adapter and runtime version, durable receipt. No CPU fallback, dependency installation, physical paired-host acceptance or dense tensor claim. Candidate only.",
+  "latestGovernedWork": "R1055 integrates one procedural authored landscape representation into existing R881/R977/R1045/R1049 workflow: 20,736 perspective samples, shared scene with water/rock/vegetation/sky/sun/mirror, secondary reflection rays, five media and exact selection, SVG/HD PNG, source and geometry replay. Explicit procedural scene, no arbitrary object editing, empirical optics or neural generation claim. R1054 physical CUDA proof not yet run. Candidate only.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -858,6 +858,11 @@
     {
       "revision": "R1054",
       "conservation": "Historical GPU evidence retained; exact-source local CUDA projection proof through existing R881/R907 and R908-equivalent integer arithmetic",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1055",
+      "conservation": "A07 shared authored scene and five representations through existing project, renderer, SAI and retained ZIP pathway",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],

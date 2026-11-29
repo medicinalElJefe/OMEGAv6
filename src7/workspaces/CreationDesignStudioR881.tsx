@@ -1,3 +1,4 @@
+import {isLandscapeR1055,landscapeSamplesR1055,landscapeSvgR1055,landscapeAddressR1055,LANDSCAPE_MODES_R1055} from '../../src/system/landscapeRepresentationR1055.mjs';
 import {retainCreationZipR1049} from '../../src/creationBundleStoreR1049.mjs';
 import {executeCreationWorkflowR1045,verifyCreationBundleR1045,readCreationHandoffR1045,CREATION_HANDOFF_R1045} from '../../src/system/creationWorkflowR1045.mjs';
 import {corpusState} from '../../src/corpusRuntime';
@@ -5,7 +6,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {zipSync,unzipSync,strToU8} from 'fflate';
 import {rowIdR881,coordinatesR881,antipodeR881,byteReceiptR881,PROOF,spiralChromaR976,validateStudioProjectR977,encodeStudioProjectR977,decodeStudioProjectR977,STUDIO_PROJECT_MAX_BYTES_R977,dodecaShellPointR988,dodecaShellObjR988,dodecaShellEdgesR989,listStudioProjectsR1025,readStudioAssetsR1025} from '../../src/system/creationCanonR881.mjs';
 
-type Mode='atlas3d'|'mandala'|'tessellation'|'pointillism'|'dodecahedron';
+type Mode='atlas3d'|'mandala'|'tessellation'|'pointillism'|'dodecahedron'|'landscape-engraving'|'landscape-spiral'|'landscape-microspiral'|'landscape-tessellation'|'landscape-pointillism';
 type Pos={rowId:number;d:number;p:number;r:number;l:number;x:number;y:number;z:number};
 type Receipt={name:string;sha256:string;byteSize:number;proofTier:string;source:string};
 const phi=(1+Math.sqrt(5))/2;
@@ -52,6 +53,7 @@ function project(p:Pick<Pos,'x'|'y'|'z'>,rotation:number):[number,number]{
 }
 const materialColorR976=(color:string,p:Pick<Pos,'x'|'y'|'z'>,spiral:boolean,phase:number)=>spiral?spiralChromaR976(color,p.x,p.y,phase):color;
 export function svgSource(points:readonly Pos[],mode:Mode,rotation:number,color:string,title:string,spiral=false,phase=0){
+ if(isLandscapeR1055(mode))return landscapeSvgR1055(points,mode,rotation,color,spiral,phase);
  let contents='';
  if(mode==='tessellation'){
   const edges=sourceEdgesR884(points);
@@ -134,9 +136,10 @@ export default function CreationDesignStudioR881({address,onAddress}:{address:nu
  const canvas=useRef<HTMLCanvasElement>(null);
  const sphericalPoints=useMemo(()=>Array.from({length:20736},(_,i)=>pointFromAddress(i)),[]);
  const [mode,setMode]=useState<Mode>('atlas3d'),[rotation,setRotation]=useState(22),[color,setColor]=useState('#5fcecb');
- const points=useMemo(()=>mode==='dodecahedron'?Array.from({length:20736},(_,i)=>dodecaShellPointR988(i)):sphericalPoints,[mode,sphericalPoints]);
+ const landscape=isLandscapeR1055(mode),landscapePoints=useMemo(()=>landscape?landscapeSamplesR1055(rotation):null,[landscape,rotation]);
+ const points=useMemo(()=>landscapePoints??(mode==='dodecahedron'?Array.from({length:20736},(_,i)=>dodecaShellPointR988(i)):sphericalPoints),[mode,sphericalPoints,landscapePoints]);
  const [spiral,setSpiral]=useState(false),[materialPhase,setMaterialPhase]=useState(0);
- const [renderer,setRenderer]=useState<'BROWSER_WEBGL2_RENDER'|'BROWSER_CANVAS2D_RENDER'>('BROWSER_CANVAS2D_RENDER');
+ const [renderer,setRenderer]=useState<'BROWSER_WEBGL2_RENDER'|'BROWSER_CANVAS2D_RENDER'|'LANDSCAPE_SVG_RASTER'>('BROWSER_CANVAS2D_RENDER');
  const [title,setTitle]=useState('New Canon composition'),[prompt,setPrompt]=useState(''),[message,setMessage]=useState('');
  const [projectBusy,setProjectBusy]=useState(false);
  const projectBusyRef=useRef(false),workflowAbort=useRef<AbortController|null>(null);
@@ -148,13 +151,13 @@ export default function CreationDesignStudioR881({address,onAddress}:{address:nu
  useEffect(()=>{refreshProjects();const sync=(event:StorageEvent)=>{if(event.key===null||event.key.startsWith('omega.r881.project.'))refreshProjects()};window.addEventListener('storage',sync);return()=>window.removeEventListener('storage',sync)},[]);
  const [receipts,setReceipts]=useState<Receipt[]>([]),[project,setProject]=useState('Untitled');
  const [assets,setAssets]=useState<{name:string;sha256:string;byteSize:number;proofTier:'OBS';source:string}[]>([]);
- useEffect(()=>{if(!canvas.current)return;let ok=false;try{ok=renderWebGL(canvas.current,points,rotation,mode,color,spiral,materialPhase)}catch{ok=false}rendererIsWebgl.current=ok;setRenderer(ok?'BROWSER_WEBGL2_RENDER':'BROWSER_CANVAS2D_RENDER');
+ useEffect(()=>{if(!canvas.current)return;if(landscape){const target=canvas.current,ctx=target.getContext('2d');if(!ctx)return;let active=true;const url=URL.createObjectURL(new Blob([landscapeSvgR1055(points,mode,rotation,color,spiral,materialPhase)],{type:'image/svg+xml'})),img=new Image();rendererIsWebgl.current=false;setRenderer('LANDSCAPE_SVG_RASTER');img.onload=()=>{if(active){ctx.clearRect(0,0,target.width,target.height);ctx.drawImage(img,0,0,target.width,target.height)}};img.onerror=()=>{if(active)setMessage('Landscape raster failed; SVG export remains available')};img.src=url;return()=>{active=false;URL.revokeObjectURL(url)}}let ok=false;try{ok=renderWebGL(canvas.current,points,rotation,mode,color,spiral,materialPhase)}catch{ok=false}rendererIsWebgl.current=ok;setRenderer(ok?'BROWSER_WEBGL2_RENDER':'BROWSER_CANVAS2D_RENDER');
   if(!ok){const ctx=canvas.current.getContext('2d');if(ctx){ctx.fillStyle='#07111e';ctx.fillRect(0,0,canvas.current.width,canvas.current.height);ctx.fillStyle=color;ctx.strokeStyle=color;ctx.lineWidth=.45;ctx.globalAlpha=.75;
    if(mode==='tessellation'){const edges=sourceEdgesR884(points);ctx.beginPath();for(let i=0;i<edges.length;i+=2){const [ax,ay]=project(points[edges[i]],rotation),[bx,by]=project(points[edges[i+1]],rotation);if(spiral){ctx.beginPath();ctx.strokeStyle=materialColorR976(color,points[edges[i]],true,materialPhase)}ctx.moveTo(ax,ay);ctx.lineTo(bx,by);if(spiral)ctx.stroke()}if(!spiral)ctx.stroke()}
    else{const radius=mode==='pointillism'?.58:mode==='atlas3d'?1.25:.95;ctx.beginPath();for(const p of points){const [x,y]=project(visualPositionR884(p,mode),rotation);if(spiral){ctx.beginPath();ctx.fillStyle=materialColorR976(color,p,true,materialPhase)}ctx.moveTo(x+radius,y);ctx.arc(x,y,radius,0,2*Math.PI);if(spiral)ctx.fill()}if(!spiral)ctx.fill()}
    if(mode==='dodecahedron'){ctx.lineWidth=.7;ctx.globalAlpha=1;for(const edge of dodecaShellEdgesR989()){const [ax,ay]=project(edge.from,rotation),[bx,by]=project(edge.to,rotation);ctx.beginPath();ctx.strokeStyle=materialColorR976(color,edge.from,spiral,materialPhase);ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke()}}
    ctx.globalAlpha=1;}}
- },[points,rotation,mode,color,spiral,materialPhase]);
+ },[points,rotation,mode,color,spiral,materialPhase,landscape]);
  const log=async(name:string,bytes:Uint8Array|string,type:string,source='CF-D0001/2/3')=>{
   const data=typeof bytes==='string'?new TextEncoder().encode(bytes):bytes;
   const receipt=await byteReceiptR881(data,{source,proofTier:'DER'});
@@ -165,6 +168,7 @@ export default function CreationDesignStudioR881({address,onAddress}:{address:nu
  const pickPoint=(clientX:number,clientY:number,el:HTMLCanvasElement)=>{
   const rect=el.getBoundingClientRect(),px=(clientX-rect.left)*el.width/rect.width,py=(clientY-rect.top)*el.height/rect.height;
   if(!Number.isFinite(px)||!Number.isFinite(py))return;
+  if(landscape){try{const row=landscapeAddressR1055(px,py,el.width,el.height),p=landscapePoints[row];onAddress(row);setMessage('Scene sample '+row+' · '+p.object+' · depth '+p.depth.toFixed(3)+(p.reflected?' · reflection: '+p.reflected:''))}catch{}return}
   const theta=rotation*Math.PI/180,c=Math.cos(theta),sn=Math.sin(theta);
   let bestRow=-1,bestDistance=18*18;
   for(const item of points){
@@ -177,12 +181,12 @@ export default function CreationDesignStudioR881({address,onAddress}:{address:nu
   }
   if(bestRow>=0){onAddress(bestRow);setMessage('Atlas node '+bestRow+' selected from the scene; source-defined coordinates '+JSON.stringify(coordinatesR881(bestRow)))}
  };
- const geometrySource=mode==='dodecahedron'?'CF-D0001/2/3 + R988_FORMAL_SHELL_PROJECTION':'CF-D0001/2/3';
+ const geometrySource=landscape?'R1055_AUTHORED_SCENE_RAY_SAMPLES':mode==='dodecahedron'?'CF-D0001/2/3 + R988_FORMAL_SHELL_PROJECTION':'CF-D0001/2/3';
  const exportSvg=()=>log('omega-canon-r881.svg',svgSource(points,mode,rotation,color,title,spiral,materialPhase),'image/svg+xml');
  const exportCsv=()=>log('omega-canon-r881.csv','rowId,d,p,r,l,x,y,z,proofTier,source\n'+points.map(p=>[p.rowId,p.d,p.p,p.r,p.l,p.x,p.y,p.z,'DER',geometrySource].join(',')).join('\n')+'\n','text/csv',geometrySource);
  const exportJson=()=>log('omega-canon-r881.json',JSON.stringify({schema:'OMEGA_FULL_ATLAS_R881',title,prompt,project,representation:{mode,rotation,color,spiral,materialPhase},proofTier:'DER',source:geometrySource,physicalMeasurement:false,rows:points}), 'application/json',geometrySource);
  const exportXlsx=()=>log('omega-canon-r881.xlsx',makeXlsx(points,geometrySource),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',geometrySource);
- const exportPng=async()=>{const target=canvas.current;if(!target)throw Error('Canvas unavailable');const blob=await new Promise<Blob>((resolve,reject)=>target.toBlob(value=>value?resolve(value):reject(Error('PNG encoding returned no bytes')),'image/png'));return log('omega-canon-r881.png',new Uint8Array(await blob.arrayBuffer()),'image/png',renderer)};
+ const exportPng=async()=>{if(landscape){const scene=snapshotProject(),svg=landscapeSvgR1055(landscapeSamplesR1055(scene.rotation),scene.mode,scene.rotation,scene.color,scene.spiral,scene.materialPhase),url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));try{const image=new Image();await new Promise<void>((resolve,reject)=>{image.onload=()=>resolve();image.onerror=()=>reject(Error('Landscape PNG decode failed'));image.src=url});const out=document.createElement('canvas');out.width=2000;out.height=1320;const ctx=out.getContext('2d');if(!ctx)throw Error('Canvas unavailable');ctx.drawImage(image,0,0,out.width,out.height);const blob=await new Promise<Blob>((resolve,reject)=>out.toBlob(v=>v?resolve(v):reject(Error('PNG encode failed')),'image/png'));return log('omega-landscape-r1055.png',new Uint8Array(await blob.arrayBuffer()),'image/png','R1055_AUTHORED_SCENE')}finally{URL.revokeObjectURL(url)}}const target=canvas.current;if(!target)throw Error('Canvas unavailable');const blob=await new Promise<Blob>((resolve,reject)=>target.toBlob(value=>value?resolve(value):reject(Error('PNG encoding returned no bytes')),'image/png'));return log('omega-canon-r881.png',new Uint8Array(await blob.arrayBuffer()),'image/png',renderer)};
  const exportManifest=()=>log('omega-master-truth-run-manifest.json',JSON.stringify({schema:'OMEGA_MASTER_TRUTH_RUN_MANIFEST_R881',project,title,prompt,renderAuthority:renderer,representation:{mode,rotation,color,spiral,materialPhase},fontAuthority:'BROWSER_SYSTEM_UI',source:'CF-D0001/2/3',proofTier:'DER',nodeCount:20736,physicalMeasurement:false,localPcAccepted:false,assets,exports:receipts},null,2),'application/json','BROWSER_EXPORT_LEDGER');
  const runExport=async(action:()=>Promise<unknown>)=>{if(exportBusyRef.current||projectBusyRef.current)return;exportBusyRef.current=true;setExportBusy(true);try{await action()}catch(e){setMessage('Export refused: '+(e instanceof Error?e.message:String(e)))}finally{exportBusyRef.current=false;setExportBusy(false)}};
  const snapshotProject=()=>validateStudioProjectR977({project,title,prompt,mode,rotation,color,spiral,materialPhase,address,assets});
@@ -203,7 +207,8 @@ export default function CreationDesignStudioR881({address,onAddress}:{address:nu
    <div style={{...panel,display:'grid',gap:8,alignContent:'start'}}>
     <label>Project name<input style={input} maxLength={256} value={project} onChange={e=>setProject(e.target.value)}/></label><label>Saved local projects<select aria-label='Saved local projects' data-r1025-project-directory style={input} disabled={projectBusy||exportBusy} value='' onChange={e=>{if(e.target.value)loadProject(e.target.value)}}><option value=''>{savedProjects.length?savedProjects.length+' saved projects · select to open':'No saved local projects'}</option>{savedProjects.map(name=><option key={name} value={name}>{name}</option>)}</select></label>
     <label>Composition title<input style={input} maxLength={1024} value={title} onChange={e=>setTitle(e.target.value)}/></label>
-    <label>Mode<select style={input} value={mode} onChange={e=>setMode(e.target.value as Mode)}><option value='atlas3d'>20,736 node sphere (WebGL2)</option><option value='mandala'>Mandala / phase</option><option value='tessellation'>Tessellation field</option><option value='pointillism'>Pointillism field</option><option value='dodecahedron'>12 regular dodecahedron shells</option></select></label>
+    <label>Mode<select style={input} value={mode} onChange={e=>setMode(e.target.value as Mode)}><option value='atlas3d'>20,736 node sphere (WebGL2)</option><option value='mandala'>Mandala / phase</option><option value='tessellation'>Tessellation field</option><option value='pointillism'>Pointillism field</option><option value='dodecahedron'>12 regular dodecahedron shells</option>{LANDSCAPE_MODES_R1055.map(m=><option key={m} value={m}>{m.replace('landscape-','Landscape · ')}</option>)}</select></label>
+    {landscape&&<small>One authored perspective landscape: water, terrain, vegetation, rock, sun and a monochrome mirror sphere. Change the camera with Rotation; switch media without changing the underlying scene. Spiral chroma changes only pigment; continuous spiral is monochrome. Click a sample to inspect its exact address and ray hit.</small>}
     {mode==='dodecahedron'&&<small>12 concentric regular polyhedra · 12 pentagonal faces, 20 vertices and 30 edges per shell · D/P/R/L map to face/shell/interior sample. 360 actual mesh edges rendered alongside the addressed samples. OBJ exports all 12 closed meshes; address exports contain 20,736 face samples.</small>}
     <label>Atlas address<input style={input} type='number' min={0} max={20735} value={address} onChange={e=>onAddress(Math.max(0,Math.min(20735,Math.floor(Number(e.target.value)||0))))}/></label>
     <div>Current D/P/R/L: {Object.values(coordinatesR881(address)).slice(1).join(' / ')} · antipode {antipodeR881(address)}</div>

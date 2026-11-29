@@ -1,3 +1,4 @@
+import {isLandscapeR1055,landscapeSamplesR1055,landscapeSvgR1055} from './landscapeRepresentationR1055.mjs';
 import {validateStudioProjectR977,encodeStudioProjectR977,decodeStudioProjectR977,coordinatesR881,rowIdR881,coordinateRouteR884,antipodeR881,byteReceiptR881,dodecaShellObjR988,dodecaShellPointR988,STUDIO_PROJECT_PREFIX_R1025} from './creationCanonR881.mjs';
 import {somaWavR1045} from '../somaPacketR1045.mjs';
 export const CREATION_HANDOFF_R1045='omega.r881.sai-handoff';
@@ -50,6 +51,7 @@ export async function executeCreationWorkflowR1045({scene:raw,record,points,rend
  await stage('SOURCE',async()=>{await add('source.json',JSON.stringify(source),'PACKAGED_SOURCE_PROJECTION');return source});
  const route=await stage('GEOMETRY',async()=>{
   if(!Array.isArray(points)||points.length!==20736)throw Error('GEOMETRY_CENSUS_MISMATCH');
+  if(isLandscapeR1055(scene.mode)&&JSON.stringify(points)!==JSON.stringify(landscapeSamplesR1055(scene.rotation)))throw Error('LANDSCAPE_RAY_REPLAY_MISMATCH');
   for(let i=0;i<points.length;i++){const p=points[i],q=coordinatesR881(i);if(p?.rowId!==i||rowIdR881(p)!==i||!['x','y','z'].every(k=>Number.isFinite(p[k]))||['d','p','r','l'].some(k=>p[k]!==q[k]))throw Error('GEOMETRY_ADDRESS_MISMATCH');if(scene.mode==='dodecahedron'){const e=dodecaShellPointR988(i);if(['x','y','z'].some(k=>p[k]!==e[k]))throw Error('SHELL_REPLAY_MISMATCH')}}
   const route=coordinateRouteR884(scene.address,antipodeR881(scene.address));
   await add('coordinates.csv','rowId,d,p,r,l,x,y,z\n'+points.map(p=>[p.rowId,p.d,p.p,p.r,p.l,p.x,p.y,p.z].join(',')).join('\n')+'\n','CF-D0001/2/3');
@@ -61,7 +63,7 @@ export async function executeCreationWorkflowR1045({scene:raw,record,points,rend
   const plain=renderSvg(points,scene.mode,scene.rotation,scene.color,scene.title,false,0),svg=scene.spiral?renderSvg(points,scene.mode,scene.rotation,scene.color,scene.title,true,scene.materialPhase):plain;
   if(typeof svg!=='string'||!svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')||stripMaterial(svg)!==stripMaterial(plain)||/<script\b|<foreignObject\b|\bon\w+\s*=|\bhref\s*=/i.test(svg))throw Error('STUDIO_RENDER_OR_MATERIAL_INVARIANT_FAILED');
   const count=(svg.match(/data-row="/g)||[]).length,edges=(svg.match(/data-src="/g)||[]).length;
-  if(scene.mode==='tessellation'?edges!==57024:count!==20736)throw Error('RENDER_ADDRESS_CENSUS_MISMATCH');
+  if(scene.mode==='landscape-spiral'?svg!==landscapeSvgR1055(points,scene.mode,scene.rotation,scene.color,scene.spiral,scene.materialPhase):scene.mode==='tessellation'?edges!==57024:count!==20736)throw Error('RENDER_ADDRESS_CENSUS_MISMATCH');
   return {sha256:await add('composition.svg',svg,'R881_EXISTING_STUDIO_RENDERER'),count,edges,materialGeometryPreserved:true};
  });
  const audio=await stage('SOMA',async()=>{const wav=somaWavR1045(source);await add('sonification.wav',wav.bytes,'R784_SOMA_SHARED_PACKET_CONTROLS');await add('audio.json',JSON.stringify(wav.metadata),'R1045_PCM_EXPORT');return wav.metadata});
@@ -80,6 +82,7 @@ export async function verifyCreationBundleR1045(files,manifest){
  if(Object.keys(files).length!==expected.size+1||manifest.artifacts.length!==expected.size||!files['manifest.json']||JSON.stringify(JSON.parse(new TextDecoder().decode(files['manifest.json'])))!==JSON.stringify(manifest))throw Error('CREATION_BUNDLE_CENSUS_INVALID');
  for(const row of manifest.artifacts){if(!expected.delete(row.name)||!(files[row.name] instanceof Uint8Array))throw Error('CREATION_BUNDLE_ARTIFACT_INVALID');const p=await byteReceiptR881(files[row.name]);if(p.sha256!==row.sha256||p.byteSize!==row.byteSize)throw Error('CREATION_BUNDLE_DIGEST_MISMATCH')}
  if(expected.size!==0)throw Error('CREATION_BUNDLE_ARTIFACT_MISSING');
+ if(isLandscapeR1055(scene.mode)){const points=landscapeSamplesR1055(scene.rotation),csv='rowId,d,p,r,l,x,y,z\n'+points.map(p=>[p.rowId,p.d,p.p,p.r,p.l,p.x,p.y,p.z].join(',')).join('\n')+'\n';if(new TextDecoder().decode(files['coordinates.csv'])!==csv||new TextDecoder().decode(files['composition.svg'])!==landscapeSvgR1055(points,scene.mode,scene.rotation,scene.color,scene.spiral,scene.materialPhase))throw Error('LANDSCAPE_BUNDLE_REPLAY_MISMATCH')}
  const replay=somaWavR1045(normalized),audio=JSON.parse(new TextDecoder().decode(files['audio.json']));
  if(JSON.stringify(audio)!==JSON.stringify(replay.metadata)||JSON.stringify(manifest.audio)!==JSON.stringify(replay.metadata)||(await byteReceiptR881(replay.bytes)).sha256!==(await byteReceiptR881(files['sonification.wav'])).sha256)throw Error('CREATION_BUNDLE_AUDIO_REPLAY_MISMATCH');
  return true;
