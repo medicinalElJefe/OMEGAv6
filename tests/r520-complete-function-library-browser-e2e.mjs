@@ -255,9 +255,11 @@ async function videoR1029(browser){
   const objective='R1049 retained source-bound creation';await sai.getByLabel('Creative objective').fill(objective);await sai.getByRole('button',{name:'Prepare verified project and open studio'}).click();
   const studio=page.locator('[data-r881-creation-studio]');await studio.waitFor({state:'visible',timeout:35000});
   await page.waitForFunction(goal=>document.querySelector('[data-r881-creation-studio] textarea')?.value===goal,objective,{timeout:15000});
-  await studio.getByLabel('Mode',{exact:true}).selectOption('landscape-engraving');
+  const modeControl=studio.getByRole('combobox',{name:'Mode',exact:true});
+  await modeControl.selectOption('landscape-engraving');
+  if(await modeControl.inputValue()!=='landscape-engraving')throw Error('R1058 landscape mode selection did not persist');
   await studio.locator('[data-r1056-world-editor] summary').click();
-  const mirror=studio.getByLabel('Landscape mirrorX',{exact:true});await mirror.fill('-0.55');
+  const mirror=studio.getByRole('slider',{name:'Landscape mirrorX',exact:true});await mirror.fill('-0.55');
   await page.waitForFunction(()=>document.querySelector('[aria-label="Landscape mirrorX"]')?.value==='-0.55',null,{timeout:15000});
   const downloadJson=async(name)=>{const pending=page.waitForEvent('download',{timeout:45000});await studio.getByRole('button',{name,exact:true}).click();return JSON.parse((await readFile(await(await pending).path())).toString('utf8'))};
   const atlasJson=await downloadJson('JSON'),proofJson=await downloadJson('Proof manifest');
@@ -272,7 +274,9 @@ async function videoR1029(browser){
     const recovered=await download('Download verified creation ZIP'),proof=JSON.parse((await download('Download creation receipt')).toString('utf8'));
     if(!original.equals(recovered)||proof.sha256!==createHash('sha256').update(recovered).digest('hex')||proof.bytes!==recovered.length||proof.canonicalMutation!==false)throw Error('R1049 byte recovery failed');
     await item.getByRole('button',{name:'Reopen editable copy'}).click();await studio.waitFor({state:'visible',timeout:35000});await page.waitForFunction(goal=>document.querySelector('[data-r881-creation-studio] textarea')?.value===goal,objective,{timeout:15000});
-    await page.waitForFunction(()=>document.querySelector('[aria-label="Landscape mirrorX"]')?.value==='-0.55',null,{timeout:15000});
+    await page.waitForFunction(()=>document.querySelector('[data-r1058-studio-mode]')?.value==='landscape-engraving'&&document.querySelector('[aria-label="Landscape mirrorX"]')?.value==='-0.55',null,{timeout:15000});
+    const editor=studio.locator('[data-r1056-world-editor]');if(!await editor.evaluate(el=>el.open))await editor.locator('summary').click();
+    const reopened=studio.getByRole('slider',{name:'Landscape mirrorX',exact:true});if(await reopened.inputValue()!=='-0.55')throw Error('R1058 reopened editable world value mismatch');
    }
   }
   panel=await go('Assets');await panel.locator('[data-r1029-clip="'+id+'"]').waitFor({state:'visible',timeout:20000});
