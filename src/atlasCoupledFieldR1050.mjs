@@ -1,3 +1,5 @@
+import {computeProjectedLaneValuesR1051} from './sourceSphereLaneR1041.mjs';
+import {phaseNeighborR919} from './sphereAgentFabricR887.mjs';
 // Exact R1043 projected exchange transfer. Byte consistency and mathematical
 // replay do not authenticate the origin of a portable packet or prove Canon.
 import {correlateFieldR999} from './saiRelationalLearningR992.mjs';
@@ -35,4 +37,37 @@ export async function decodeCoupledTransferR1050(text){
 export function coupledPixelR1050(packet,address){
  if(!Number.isSafeInteger(address)||address<0||address>=20736||packet?.field?.values?.length!==20736||!unit(packet.field.values[address]))throw Error('COUPLED_PIXEL_INVALID');
  return packet.field.values[address];
+}
+
+export const MAX_ATLAS_OUTPUT_R1051=4194304;
+// R1051 carries the actual coordinator-returned scalar projection and ordered
+// receipt digests. The same R1041 phase operator replays each lane from the
+// previously verified coupled input. Digest coverage is not authentication or
+// full offline result-byte verification; the original lane receipts stay in R1038.
+export async function verifyAtlasOutputR1051(packet){
+ if(packet?.schema!=='OMEGA_ATLAS_OUTPUT_R1051'||packet.canonicalMutation!==false||packet.authority!=='COORDINATOR_RETURNED_PROJECTED_FIELD_NUMERIC_REPLAY_NOT_AUTHENTICATED'||!hex(packet.coverageSha256)||!hex(packet.outputSha256)||!dense(packet.values)||!Array.isArray(packet.receiptShas)||packet.receiptShas.length!==20736||!Array.from(packet.receiptShas).every(hex))throw Error('ATLAS_OUTPUT_INVALID');
+ const input=await verifyCoupledTransferR1050(packet.input);
+ const body={schema:packet.schema,input,coverageSha256:packet.coverageSha256,receiptShas:packet.receiptShas,values:packet.values,canonicalMutation:false,authority:packet.authority};
+ if(await resultDigestR1012(JSON.stringify(body))!==packet.outputSha256)throw Error('ATLAS_OUTPUT_DIGEST_MISMATCH');
+ if(await resultDigestR1012(JSON.stringify(packet.receiptShas.map((sha,lane)=>[lane,sha])))!==packet.coverageSha256)throw Error('ATLAS_OUTPUT_COVERAGE_MISMATCH');
+ const coupled=input.field.values;
+ for(let lane=0;lane<20736;lane++){
+  const peer=phaseNeighborR919(lane,lane%12),p=computeProjectedLaneValuesR1051(lane,coupled[lane],coupled[peer]);
+  if(packet.values[lane]!==p.after)throw Error('ATLAS_OUTPUT_LANE_REPLAY_MISMATCH');
+ }
+ return {...body,outputSha256:packet.outputSha256};
+}
+export async function packAtlasOutputR1051(input,coverageSha256,receiptShas,values){
+ const body={schema:'OMEGA_ATLAS_OUTPUT_R1051',input,coverageSha256,receiptShas,values,canonicalMutation:false,authority:'COORDINATOR_RETURNED_PROJECTED_FIELD_NUMERIC_REPLAY_NOT_AUTHENTICATED'};
+ const packet={...body,outputSha256:await resultDigestR1012(JSON.stringify(body))};
+ if(new TextEncoder().encode(JSON.stringify(packet)).length>MAX_ATLAS_OUTPUT_R1051)throw Error('ATLAS_OUTPUT_BOUND');
+ return verifyAtlasOutputR1051(packet);
+}
+export async function decodeAtlasOutputR1051(raw){
+ if(typeof raw!=='string'||!raw.length||new TextEncoder().encode(raw).length>MAX_ATLAS_OUTPUT_R1051)throw Error('ATLAS_OUTPUT_BOUND');
+ return verifyAtlasOutputR1051(JSON.parse(raw));
+}
+export function atlasOutputPixelR1051(packet,address){
+ if(!Number.isSafeInteger(address)||address<0||address>=20736||packet?.values?.length!==20736||!unit(packet.values[address]))throw Error('ATLAS_OUTPUT_PIXEL_INVALID');
+ return packet.values[address];
 }

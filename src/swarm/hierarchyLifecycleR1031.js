@@ -1,4 +1,4 @@
-import {replayCoupledFieldR1050,packCoupledTransferR1050} from '../atlasCoupledFieldR1050.mjs';
+import {replayCoupledFieldR1050,packCoupledTransferR1050,packAtlasOutputR1051} from '../atlasCoupledFieldR1050.mjs';
 import {replaySphereLaneR1040} from '../sphereLaneExecutionR1040.mjs';
 import {correlateFieldR999} from '../saiRelationalLearningR992.mjs';
 import {decodeCell,capabilityProfile} from './swarmCoreR121.js';
@@ -248,4 +248,17 @@ export async function readCoupledTransferR1050(owner,id){
  if(!status.coverageVerified||status.coverageSha256!==group.coupledField.parentCoverageSha256)throw Error('COUPLED_PARENT_COVERAGE_MISMATCH');
  const field=await owner.storage.get('coupled-field:'+id);
  return packCoupledTransferR1050(group,field);
+}
+
+export async function readAtlasOutputR1051(owner,id){
+ const group=await owner.storage.get('sweep:'+id);
+ if(!group?.coupledField||group.id!==id)throw Error('COUPLED_FIELD_NOT_RETAINED');
+ const missions=await Promise.all(group.missionIds.map(x=>owner.get(x))),status=await summarizeAtlasSweepR1034(group,missions);
+ if(!status.coverageVerified||status.status!=='COMPLETE')throw Error('ATLAS_OUTPUT_COMPLETE_RETURN_REQUIRED');
+ const input=await readCoupledTransferR1050(owner,id),receiptShas=Array(20736).fill(null),values=Array(20736).fill(null);
+ for(const m of missions){
+  if(m.continuationDepth!==group.continuationDepth||m.coupledFieldSha256!==input.fieldSha256||m.coupledParentSweepId!==group.continuationOf)throw Error('ATLAS_OUTPUT_LINEAGE_MISMATCH');
+  for(const row of m.laneReturnArchive){if(!row.ok||!hex(row.receiptSha)||receiptShas[row.lane]!==null||typeof row.projectedAfter!=='number'||!Number.isFinite(row.projectedAfter)||row.projectedAfter<0||row.projectedAfter>1)throw Error('ATLAS_OUTPUT_ARCHIVE_MISMATCH');receiptShas[row.lane]=row.receiptSha;values[row.lane]=row.projectedAfter}
+ }
+ return packAtlasOutputR1051(input,status.coverageSha256,receiptShas,values);
 }
