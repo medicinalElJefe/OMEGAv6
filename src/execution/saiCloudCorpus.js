@@ -21,7 +21,7 @@ async function readAsset(assets,file,max){
  const bytes=new Uint8Array(length);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length}
  const value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));return{value,bytes:length,sha256:await shaBytes(bytes)};
 }
-async function sourceReader(assets){
+export async function sourceReader(assets){
  const loaded=await readAsset(assets,'manifest.json',262144),m=loaded.value;
  if(m?.schema!=='OMEGA_SAI_PROJECTED_SOURCE_V1'||m.stateCount!==20736||m.regionCount!==144||m.lanesPerRegion!==144||m.catalogCount!==179||!Array.isArray(m.modeContracts)||m.modeContracts.length!==20||!Array.isArray(m.regions)||m.regions.length!==144||m.regions.some((r,i)=>r.region!==i||r.file!=='region-'+String(i).padStart(3,'0')+'.json'||!HEX.test(r.sha256)||!Number.isSafeInteger(r.bytes)||r.bytes<1||r.bytes>524288)||!m.sources||!finite(m.coreR2Min)||!finite(m.medianR2)||typeof m.boundary!=='string')throw Error('SAI_SOURCE_MANIFEST_INVALID');
  const cached=new Map();

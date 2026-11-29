@@ -204,3 +204,28 @@ for(const C of [OmegaSwarmOrganismCoordinator,OmegaSwarmAutonomicCoordinator]){
 console.log('R1038 HIERARCHY RESULT BYTES PASS: independent root validation, summary reconstruction, durable result recovery, tamper refusal on both coordinators');
 
 console.log('R1039 PORTABLE HIERARCHY RETURN PASS: offline byte replay, identity mutation refusal and explicit bounded evidence transfer');
+
+const {sourceReader}=await import('../src/execution/saiCloudCorpus.js');
+const {sourceLaneSeedR1041,computeSourceSphereLaneR1041,replaySourceSphereLaneR1041}=await import('../src/sourceSphereLaneR1041.mjs');
+const fixtureRegions=[],fixtureManifest={schema:'OMEGA_SAI_PROJECTED_SOURCE_V1',stateCount:20736,regionCount:144,lanesPerRegion:144,catalogCount:179,modeContracts:Array(20).fill({}),sources:{test:true},coreR2Min:1,medianR2:1,boundary:'FIXTURE_ONLY',regions:[]};
+for(let region=0;region<144;region++){
+ const rows=Array.from({length:144},(_,i)=>{const address=region*144+i;return {address,stateId:address+1,coordinates:[Math.floor(address/1728),Math.floor(address%1728/144),Math.floor(address%144/12),address%12],metrics:{continuity:.5,plasticity:.5,contradiction:.2,burden:.3,scar:address/20735,evidence:.4,rsc:.5,geometry:.5,stability:.5,decision:'STAY',mode188:'STAY'},autoPing:{dataNext:address,previous:address,hourglassMirror:address,mode188Plus:address},motion:.5,modes:Array.from({length:20},(_,j)=>['M'+String(j+1).padStart(3,'0'),'EXECUTED_EXACT',.5,[]])}});
+ const raw=JSON.stringify({schema:'OMEGA_SAI_PROJECTED_REGION_V1',region,rows});fixtureRegions.push(raw);fixtureManifest.regions.push({region,file:'region-'+String(region).padStart(3,'0')+'.json',bytes:new TextEncoder().encode(raw).length,sha256:await resultDigestR1012(raw)});
+}
+const sourceAssets={fetch:async request=>{const name=new URL(request.url).pathname.split('/').at(-1);return new Response(name==='manifest.json'?JSON.stringify(fixtureManifest):fixtureRegions[Number(name.slice(7,10))])}};
+const reader=await sourceReader(sourceAssets);
+for(const lane of [0,4,8,143,144,20735]){
+ const seed=await sourceLaneSeedR1041(reader,lane),p=computeSourceSphereLaneR1041(seed,lane);
+ assert.equal(p.before,lane/20735);assert.ok(Math.abs(p.residual)<=1e-12);assert.deepEqual(replaySourceSphereLaneR1041(p,lane),p);
+}
+for(const C of [OmegaSwarmOrganismCoordinator,OmegaSwarmAutonomicCoordinator]){
+ const storage=store1031(),root=new C({storage},{...env1031,ASSETS:sourceAssets});
+ const res=await root.fetch(request1031('/missions',{intent:'source-bound numerical execution',mode:'SOLO',laneSlot:5,providerBudget:0,sphereInput:'PROJECTED_SCAR'}));assert.equal(res.status,202);
+ const m=(await res.json()).mission;assert.equal(m.sourceManifestSha256,reader.manifestSha256);
+ await root.alarm();const settled=await root.get(m.id);assert.equal(settled.completedCells,1);
+ const lane=settled.laneReturnArchive[0].lane,payload=await(await root.fetch(request1031('/missions/'+m.id+'/lane-result?lane='+lane))).json();
+ const transfer=await decodeHierarchyTransferR1039(await encodeHierarchyTransferR1039(payload));assert.equal(transfer.sourceReplay.before,lane/20735);
+ assert.equal(transfer.sourceReplay.source.manifestSha256,reader.manifestSha256);
+ const unavailable=new C({storage:store1031()},env1031);assert.equal((await unavailable.fetch(request1031('/missions',{intent:'refuse missing source',mode:'SOLO',sphereInput:'PROJECTED_SCAR'}))).status,400);
+}
+console.log('R1041 SOURCE SPHERE PASS: digest-bound projected scar source, numerical replay, both coordinator paths and absent-source refusal');

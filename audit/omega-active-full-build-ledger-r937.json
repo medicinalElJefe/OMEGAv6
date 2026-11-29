@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1040: existing SPHERE phase engine now executes one independent nested synthetic model transform per deterministic lane, with conservation and exact portable numerical replay; no claim of shared nested state or empirical authority. R1039 core CI accepted. Candidate only.",
+  "latestGovernedWork": "R1041: explicit SHA-bound release scar projection for the existing SPHERE phase calculation through R123/R125 and full atlas sweep, pinned source manifest and per-lane numerical replay; original synthetic path retained. Source fixtures, no empirical/physical acceptance. Candidate only.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -788,6 +788,11 @@
     {
       "revision": "R1040",
       "conservation": "R121/R123/R125 deterministic dispatch invokes existing SPHERE phase calculation and R1039 replays actual numerical result",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1041",
+      "conservation": "Bind packaged SAI projected scar source to existing deterministic SPHERE hierarchy with independent numerical replay",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],

@@ -2,6 +2,7 @@
 import {parseCellId} from './swarm/swarmCoreR121.js';
 import {resultDigestR1012} from './sphereResultBytesR1012.mjs';
 import {replaySphereLaneR1040} from './sphereLaneExecutionR1040.mjs';
+import {replaySourceSphereLaneR1041} from './sourceSphereLaneR1041.mjs';
 export const MAX_RETURN_TRANSFER_R1039=100000;
 const missionPattern=/^(?:org|auto|organism)_[a-f0-9-]{36}$/;
 const kinds={DETERMINISTIC:'DETERMINISTIC_CELL_ANALYSIS',WORKERS_AI:'WORKERS_AI_CELL_SYNTHESIS',GENESIS:'GENESIS_MACHINE',OPTICAL_CHAIN:'OPTICAL_MACHINE_CHAIN'};
@@ -12,10 +13,12 @@ export async function verifyHierarchyReturnR1039(d){
  if(result?.kind!==kinds[d.executor]||result.ok===false||await resultDigestR1012(d.resultJson)!==r.resultSha256)throw Error('Return payload or digest mismatch');
  if(d.executor==='DETERMINISTIC'&&result.lane!==d.lane)throw Error('Deterministic payload lane mismatch');
  const sphereReplay=result.spherePhase===undefined?null:replaySphereLaneR1040(result.spherePhase,d.lane);
+ const sourceReplay=result.sourceSpherePhase===undefined?null:replaySourceSphereLaneR1041(result.sourceSpherePhase,d.lane);
+ if(sourceReplay&&d.executor!=='DETERMINISTIC')throw Error('Unexpected source phase authority');
  if(sphereReplay&&d.executor!=='DETERMINISTIC')throw Error('Unexpected SPHERE computation authority');
  const normalized={schema:d.schema,ok:true,missionId:d.missionId,lane:d.lane,cellId:d.cellId,index:d.index,executor:d.executor,receipt:{schema:r.schema,missionId:r.missionId,taskId:r.taskId,cellId:r.cellId,index:r.index,lane:r.lane,executor:r.executor,resultSha256:r.resultSha256,canonicalMutation:false},resultJson:d.resultJson,authority:'HASH_VERIFIED_EXECUTION_RETURN_NOT_CANON',canonicalMutation:false};
- const evidence={id:'return-'+d.missionId+'-'+d.lane,type:'HIERARCHY_EXECUTION_RETURN',sha256:r.resultSha256,source:d.missionId,summary:('Lane '+d.lane+' / '+d.executor+': '+String(result.summary||result.truthBoundary||result.kind)+(sphereReplay?' | Replayed synthetic SPHERE phase '+sphereReplay.phase+' before '+sphereReplay.before+' after '+sphereReplay.after+' residual '+sphereReplay.residual:'')).slice(0,900),authority:'OPERATOR_SUPPLIED_BYTE_VERIFIED_RETURN_ORIGIN_NOT_AUTHENTICATED'};
- return {normalized,evidence,sphereReplay};
+ const evidence={id:'return-'+d.missionId+'-'+d.lane,type:'HIERARCHY_EXECUTION_RETURN',sha256:r.resultSha256,source:d.missionId,summary:('Lane '+d.lane+' / '+d.executor+': '+String(result.summary||result.truthBoundary||result.kind)+(sourceReplay?' | Replayed projected scar '+sourceReplay.before+' → '+sourceReplay.after+'; source manifest '+sourceReplay.source.manifestSha256+' (origin not authenticated)':sphereReplay?' | Replayed synthetic SPHERE phase '+sphereReplay.phase+' before '+sphereReplay.before+' after '+sphereReplay.after+' residual '+sphereReplay.residual:'')).slice(0,900),authority:'OPERATOR_SUPPLIED_BYTE_VERIFIED_RETURN_ORIGIN_NOT_AUTHENTICATED'};
+ return {normalized,evidence,sphereReplay,sourceReplay};
 }
 export async function encodeHierarchyTransferR1039(d){
  const v=await verifyHierarchyReturnR1039(d);
