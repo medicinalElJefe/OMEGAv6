@@ -24,3 +24,8 @@ assert.equal(proof.originalSourceWorkbookRowsNotIndependentObservations,true);
 assert.equal(proof.nativeGpuProof,false);
 assert.equal(proof.canonicalWrites,0);
 console.log('R954 PASS: original verified 149,679-row FTS5 SQLite indexed query, bounded pagination, local hub and conservative source authority.');
+
+// R1065 source-to-model seam remains explicit, local and evidence-bound.
+for(const marker of ['LOCAL_ATLAS_INFER','execute_local_atlas_infer_r1065','R1065_ATLAS_QUERY_REPLAY_DRIFT_HELD','R1065_ROW_NOT_IN_VERIFIED_QUERY_HELD'])assert.ok(hub.includes(marker));
+for(const marker of ['LOCAL_ATLAS_INFER','data-r1065-atlas-advisory','setAtlasInferJob(chosen.id)','setAtlasInferRows(atlasRows.slice(0,5)'])assert.ok(ui.includes(marker));
+assert.ok(tests.includes('R1065_ATLAS_QUERY_REPLAY_DRIFT_HELD'));
