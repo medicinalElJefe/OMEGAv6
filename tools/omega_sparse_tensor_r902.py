@@ -145,7 +145,7 @@ def sparse_tensor_rows_r904(args: dict, *, max_seeds: int = MAX_SEEDS):
 # R1052: independent CPU replay of the cloud's projected exchange, then
 # a declared, lossy scalar-to-diagonal integer-mass mapping into R902.
 # This does not equate the float projection with the full nested tensor.
-def replay_atlas_output_r1052(raw: bytes, expected_sha256: str) -> dict:
+def replay_atlas_output_r1052(raw: bytes, expected_sha256: str, *, include_rows=False):
     if not isinstance(raw, bytes) or not 0 < len(raw) <= 4194304:
         raise ValueError("R1052_ATLAS_FILE_BOUND_HELD")
     def hex64(x):
@@ -215,8 +215,8 @@ def replay_atlas_output_r1052(raw: bytes, expected_sha256: str) -> dict:
         if quantized: seeds.append({"cell":lane,"lane":lane,"mass":4*quantized})
     if max_error>0.5/scale+1e-15: raise ValueError("R1052_QUANTIZATION_BOUND_HELD")
     if not seeds: raise ValueError("R1052_ZERO_MASS_FIELD_HELD")
-    tensor,_=sparse_tensor_rows_r904({"seeds":seeds,"steps":1,"cell_axis":0,"lane_axis":1},max_seeds=DIMENSIONS)
-    return {"schema":"OMEGA_ATLAS_LOCAL_TENSOR_R1052","state":"INDEPENDENT_CPU_NUMERIC_REPLAY_AND_SPARSE_TRANSITION",
+    tensor,rows=sparse_tensor_rows_r904({"seeds":seeds,"steps":1,"cell_axis":0,"lane_axis":1},max_seeds=DIMENSIONS)
+    proof={"schema":"OMEGA_ATLAS_LOCAL_TENSOR_R1052","state":"INDEPENDENT_CPU_NUMERIC_REPLAY_AND_SPARSE_TRANSITION",
             "sourceFileSha256":actual_sha,"sweepId":transfer["sweepId"],"generation":transfer["generation"],
             "orderedReceiptCoverageSha256":coverage,"reportedSourceManifestSha256":field["sourceManifestSha256"],
             "reportedOutputSha256":packet["outputSha256"],"replayedAddresses":DIMENSIONS,
@@ -225,6 +225,7 @@ def replay_atlas_output_r1052(raw: bytes, expected_sha256: str) -> dict:
             "tensor":tensor,"canonicalMutation":False,"portableOriginAuthenticated":False,
             "fullJavaScriptEnvelopeDigestReplayed":False,"physicalPcAccepted":False,"gpuComputeProven":False,
             "authority":"LOCAL_CPU_MODEL_COMPUTATION_NOT_CANON_OR_NATIVE_DEVICE_ACCEPTANCE"}
+    return (proof,rows) if include_rows else proof
 
 if __name__ == "__main__":
     print(json.dumps(sparse_tensor_run_r902({

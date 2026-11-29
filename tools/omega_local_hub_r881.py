@@ -571,7 +571,7 @@ def correlate_duplex24_r924(root:Path,args:dict):
             "basis":"HISTORICAL_SOURCE_AND_LOCAL_FILE_HASHES_NOT_RUNTIME_PARITY"}
 
 READ_ONLY_REPLAY = frozenset({"HASH_TREE", "CSV_STATS", "VERIFY_LEDGER_SPLIT", "SPHERE_TENSOR_STEP", "SPHERE_TENSOR_VERIFY", "SPHERE_TENSOR_AUDIT_LINEAGE", "HISTORICAL_ZIP_AUDIT", "HISTORICAL_RELEASE_SET_AUDIT", "HISTORICAL_V35_ATLAS_QUERY", "HISTORICAL_B010_EXECUTE", "HISTORICAL_DUPLEX24_CORRELATE", "CORRELATE_HISTORICAL_FIELD", "SPHERE_ATLAS_OUTPUT_REPLAY"})
-OPS = frozenset({"HASH_TREE", "CSV_STATS", "COPY_ARTIFACT", "EXPORT_MANIFEST", "VERIFY_LEDGER_SPLIT", "VERIFY_LEDGER_SET", "LOCAL_INFER", "LOCAL_CHAT", "SPHERE_TENSOR_STEP", "SPHERE_TENSOR_EXPORT", "SPHERE_TENSOR_VERIFY", "SPHERE_TENSOR_CONTINUE", "SPHERE_TENSOR_RENDER", "SPHERE_TENSOR_AUDIT_LINEAGE", "HISTORICAL_ZIP_AUDIT", "HISTORICAL_RELEASE_SET_AUDIT", "HISTORICAL_V35_ATLAS_QUERY", "HISTORICAL_V35_ATLAS_PREPARE", "HISTORICAL_B043_RECONSTRUCT", "HISTORICAL_B010_EXECUTE", "HISTORICAL_DUPLEX24_CORRELATE", "CORRELATE_HISTORICAL_FIELD", "SPHERE_ATLAS_OUTPUT_REPLAY", "RESIDUAL_RESTORE"})
+OPS = frozenset({"HASH_TREE", "CSV_STATS", "COPY_ARTIFACT", "EXPORT_MANIFEST", "VERIFY_LEDGER_SPLIT", "VERIFY_LEDGER_SET", "LOCAL_INFER", "LOCAL_CHAT", "SPHERE_TENSOR_STEP", "SPHERE_TENSOR_EXPORT", "SPHERE_TENSOR_VERIFY", "SPHERE_TENSOR_CONTINUE", "SPHERE_TENSOR_RENDER", "SPHERE_TENSOR_AUDIT_LINEAGE", "HISTORICAL_ZIP_AUDIT", "HISTORICAL_RELEASE_SET_AUDIT", "HISTORICAL_V35_ATLAS_QUERY", "HISTORICAL_V35_ATLAS_PREPARE", "HISTORICAL_B043_RECONSTRUCT", "HISTORICAL_B010_EXECUTE", "HISTORICAL_DUPLEX24_CORRELATE", "CORRELATE_HISTORICAL_FIELD", "SPHERE_ATLAS_OUTPUT_REPLAY", "SPHERE_ATLAS_TENSOR_EXPORT", "RESIDUAL_RESTORE"})
 STATUS = frozenset({"QUEUED", "WAIT_EVENT", "RUNNING", "COMPLETED", "FAILED", "HELD", "CANCELLED"})
 def utc_ms(): return int(time.time() * 1000)
 def sha_file(path: Path) -> str:
@@ -685,15 +685,40 @@ class Hub:
             c.execute("UPDATE jobs SET state='QUEUED',updated_ms=? WHERE event_name=? AND state='WAIT_EVENT'",(utc_ms(),event_name))
             for i in ids:self._record(c,i,"EVENT_MATCH",event_name)
         return {"event":event_name,"released":len(ids)}
+    def replay_atlas_r1053(self,args,*,include_rows=False):
+        if set(args)!={"source","expected_sha256"}: raise ValueError("R1052_ARGUMENT_SCHEMA_HELD")
+        path=safe_under(self.root,args["source"],True)
+        if path.suffix.lower()!=".json": raise ValueError("R1052_JSON_SOURCE_REQUIRED")
+        with path.open("rb") as stream: raw=stream.read(4194305)
+        import importlib.util
+        spec=importlib.util.spec_from_file_location("_omega_sparse_tensor_r902",Path(__file__).resolve().with_name("omega_sparse_tensor_r902.py"))
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return module.replay_atlas_output_r1052(raw,args["expected_sha256"],include_rows=include_rows)
+
+    def verify_atlas_origin_r1053(self,job_id,*,include_rows=False):
+        if not isinstance(job_id,str) or len(job_id)!=32 or any(x not in "0123456789abcdef" for x in job_id):
+            raise ValueError("R1053_SOURCE_JOB_ID_HELD")
+        prior=self.get(job_id)
+        if not prior or prior.get("operation")!="SPHERE_ATLAS_OUTPUT_REPLAY" or prior.get("state")!="COMPLETED":
+            raise ValueError("R1053_COMPLETED_ATLAS_REPLAY_REQUIRED_HELD")
+        original=prior.get("result")
+        if not isinstance(original,dict) or original.get("schema")!="OMEGA_ATLAS_LOCAL_TENSOR_R1052" or prior.get("result_sha256")!=sha_bytes(json_bytes(original)):
+            raise ValueError("R1053_SOURCE_RECEIPT_DRIFT_HELD")
+        result=self.replay_atlas_r1053(prior["args"],include_rows=include_rows)
+        proof=result[0] if include_rows else result
+        if sha_bytes(json_bytes(proof))!=prior["result_sha256"]:
+            raise ValueError("R1053_REPLAY_DRIFT_HELD")
+        return prior,result
+
     def verified_sparse_export(self, export_id, *, include_rows=False):
         import importlib.util
         if not isinstance(export_id,str) or len(export_id)!=32 or any(c not in "0123456789abcdef" for c in export_id):
             raise ValueError("R905_EXPORT_JOB_ID_INVALID_HELD")
         prior=self.get(export_id)
-        if not prior or prior.get("state")!="COMPLETED" or prior.get("operation") not in ("SPHERE_TENSOR_EXPORT","SPHERE_TENSOR_CONTINUE"):
+        if not prior or prior.get("state")!="COMPLETED" or prior.get("operation") not in ("SPHERE_TENSOR_EXPORT","SPHERE_TENSOR_CONTINUE","SPHERE_ATLAS_TENSOR_EXPORT"):
             raise ValueError("R905_COMPLETED_ORIGINAL_EXPORT_REQUIRED_HELD")
         original=prior.get("result")
-        expected_schema=("OMEGA_SPARSE_TENSOR_EXPORT_R904" if prior["operation"]=="SPHERE_TENSOR_EXPORT"
+        expected_schema=("OMEGA_SPARSE_TENSOR_EXPORT_R904" if prior["operation"] in ("SPHERE_TENSOR_EXPORT","SPHERE_ATLAS_TENSOR_EXPORT")
                          else "OMEGA_SPARSE_TENSOR_CONTINUATION_R906")
         if not isinstance(original,dict) or original.get("schema")!=expected_schema:
             raise ValueError("R905_ORIGINAL_EXPORT_RECEIPT_REQUIRED_HELD")
@@ -711,6 +736,14 @@ class Hub:
         module=importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         verified=module.verify_sparse_export_r905(target,original,include_rows=include_rows)
+        if prior["operation"]=="SPHERE_ATLAS_TENSOR_EXPORT":
+            origin=original.get("atlasOrigin")
+            if not isinstance(origin,dict) or origin.get("schema")!="OMEGA_ATLAS_CHECKPOINT_ORIGIN_R1053":
+                raise ValueError("R1053_ATLAS_ORIGIN_REQUIRED_HELD")
+            source,proof=self.verify_atlas_origin_r1053(origin.get("sourceJobId"))
+            expected={"schema":"OMEGA_ATLAS_CHECKPOINT_ORIGIN_R1053","sourceJobId":source["id"],"sourceReceiptSha256":source["result_sha256"],"sourceFileSha256":proof["sourceFileSha256"],"sweepId":proof["sweepId"],"generation":proof["generation"],"coverageSha256":proof["orderedReceiptCoverageSha256"]}
+            if origin!=expected or original["tensor"]!=proof["tensor"] or prior["args"].get("source_job_id")!=source["id"]:
+                raise ValueError("R1053_ATLAS_ORIGIN_DRIFT_HELD")
         return prior, verified
 
     def audit_sparse_lineage_r912(self, export_id):
@@ -746,7 +779,8 @@ class Hub:
                           "fileSha256":verified["fileSha256"],
                           "mass":verified["totalMass"],
                           "operation":prior["operation"]})
-            if prior["operation"]=="SPHERE_TENSOR_EXPORT":
+            if prior["operation"] in ("SPHERE_TENSOR_EXPORT","SPHERE_ATLAS_TENSOR_EXPORT"):
+                if prior["operation"]=="SPHERE_ATLAS_TENSOR_EXPORT":chain[-1]["atlasOrigin"]=original["atlasOrigin"]
                 break
             current=original.get("sourceExportJobId")
             child=prior
@@ -1064,14 +1098,43 @@ class Hub:
                 "canonicalFullStateSha256":result["fullStateSha256"],
                 "physicalPcAccepted":False,"gpuComputeProven":False}
         if operation=="SPHERE_ATLAS_OUTPUT_REPLAY":
-            if set(args)!={"source","expected_sha256"}: raise ValueError("R1052_ARGUMENT_SCHEMA_HELD")
-            path=safe_under(self.root,args["source"],True)
-            if path.suffix.lower()!=".json": raise ValueError("R1052_JSON_SOURCE_REQUIRED")
-            with path.open("rb") as stream: raw=stream.read(4194305)
-            import importlib.util
-            spec=importlib.util.spec_from_file_location("_omega_sparse_tensor_r902",Path(__file__).resolve().with_name("omega_sparse_tensor_r902.py"))
-            module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-            return module.replay_atlas_output_r1052(raw,args["expected_sha256"])
+            return self.replay_atlas_r1053(args)
+        if operation=="SPHERE_ATLAS_TENSOR_EXPORT":
+            if not isinstance(args,dict) or set(args)!={"source_job_id","destination"}:
+                raise ValueError("R1053_EXPORT_ARGUMENT_SCHEMA_HELD")
+            destination=args["destination"]
+            if not isinstance(destination,str) or not destination.lower().endswith(".csv"):
+                raise ValueError("R1053_NEW_CSV_DESTINATION_REQUIRED_HELD")
+            prior,(proof,rows)=self.verify_atlas_origin_r1053(args["source_job_id"],include_rows=True)
+            target=safe_under(self.root,destination,False)
+            if target.exists(): raise ValueError("R1053_EXPORT_TARGET_EXISTS_HELD")
+            target.parent.mkdir(parents=True,exist_ok=True)
+            created=False
+            try:
+                with target.open("x",newline="",encoding="utf-8") as stream:
+                    created=True
+                    writer=csv.writer(stream,lineterminator="\n")
+                    writer.writerow(("cell","lane","mass"))
+                    writer.writerows(rows)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                artifact=receipt(target,self.root)
+            except BaseException:
+                if created:
+                    try: target.unlink(missing_ok=True)
+                    except OSError: pass
+                raise
+            tensor=proof["tensor"]
+            return {"schema":"OMEGA_SPARSE_TENSOR_EXPORT_R904",
+                    "state":"COMPLETE_SPARSE_STATE_CSV_EXPORTED",
+                    "tensor":tensor,"artifact":artifact,"exportedRows":len(rows),
+                    "canonicalFullStateSha256":tensor["fullStateSha256"],
+                    "atlasOrigin":{"schema":"OMEGA_ATLAS_CHECKPOINT_ORIGIN_R1053",
+                        "sourceJobId":prior["id"],"sourceReceiptSha256":prior["result_sha256"],
+                        "sourceFileSha256":proof["sourceFileSha256"],
+                        "sweepId":proof["sweepId"],"generation":proof["generation"],
+                        "coverageSha256":proof["orderedReceiptCoverageSha256"]},
+                    "physicalPcAccepted":False,"gpuComputeProven":False}
         if operation=="SPHERE_TENSOR_STEP":
             import importlib.util
             module_path=Path(__file__).resolve().with_name("omega_sparse_tensor_r902.py")
