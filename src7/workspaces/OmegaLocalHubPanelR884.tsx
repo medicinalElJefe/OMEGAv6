@@ -5,7 +5,7 @@ import {executeR908GpuProjection} from './omegaR908GpuProjection';
 type HubJob={id:string;operation:string;state:string;scheduled_ms:number;created_ms:number;updated_ms:number;error?:string|null;result_sha256?:string|null;args?:Record<string,unknown>;result?:unknown;history?:{event:string;at_ms:number;details:string}[]};
 type Json=Record<string,unknown>;
 const BASE='http://127.0.0.1:8765';
-const OPS=['HASH_TREE','CSV_STATS','COPY_ARTIFACT','EXPORT_MANIFEST','VERIFY_LEDGER_SPLIT','VERIFY_LEDGER_SET','HISTORICAL_ZIP_AUDIT','HISTORICAL_RELEASE_SET_AUDIT','HISTORICAL_V35_ATLAS_QUERY','HISTORICAL_V35_ATLAS_PREPARE','HISTORICAL_B043_RECONSTRUCT','HISTORICAL_B010_EXECUTE','HISTORICAL_DUPLEX24_CORRELATE','CORRELATE_HISTORICAL_FIELD','LOCAL_INFER','LOCAL_ATLAS_INFER','SPHERE_ATLAS_OUTPUT_REPLAY','SPHERE_ATLAS_TENSOR_EXPORT','SPHERE_CUDA_PROJECTION_VERIFY','SPHERE_TENSOR_STEP','SPHERE_TENSOR_EXPORT','SPHERE_TENSOR_VERIFY','SPHERE_TENSOR_CONTINUE','SPHERE_TENSOR_RENDER','SPHERE_TENSOR_AUDIT_LINEAGE','RESIDUAL_RESTORE'] as const;
+const OPS=['HASH_TREE','CSV_STATS','COPY_ARTIFACT','EXPORT_MANIFEST','VERIFY_LEDGER_SPLIT','VERIFY_LEDGER_SET','HISTORICAL_ZIP_AUDIT','HISTORICAL_RELEASE_SET_AUDIT','HISTORICAL_V35_ATLAS_QUERY','HISTORICAL_V35_ATLAS_PREPARE','HISTORICAL_B043_RECONSTRUCT','HISTORICAL_B010_EXECUTE','HISTORICAL_DUPLEX24_CORRELATE','CORRELATE_HISTORICAL_FIELD','LOCAL_INFER','LOCAL_ATLAS_INFER','SPHERE_V35_TENSOR_EXPORT','SPHERE_ATLAS_OUTPUT_REPLAY','SPHERE_ATLAS_TENSOR_EXPORT','SPHERE_CUDA_PROJECTION_VERIFY','SPHERE_TENSOR_STEP','SPHERE_TENSOR_EXPORT','SPHERE_TENSOR_VERIFY','SPHERE_TENSOR_CONTINUE','SPHERE_TENSOR_RENDER','SPHERE_TENSOR_AUDIT_LINEAGE','RESIDUAL_RESTORE'] as const;
 type Operation=typeof OPS[number];
 const surface:CSSProperties={padding:16,borderRadius:12,border:'1px solid #436079',background:'#0d1d2d',color:'#eff6fc',margin:'14px 0'};
 const field:CSSProperties={background:'#152f47',color:'#eaf5ff',border:'1px solid #607e98',padding:9,borderRadius:7,width:'100%',boxSizing:'border-box'};
@@ -77,6 +77,9 @@ export default function OmegaLocalHubPanelR884({initialOperation='HASH_TREE',req
  const [installedModels,setInstalledModels]=useState<string[]>([]);
  const [selected,setSelected]=useState<string|null>(null),[info,setInfo]=useState('Local daemon is not connected.');
  const [selectedJobDetail,setSelectedJobDetail]=useState<HubJob|null>(null);
+ const [historyCursor,setHistoryCursor]=useState<string|null>(null);
+ const [historyLookup,setHistoryLookup]=useState('');
+ const [historyTotal,setHistoryTotal]=useState<number|null>(null);
  const [busy,setBusy]=useState(false),[connectedAt,setConnectedAt]=useState<number|null>(null);
  useEffect(()=>{
   if(!requestedRelease)return;
@@ -111,16 +114,34 @@ export default function OmegaLocalHubPanelR884({initialOperation='HASH_TREE',req
   try{
    const text=(await file.text()).trim();
    if(!/^[A-Za-z0-9_-]{32,256}$/.test(text))throw Error('Invalid local Hub token bytes');
-   setToken(text);setState('UNCONNECTED');setConnectedAt(null);
+   setToken(text);setJobs([]);setSelected(null);setSelectedJobDetail(null);setHistoryCursor(null);setHistoryTotal(null);setState('UNCONNECTED');setConnectedAt(null);
    setInfo('Local token read in browser memory. Select Authenticate to connect over loopback. File was not uploaded or stored.');
   }catch{setState('HELD');setInfo('Token file read refused; no credentials retained.')}
+ };
+ const applyHistoryPage=(list:Json)=>{
+  if(list.schema!=='OMEGA_JOB_HISTORY_SUMMARY_R1067'||!Array.isArray(list.jobs)||list.jobs.length>50||
+    (list.nextCursor!==null&&(typeof list.nextCursor!=='string'||!/^\d{1,19}:[a-f0-9]{32}$/.test(list.nextCursor))))
+   throw Error('Expected bounded R1067 local history response. Update the local Hub to this build.');
+  setJobs(list.jobs as HubJob[]);setHistoryCursor(list.nextCursor as string|null);
+ };
+ const loadHistoryPage=async(cursor:string|null=null)=>{
+  applyHistoryPage(await requestHub(token,'/api/hub/job-history'+(cursor?'?cursor='+encodeURIComponent(cursor):'')));
+ };
+ const refreshSelectedDetail=async(id:string)=>{
+  const result=await requestHub(token,'/api/hub/jobs/'+encodeURIComponent(id));
+  const job=result.job as HubJob|undefined;
+  if(job?.id!==id)throw Error('Selected job detail was unavailable.');
+  setSelectedJobDetail(job);
  };
  const refresh=async()=>{
   if(!token){setState('HELD');setInfo('Enter the private local token from your approved project root.');return}
   await act(async()=>{
-   const [status,list]=await Promise.all([requestHub(token,'/api/hub/status'),requestHub(token,'/api/hub/jobs')]);
+   const [status,list]=await Promise.all([requestHub(token,'/api/hub/status'),requestHub(token,'/api/hub/job-history')]);
    if(status.schema!=='OMEGA_LOCAL_EDGE_HUB_R881'||status.physicalPcAccepted!==false)throw Error('Unexpected local schema or asserted PC acceptance.');
-   setState('LOOPBACK_AUTHENTICATED');setConnectedAt(Date.now());setJobs(Array.isArray(list.jobs)?list.jobs as HubJob[]:[]);
+   applyHistoryPage(list);
+   setHistoryTotal(typeof status.jobs==='number'?status.jobs:null);
+   setState('LOOPBACK_AUTHENTICATED');setConnectedAt(Date.now());
+   if(selected){setSelectedJobDetail(null);await refreshSelectedDetail(selected);}
    setInfo('Authenticated loopback response verified. This is NOT device, GPU, native execution, or federation acceptance.');
   });
  };
@@ -177,6 +198,12 @@ export default function OmegaLocalHubPanelR884({initialOperation='HASH_TREE',req
      throw Error('R902 requires 0–20735 cell/lane, 0–8 steps and positive integer mass divisible by 4^steps.');
     args.seeds=[{cell,lane,mass}];args.steps=steps;args.cell_axis=0;args.lane_axis=1;
     if(operation==='SPHERE_TENSOR_EXPORT'){if(!destination.trim().toLowerCase().endsWith('.csv'))throw Error('Choose a new .csv destination inside the approved root.');args.destination=destination.trim();}
+   }
+   if(operation==='SPHERE_V35_TENSOR_EXPORT'){
+    const ids=atlasInferRows.split(',').map(x=>x.trim());
+    const steps=Number(tensorSteps),mass=Number(tensorMass);
+    if(!/^[a-f0-9]{32}$/.test(atlasInferJob)||ids.length<1||ids.length>25||ids.some(x=>!/^\d+$/.test(x)||Number(x)<1||Number(x)>149679)||new Set(ids.map(Number)).size!==ids.length||!Number.isSafeInteger(steps)||steps<0||steps>8||!Number.isSafeInteger(mass)||mass<=0||mass*ids.length>1e15||mass%(4**steps)!==0||!destination.trim().toLowerCase().endsWith('.csv'))throw Error('Choose 1–25 verified query rows, valid integer mass/steps and a new CSV destination.');
+    args.query_job_id=atlasInferJob;args.row_ids=ids.map(Number);args.mass_per_row=mass;args.steps=steps;args.destination=destination.trim();
    }
    if(operation==='SPHERE_ATLAS_TENSOR_EXPORT'){
     if(!/^[a-f0-9]{32}$/.test(exportJobId)||!destination.trim().toLowerCase().endsWith('.csv'))throw Error('Choose a completed atlas replay job and a new CSV destination under the approved root.');
@@ -259,21 +286,21 @@ export default function OmegaLocalHubPanelR884({initialOperation='HASH_TREE',req
    const job=result.job as HubJob|undefined;
    if(!job?.id)throw Error('Worker did not return a persisted job ID.');
    setSelected(job.id);setInfo('Job persisted: '+job.id+' · '+job.state);
-   const list=await requestHub(token,'/api/hub/jobs');setJobs(Array.isArray(list.jobs)?list.jobs as HubJob[]:[]);
+   setSelectedJobDetail(job);await loadHistoryPage();setHistoryTotal(null);
   });
  };
  const action=async(name:'cancel'|'replay',jobId:string)=>{
   await act(async()=>{
    const result=await requestHub(token,'/api/hub/'+name+'/'+encodeURIComponent(jobId),'POST',{});
    setInfo(name+' returned: '+String(result.state||'UNKNOWN')+' · '+(result.ok===true?'receipt accepted':'not accepted'));
-   const list=await requestHub(token,'/api/hub/jobs');setJobs(Array.isArray(list.jobs)?list.jobs as HubJob[]:[]);
+   await loadHistoryPage();setHistoryTotal(null);if(selected){setSelectedJobDetail(null);await refreshSelectedDetail(selected);}
   });
  };
  const emit=async()=>{
   if(!eventName.trim()){setInfo('Specify an event name before emitting it.');return}
   await act(async()=>{const r=await requestHub(token,'/api/hub/events','POST',{event_name:eventName.trim()});
    setInfo('Event '+String(r.event)+' released '+String(r.released)+' job(s).');
-   const list=await requestHub(token,'/api/hub/jobs');setJobs(Array.isArray(list.jobs)?list.jobs as HubJob[]:[]);
+   await loadHistoryPage();setHistoryTotal(null);if(selected){setSelectedJobDetail(null);await refreshSelectedDetail(selected);}
   });
  };
  const downloadCsv=async(jobId:string,expectedHash:string)=>{
@@ -303,13 +330,10 @@ export default function OmegaLocalHubPanelR884({initialOperation='HASH_TREE',req
   });
  };
  const loadSelectedJob=async(id:string)=>{
+  if(busy||state!=='LOOPBACK_AUTHENTICATED')return;
+  if(!/^[a-f0-9]{32}$/.test(id)){setInfo('Enter a complete 32-character job ID.');return;}
   setSelected(id);setSelectedJobDetail(null);setGpuResult(null);
-  try{
-   const result=await requestHub(token,'/api/hub/jobs/'+encodeURIComponent(id));
-   const job=result.job as HubJob|undefined;
-   if(job?.id===id)setSelectedJobDetail(job);
-   else setInfo('Selected job detail was unavailable; history summary remains visible.');
-  }catch(error){setInfo(error instanceof Error?error.message:'Could not load selected job detail.')}
+  await act(async()=>{await refreshSelectedDetail(id);});
  };
  const chosen=selectedJobDetail?.id===selected?selectedJobDetail:jobs.find(x=>x.id===selected);
  const preparedV35=chosen?.operation==='HISTORICAL_V35_ATLAS_PREPARE'&&chosen.state==='COMPLETED'&&chosen.result&&typeof chosen.result==='object'?chosen.result as Record<string,unknown>:null;
@@ -334,7 +358,7 @@ export default function OmegaLocalHubPanelR884({initialOperation='HASH_TREE',req
   ?chosen.result as Record<string,unknown>:null;
  const duplexPairs=duplexReceipt?.schema==='OMEGA_HISTORICAL_DUPLEX24_CORRELATION_R924'&&Array.isArray(duplexReceipt.duplexPairs)
   ?duplexReceipt.duplexPairs as {law:string;inverse:string;outverse:string;inverseArchiveMemberLocated:boolean;outverseArchiveMemberLocated:boolean;inverseBytesVerified?:boolean;outverseBytesVerified?:boolean}[]:null;
- const tensorExport=chosen&&(chosen.operation==='SPHERE_TENSOR_EXPORT'||chosen.operation==='SPHERE_TENSOR_CONTINUE'||chosen.operation==='SPHERE_ATLAS_TENSOR_EXPORT')&&chosen.state==='COMPLETED'&&chosen.result&&typeof chosen.result==='object'
+ const tensorExport=chosen&&(chosen.operation==='SPHERE_TENSOR_EXPORT'||chosen.operation==='SPHERE_TENSOR_CONTINUE'||chosen.operation==='SPHERE_ATLAS_TENSOR_EXPORT'||chosen.operation==='SPHERE_V35_TENSOR_EXPORT')&&chosen.state==='COMPLETED'&&chosen.result&&typeof chosen.result==='object'
   ?chosen.result as Record<string,unknown>:null;
  const tensorResult=tensorExport&&tensorExport.tensor&&typeof tensorExport.tensor==='object'
   ?tensorExport.tensor as Record<string,unknown>
@@ -369,17 +393,17 @@ export default function OmegaLocalHubPanelR884({initialOperation='HASH_TREE',req
  return <section data-r884-local-hub='LOOPBACK_INTEGRATION_ONLY' style={surface}>
    <header><h2>Ω Local / Edge Automation Hub</h2><p>Persistent local jobs and byte receipts. Local daemon runs on your own computer, not in the browser. An authenticated loopback result is not R141 host acceptance.</p></header>
    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(210px,1fr))',gap:14}}>
-    <div><label htmlFor='r884-token'>Private local token</label><input id='r884-token' ref={tokenRef} style={field} type='password' autoComplete='off' value={token} onChange={e=>{setToken(e.target.value);setState('UNCONNECTED')}} placeholder='Read from .omega/hub-r881.token' aria-label='Private local token'/><small>Token stays in this component’s memory and is never saved to storage.</small><label style={{display:'block',marginTop:8}}>Load local token file<input type='file' accept='.token,.txt' aria-label='Load hub-r881.token from local computer' style={{...field,marginTop:4}} onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';void importLocalToken(file)}}/></label><small>Local file chooser only. Select the private .omega/hub-r881.token file. Nothing is uploaded.</small></div>
+    <div><label htmlFor='r884-token'>Private local token</label><input id='r884-token' ref={tokenRef} style={field} type='password' autoComplete='off' value={token} onChange={e=>{setToken(e.target.value);setJobs([]);setSelected(null);setSelectedJobDetail(null);setHistoryCursor(null);setHistoryTotal(null);setState('UNCONNECTED')}} placeholder='Read from .omega/hub-r881.token' aria-label='Private local token'/><small>Token stays in this component’s memory and is never saved to storage.</small><label style={{display:'block',marginTop:8}}>Load local token file<input type='file' accept='.token,.txt' aria-label='Load hub-r881.token from local computer' style={{...field,marginTop:4}} onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';void importLocalToken(file)}}/></label><small>Local file chooser only. Select the private .omega/hub-r881.token file. Nothing is uploaded.</small></div>
     <div><label>Loopback endpoint</label><div style={{...field,opacity:.9}}>{BASE}</div><small>Fixed destination. No arbitrary host or cross-device discovery.</small></div>
    </div>
-   <div style={{display:'flex',gap:8,flexWrap:'wrap',margin:'10px 0'}}><button type='button' disabled={busy} onClick={refresh} style={button}>Authenticate & refresh jobs</button><button type='button' disabled={busy} onClick={()=>{setToken('');setJobs([]);setSelected(null);setState('UNCONNECTED');setInfo('Disconnected; token cleared from UI.');tokenRef.current?.focus()}} style={button}>Clear credentials</button></div>
+   <div style={{display:'flex',gap:8,flexWrap:'wrap',margin:'10px 0'}}><button type='button' disabled={busy} onClick={refresh} style={button}>Authenticate & refresh jobs</button><button type='button' disabled={busy} onClick={()=>{setToken('');setJobs([]);setSelected(null);setSelectedJobDetail(null);setHistoryCursor(null);setHistoryTotal(null);setHistoryLookup('');setState('UNCONNECTED');setInfo('Disconnected; token cleared from UI.');tokenRef.current?.focus()}} style={button}>Clear credentials</button></div>
    <p role='status' data-r884-loopback-state={state}>{state==='LOOPBACK_AUTHENTICATED'?'LOOPBACK AUTHENTICATED — NOT PC ACCEPTED':state==='HELD'?'HELD — NO LOCAL PROOF':'NOT CONNECTED'} · {info}</p>
    {connectedAt!==null&&<small>Last source response: {new Date(connectedAt).toLocaleString()}</small>}
    <div style={{...surface,marginTop:14}}>
     <h3>Queue bounded work</h3>
     <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:12}}>
      <label>Operation<select style={field} value={operation} onChange={e=>{const next=e.target.value as Operation;setOperation(next);if(next==='HISTORICAL_B043_RECONSTRUCT'){setSource('OMEGA_B043_PARTITION_MANIFEST.json');setDuplexFolder('.');setDestination('OMEGA_B043_FULL_SYSTEM.zip');}if(next==='HISTORICAL_V35_ATLAS_QUERY'){setSource('data/v35/psc_finished_atlas.sqlite');setAtlasCursor('0');}if(next==='HISTORICAL_V35_ATLAS_PREPARE'){setSource('OMEGA_V35_PART_18.zip');setDestination('data/v35/psc_finished_atlas.sqlite');}}}>{OPS.map(x=><option key={x} value={x}>{x.replaceAll('_',' ')}</option>)}</select></label>
-     {operation!=='SPHERE_CUDA_PROJECTION_VERIFY'&&operation!=='SPHERE_ATLAS_TENSOR_EXPORT'&&operation!=='CORRELATE_HISTORICAL_FIELD'&&operation!=='LOCAL_INFER'&&operation!=='LOCAL_ATLAS_INFER'&&operation!=='SPHERE_TENSOR_STEP'&&operation!=='SPHERE_TENSOR_EXPORT'&&operation!=='SPHERE_TENSOR_VERIFY'&&operation!=='SPHERE_TENSOR_CONTINUE'&&operation!=='SPHERE_TENSOR_RENDER'&&operation!=='SPHERE_TENSOR_AUDIT_LINEAGE'&&<label>{operation==='HASH_TREE'?'Project folder':operation==='EXPORT_MANIFEST'?'Source files (one per line)':operation==='HISTORICAL_ZIP_AUDIT'||operation==='HISTORICAL_B010_EXECUTE'?'Historical ZIP relative path':operation==='HISTORICAL_DUPLEX24_CORRELATE'?'V61.3 full release manifest JSON':operation==='HISTORICAL_RELEASE_SET_AUDIT'?'R936 Drive source index JSON':operation==='HISTORICAL_B043_RECONSTRUCT'?'Original B043 partition manifest JSON':operation==='HISTORICAL_V35_ATLAS_QUERY'?'Verified V35 Atlas SQLite relative path':operation==='HISTORICAL_V35_ATLAS_PREPARE'?'Original V35 Part 18 ZIP relative path':'Source relative file'}<textarea style={field} rows={2} value={source} onChange={e=>setSource(e.target.value)} spellCheck={false}/></label>}
+     {operation!=='SPHERE_CUDA_PROJECTION_VERIFY'&&operation!=='SPHERE_ATLAS_TENSOR_EXPORT'&&operation!=='SPHERE_V35_TENSOR_EXPORT'&&operation!=='CORRELATE_HISTORICAL_FIELD'&&operation!=='LOCAL_INFER'&&operation!=='LOCAL_ATLAS_INFER'&&operation!=='SPHERE_TENSOR_STEP'&&operation!=='SPHERE_TENSOR_EXPORT'&&operation!=='SPHERE_TENSOR_VERIFY'&&operation!=='SPHERE_TENSOR_CONTINUE'&&operation!=='SPHERE_TENSOR_RENDER'&&operation!=='SPHERE_TENSOR_AUDIT_LINEAGE'&&<label>{operation==='HASH_TREE'?'Project folder':operation==='EXPORT_MANIFEST'?'Source files (one per line)':operation==='HISTORICAL_ZIP_AUDIT'||operation==='HISTORICAL_B010_EXECUTE'?'Historical ZIP relative path':operation==='HISTORICAL_DUPLEX24_CORRELATE'?'V61.3 full release manifest JSON':operation==='HISTORICAL_RELEASE_SET_AUDIT'?'R936 Drive source index JSON':operation==='HISTORICAL_B043_RECONSTRUCT'?'Original B043 partition manifest JSON':operation==='HISTORICAL_V35_ATLAS_QUERY'?'Verified V35 Atlas SQLite relative path':operation==='HISTORICAL_V35_ATLAS_PREPARE'?'Original V35 Part 18 ZIP relative path':'Source relative file'}<textarea style={field} rows={2} value={source} onChange={e=>setSource(e.target.value)} spellCheck={false}/></label>}
      {operation==='CORRELATE_HISTORICAL_FIELD'&&<><label>B010 completed historical traversal job ID<input style={field} value={correlateDonorId} onChange={e=>setCorrelateDonorId(e.target.value)} maxLength={32} placeholder='32 lowercase hex characters'/></label><label>R902 conserved SPHERE tensor job ID<input style={field} value={correlateTensorId} onChange={e=>setCorrelateTensorId(e.target.value)} maxLength={32} placeholder='32 lowercase hex characters'/></label><label>R924 24-BIN source-audit job ID (optional)<input style={field} value={correlateDuplexId} onChange={e=>setCorrelateDuplexId(e.target.value)} maxLength={32} placeholder='Optional 32 lowercase hex characters'/></label><small>R925 verifies each durable result hash and compares the actual B010 traversal address with the cell seeded into R902. A source mismatch is refused; passing this correlation does not admit historical authority into Canon.</small></>}
      {operation==='HISTORICAL_V35_ATLAS_PREPARE'&&<p><small>R956 validates original V35 Part 18, its embedded master-atlas ZIP and source-manifest SQLite SHA-256. It checks SQLite integrity and all 149,679 row identities before publishing a NEW original database by atomic no-overwrite operation. Requires temporary local disk space. No donor code runs, and no Canon writes, native/GPU claims or automatic job submission occur.</small></p>}
      {operation==='HISTORICAL_V35_ATLAS_QUERY'&&<>
@@ -404,7 +428,14 @@ export default function OmegaLocalHubPanelR884({initialOperation='HASH_TREE',req
       <label>Discrete mass (integer)<input style={field} type='number' min={1} step={1} value={tensorMass} onChange={e=>setTensorMass(e.target.value)}/></label>
       <label>Transition steps (0–8)<input style={field} type='number' min={0} max={8} step={1} value={tensorSteps} onChange={e=>setTensorSteps(e.target.value)}/></label>
      </>}
-     {(operation==='SPHERE_ATLAS_TENSOR_EXPORT'||operation==='COPY_ARTIFACT'||operation==='EXPORT_MANIFEST'||operation==='SPHERE_TENSOR_EXPORT'||operation==='SPHERE_TENSOR_CONTINUE'||operation==='SPHERE_TENSOR_RENDER'||operation==='HISTORICAL_B043_RECONSTRUCT'||operation==='HISTORICAL_V35_ATLAS_PREPARE')&&<label>New destination path<input style={field} value={destination} onChange={e=>setDestination(e.target.value)} spellCheck={false}/></label>}
+     {(operation==='SPHERE_ATLAS_TENSOR_EXPORT'||operation==='SPHERE_V35_TENSOR_EXPORT'||operation==='COPY_ARTIFACT'||operation==='EXPORT_MANIFEST'||operation==='SPHERE_TENSOR_EXPORT'||operation==='SPHERE_TENSOR_CONTINUE'||operation==='SPHERE_TENSOR_RENDER'||operation==='HISTORICAL_B043_RECONSTRUCT'||operation==='HISTORICAL_V35_ATLAS_PREPARE')&&<label>New destination path<input style={field} value={destination} onChange={e=>setDestination(e.target.value)} spellCheck={false}/></label>}
+     {operation==='SPHERE_V35_TENSOR_EXPORT'&&<>
+      <label>Completed original Atlas query job ID<input style={field} value={atlasInferJob} onChange={e=>setAtlasInferJob(e.target.value)} maxLength={32}/></label>
+      <label>Original source row IDs (1–25, comma separated)<input style={field} value={atlasInferRows} onChange={e=>setAtlasInferRows(e.target.value)} maxLength={200}/></label>
+      <label>Integer mass per source row<input style={field} type='number' min={1} step={1} value={tensorMass} onChange={e=>setTensorMass(e.target.value)}/></label>
+      <label>Transition steps (0–8)<input style={field} type='number' min={0} max={8} step={1} value={tensorSteps} onChange={e=>setTensorSteps(e.target.value)}/></label>
+      <small>Reversible row-identity mapping: row ID minus one divided into 20,736 cells and lanes. This is an indexed visualization and discrete computational seed, not a discovered semantic or physical coordinate.</small>
+     </>}
      {operation==='LOCAL_ATLAS_INFER'&&<>
       <label>Completed original Atlas query job ID<input style={field} value={atlasInferJob} onChange={e=>setAtlasInferJob(e.target.value)} maxLength={32}/></label>
       <label>Selected original source row IDs (1–5, comma separated)<input style={field} value={atlasInferRows} onChange={e=>setAtlasInferRows(e.target.value)} maxLength={48}/></label>
@@ -432,14 +463,21 @@ export default function OmegaLocalHubPanelR884({initialOperation='HASH_TREE',req
     <div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button type='button' style={button} disabled={busy||state!=='LOOPBACK_AUTHENTICATED'} onClick={queue}>Submit persistent job</button><button type='button' style={button} disabled={busy||state!=='LOOPBACK_AUTHENTICATED'} onClick={emit}>Release event-matched jobs</button></div>
    </div>
    <div style={{...surface,marginTop:12}}>
-    <h3>Job history ({jobs.length})</h3>
+    <h3>Job history ({jobs.length} on page{historyTotal!==null?' / '+historyTotal+' total':''})</h3>
+    <div data-r1067-job-history='METADATA_ONLY' style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:8}}>
+     <button type='button' style={button} disabled={busy||state!=='LOOPBACK_AUTHENTICATED'} onClick={()=>void act(()=>loadHistoryPage())}>Newest jobs</button>
+     <button type='button' style={button} disabled={busy||state!=='LOOPBACK_AUTHENTICATED'||!historyCursor} onClick={()=>void act(()=>loadHistoryPage(historyCursor))}>Older jobs</button>
+     <label style={{flex:'1 1 210px'}}>Find exact job ID<input style={field} value={historyLookup} onChange={e=>setHistoryLookup(e.target.value.trim())} maxLength={32}/></label>
+     <button type='button' style={button} disabled={busy||state!=='LOOPBACK_AUTHENTICATED'||! /^[a-f0-9]{32}$/.test(historyLookup)} onClick={()=>void loadSelectedJob(historyLookup)}>Open original receipt</button>
+    </div>
     {jobs.length===0?<p>Nothing reported by the local daemon.</p>:<div style={{display:'grid',gap:6,maxHeight:260,overflowY:'auto'}}>
-     {jobs.map(j=><button type='button' key={j.id} onClick={()=>{void loadSelectedJob(j.id)}} style={{...button,textAlign:'left',background:j.id===selected?'#215363':'#142c3f'}}>
+     {jobs.map(j=><button type='button' key={j.id} disabled={busy||state!=='LOOPBACK_AUTHENTICATED'} onClick={()=>{void loadSelectedJob(j.id)}} style={{...button,textAlign:'left',background:j.id===selected?'#215363':'#142c3f'}}>
       <strong>{j.operation}</strong> · {j.state} · <code>{j.id.slice(0,12)}</code> {j.error?'· '+j.error:''}
      </button>)}
     </div>}
     {chosen&&<div style={{marginTop:10}}>
      <strong>Selected job: {chosen.id}</strong>
+     <button type='button' style={{...button,marginLeft:8}} disabled={busy||state!=='LOOPBACK_AUTHENTICATED'} onClick={()=>void loadSelectedJob(chosen.id)}>Refresh exact receipt</button>
      {chosen.operation==='LOCAL_ATLAS_INFER'&&chosen.state==='COMPLETED'&&chosen.result&&typeof chosen.result==='object'&&(chosen.result as Json).schema==='OMEGA_LOCAL_ATLAS_INFERENCE_R1065'&&<section data-r1065-atlas-advisory='SOURCE_BOUND_NOT_TRUTH_PROOF' style={{...surface,margin:'8px 0'}}>
       <h4>Local AI · source-bound advisory return</h4>
       <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{String((chosen.result as Json).response)}</p>
@@ -467,6 +505,7 @@ export default function OmegaLocalHubPanelR884({initialOperation='HASH_TREE',req
        {atlasReceipt?.hasMore===true&&atlasPageContext&&typeof atlasReceipt?.nextCursor==='number'&&Number.isSafeInteger(atlasReceipt.nextCursor)&&atlasReceipt.nextCursor>Number(atlasReceipt.cursorBefore)&&atlasReceipt.nextCursor<=149679&&atlasRows.at(-1)?.rowId===atlasReceipt.nextCursor&&<button type='button' style={{...button,marginTop:10}} onClick={()=>{setOperation('HISTORICAL_V35_ATLAS_QUERY');setSource(atlasPageContext.source);setAtlasSearch(atlasPageContext.term);setAtlasDomain(atlasPageContext.domain);setAtlasGate(atlasPageContext.gate);setAtlasLimit(String(atlasPageContext.limit));setAtlasCursor(String(atlasReceipt?.nextCursor));setInfo('Exact original V35 query and next row cursor restored. Submit the explicit authenticated query to continue.');}}>Next source page</button>}
        {atlasReceipt?.hasMore===true&&!atlasPageContext&&<p role='status'>Original query context unavailable or inconsistent. Start a fresh source query rather than reusing a cursor with unrelated filters.</p>}
        {atlasRows.length>0&&<button type='button' style={{...button,marginTop:10}} onClick={()=>{setOperation('LOCAL_ATLAS_INFER');setAtlasInferJob(chosen.id);setAtlasInferRows(atlasRows.slice(0,5).map(row=>row.rowId).join(','));setPrompt('');setInfo('Source query selected. Edit row IDs, choose an installed model and enter your question, then submit explicitly.');}}>Analyze selected source rows with local AI</button>}
+       {atlasRows.length>0&&<button type='button' style={{...button,marginTop:10}} onClick={()=>{setOperation('SPHERE_V35_TENSOR_EXPORT');setAtlasInferJob(chosen.id);setAtlasInferRows(atlasRows.map(row=>row.rowId).join(','));setTensorMass('4096');setTensorSteps('4');setDestination('exports/omega-v35-'+chosen.id.slice(0,12)+'.csv');setInfo('Source row identity projection prepared; review mass and steps, then submit explicitly.');}}>Project source rows into sparse tensor</button>}
        <p><small>Source-derived rows are historical charted claims, not independent empirical validation or Canon admission. No job is automatically submitted.</small></p>
       </section>}
      {correlationNodes&&<div data-r925-correlated-field='PROOF_LINKED_NOT_CANON_ADMITTED' style={{...surface,margin:'8px 0'}}><h4>Cross-engine correlation · historic traversal × live SPHERE × 24-BIN</h4><p><strong>Canonical address: {String(correlationReceipt?.address)}</strong> · implicit nested components: {Number(correlationReceipt?.nestedStateComponents).toLocaleString()} · durable node receipts: {correlationNodes.length}</p><p><small>{String(correlationReceipt?.state)} · {String(correlationReceipt?.duplexCompleteness||'Duplex archive not supplied')} · no Canon promotion or physical/GPU proof.</small></p>{correlationNodes.map(n=><p key={n.plane}><strong>{n.plane}</strong> · {n.jobId} · <code>{n.receiptSha256.slice(0,20)}…</code></p>)}</div>}
@@ -480,15 +519,15 @@ export default function OmegaLocalHubPanelR884({initialOperation='HASH_TREE',req
       <button type='button' style={button} onClick={()=>{setTensorCell(String(donorFinal.traversalAddress));setOperation('SPHERE_TENSOR_STEP');setInfo('Historical B010 address '+donorFinal.traversalAddress+' selected for R902 sparse tensor computation. Inner lane and mass remain under operator control; no job submitted or Canon state mutated.')}}>Use verified B010 traversal address as SPHERE tensor cell</button>
      </div>}
      {chosen.operation==='SPHERE_ATLAS_OUTPUT_REPLAY'&&chosen.state==='COMPLETED'&&<button type='button' style={{...button,margin:'8px 0'}} onClick={()=>{setExportJobId(chosen.id);setOperation('SPHERE_ATLAS_TENSOR_EXPORT');setDestination('exports/omega-atlas-tensor.csv');setInfo('R1053 full checkpoint export prepared from '+chosen.id+'; submit explicitly.')}}>Retain complete atlas tensor as verified CSV</button>}
-     {(chosen.operation==='SPHERE_TENSOR_EXPORT'||chosen.operation==='SPHERE_TENSOR_CONTINUE'||chosen.operation==='SPHERE_ATLAS_TENSOR_EXPORT')&&chosen.state==='COMPLETED'&&<button type='button' style={{...button,margin:'8px 0'}} onClick={()=>{setExportJobId(chosen.id);setOperation('SPHERE_TENSOR_VERIFY');setInfo('R905 round-trip verification configured against '+chosen.id)}}>Verify complete CSV against this export receipt</button>}
-     {(chosen.operation==='SPHERE_TENSOR_EXPORT'||chosen.operation==='SPHERE_TENSOR_CONTINUE'||chosen.operation==='SPHERE_ATLAS_TENSOR_EXPORT')&&chosen.state==='COMPLETED'&&<button type='button' style={{...button,margin:'8px 0'}} onClick={()=>{setExportJobId(chosen.id);setOperation('SPHERE_TENSOR_AUDIT_LINEAGE');setInfo('R912 complete lineage audit selected from '+chosen.id)}}>Audit complete checkpoint lineage</button>}
-     {(chosen.operation==='SPHERE_TENSOR_EXPORT'||chosen.operation==='SPHERE_TENSOR_CONTINUE'||chosen.operation==='SPHERE_ATLAS_TENSOR_EXPORT')&&chosen.state==='COMPLETED'&&
+     {(chosen.operation==='SPHERE_TENSOR_EXPORT'||chosen.operation==='SPHERE_TENSOR_CONTINUE'||chosen.operation==='SPHERE_ATLAS_TENSOR_EXPORT'||chosen.operation==='SPHERE_V35_TENSOR_EXPORT')&&chosen.state==='COMPLETED'&&<button type='button' style={{...button,margin:'8px 0'}} onClick={()=>{setExportJobId(chosen.id);setOperation('SPHERE_TENSOR_VERIFY');setInfo('R905 round-trip verification configured against '+chosen.id)}}>Verify complete CSV against this export receipt</button>}
+     {(chosen.operation==='SPHERE_TENSOR_EXPORT'||chosen.operation==='SPHERE_TENSOR_CONTINUE'||chosen.operation==='SPHERE_ATLAS_TENSOR_EXPORT'||chosen.operation==='SPHERE_V35_TENSOR_EXPORT')&&chosen.state==='COMPLETED'&&<button type='button' style={{...button,margin:'8px 0'}} onClick={()=>{setExportJobId(chosen.id);setOperation('SPHERE_TENSOR_AUDIT_LINEAGE');setInfo('R912 complete lineage audit selected from '+chosen.id)}}>Audit complete checkpoint lineage</button>}
+     {(chosen.operation==='SPHERE_TENSOR_EXPORT'||chosen.operation==='SPHERE_TENSOR_CONTINUE'||chosen.operation==='SPHERE_ATLAS_TENSOR_EXPORT'||chosen.operation==='SPHERE_V35_TENSOR_EXPORT')&&chosen.state==='COMPLETED'&&
       <button type='button' disabled={busy||state!=='LOOPBACK_AUTHENTICATED'} style={{...button,margin:'8px 0'}} onClick={()=>{const a=(chosen.result as {artifact?:{sha256?:string}}|undefined)?.artifact;void downloadCsv(chosen.id,String(a?.sha256||''))}}>
        Download complete verified CSV checkpoint
       </button>}
      <div style={{display:'flex',gap:8,margin:'8px 0'}}><button type='button' disabled={busy||!['QUEUED','WAIT_EVENT'].includes(chosen.state)} onClick={()=>action('cancel',chosen.id)} style={button}>Cancel pending</button><button type='button' disabled={busy||chosen.state!=='COMPLETED'} onClick={()=>action('replay',chosen.id)} style={button}>Verify replay</button></div>
-     {(chosen.operation==='SPHERE_TENSOR_EXPORT'||chosen.operation==='SPHERE_TENSOR_CONTINUE'||chosen.operation==='SPHERE_ATLAS_TENSOR_EXPORT')&&chosen.state==='COMPLETED'&&<button type='button' style={{...button,margin:'8px 0'}} onClick={()=>{setExportJobId(chosen.id);setOperation('SPHERE_TENSOR_CONTINUE');setDestination('exports/omega-tensor-next.csv');setInfo('R906 continuation configured from checkpoint '+chosen.id)}}>Continue this verified state into a new CSV</button>}
-     {(chosen.operation==='SPHERE_TENSOR_EXPORT'||chosen.operation==='SPHERE_TENSOR_CONTINUE'||chosen.operation==='SPHERE_ATLAS_TENSOR_EXPORT')&&chosen.state==='COMPLETED'&&<button type='button' style={{...button,margin:'8px 0'}} onClick={()=>{setExportJobId(chosen.id);setOperation('SPHERE_TENSOR_RENDER');setDestination('art/omega-verified-projection.svg');setInfo('R907 SVG projection configured from verified checkpoint '+chosen.id)}}>Render verified 20,736-cell state to SVG</button>}
+     {(chosen.operation==='SPHERE_TENSOR_EXPORT'||chosen.operation==='SPHERE_TENSOR_CONTINUE'||chosen.operation==='SPHERE_ATLAS_TENSOR_EXPORT'||chosen.operation==='SPHERE_V35_TENSOR_EXPORT')&&chosen.state==='COMPLETED'&&<button type='button' style={{...button,margin:'8px 0'}} onClick={()=>{setExportJobId(chosen.id);setOperation('SPHERE_TENSOR_CONTINUE');setDestination('exports/omega-tensor-next.csv');setInfo('R906 continuation configured from checkpoint '+chosen.id)}}>Continue this verified state into a new CSV</button>}
+     {(chosen.operation==='SPHERE_TENSOR_EXPORT'||chosen.operation==='SPHERE_TENSOR_CONTINUE'||chosen.operation==='SPHERE_ATLAS_TENSOR_EXPORT'||chosen.operation==='SPHERE_V35_TENSOR_EXPORT')&&chosen.state==='COMPLETED'&&<button type='button' style={{...button,margin:'8px 0'}} onClick={()=>{setExportJobId(chosen.id);setOperation('SPHERE_TENSOR_RENDER');setDestination('art/omega-verified-projection.svg');setInfo('R907 SVG projection configured from verified checkpoint '+chosen.id)}}>Render verified 20,736-cell state to SVG</button>}
      {chosen.operation==='SPHERE_TENSOR_RENDER'&&chosen.state==='COMPLETED'&&
       <button type='button' disabled={busy||state!=='LOOPBACK_AUTHENTICATED'} style={{...button,margin:'8px 0'}} onClick={()=>{const artifact=(chosen.result as {artifact?:{sha256?:string}}|undefined)?.artifact;void downloadSvg(chosen.id,String(artifact?.sha256||''))}}>
        Download exact verified SVG
@@ -506,6 +545,7 @@ export default function OmegaLocalHubPanelR884({initialOperation='HASH_TREE',req
      </div>}
      {tensorResult&&tensorResult.schema==='OMEGA_IMPLICIT_CELL_LANE_TENSOR_R902'&&<div style={{...surface,margin:'8px 0'}}>
       <h4>R902 nested-state execution receipt</h4>
+      {tensorExport?.v35Origin!=null&&<details data-r1066-v35-origin='ROW_IDENTITY_NOT_SEMANTIC_COORDINATE'><summary>Original Atlas source attribution and reversible address mapping</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(tensorExport.v35Origin,null,2)}</pre></details>}
       {tensorExport&&<p><strong>Complete CSV export:</strong> <code>{String((tensorExport.artifact as {path?:string}|undefined)?.path||'No file')}</code> · {String(tensorExport.exportedRows)} complete nonzero rows · File SHA-256: <code style={{overflowWrap:'anywhere'}}>{String((tensorExport.artifact as {sha256?:string}|undefined)?.sha256||'unavailable')}</code></p>}
       <p><strong>20,736 cells × 20,736 lanes</strong> · {String(tensorResult.activeComponents)} nonzero components · {String(tensorResult.steps)} transitions</p>
       <p>Conserved integer mass: <strong>{String(tensorResult.totalMassBefore)} → {String(tensorResult.totalMassAfter)}</strong> · {tensorResult.conservationExact===true?'EXACT MATCH':'NOT VERIFIED'}</p>

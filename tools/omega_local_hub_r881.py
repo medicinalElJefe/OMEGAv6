@@ -20,7 +20,7 @@ import stat
 import tempfile
 import unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 
 SCHEMA = "OMEGA_LOCAL_EDGE_HUB_R881"
 MAX_BODY = 65536
@@ -573,7 +573,7 @@ def correlate_duplex24_r924(root:Path,args:dict):
             "basis":"HISTORICAL_SOURCE_AND_LOCAL_FILE_HASHES_NOT_RUNTIME_PARITY"}
 
 READ_ONLY_REPLAY = frozenset({"HASH_TREE", "CSV_STATS", "VERIFY_LEDGER_SPLIT", "SPHERE_TENSOR_STEP", "SPHERE_TENSOR_VERIFY", "SPHERE_TENSOR_AUDIT_LINEAGE", "HISTORICAL_ZIP_AUDIT", "HISTORICAL_RELEASE_SET_AUDIT", "HISTORICAL_V35_ATLAS_QUERY", "HISTORICAL_B010_EXECUTE", "HISTORICAL_DUPLEX24_CORRELATE", "CORRELATE_HISTORICAL_FIELD", "SPHERE_ATLAS_OUTPUT_REPLAY"})
-OPS = frozenset({"HASH_TREE", "CSV_STATS", "COPY_ARTIFACT", "EXPORT_MANIFEST", "VERIFY_LEDGER_SPLIT", "VERIFY_LEDGER_SET", "LOCAL_INFER", "LOCAL_CHAT", "LOCAL_ATLAS_INFER", "SPHERE_TENSOR_STEP", "SPHERE_TENSOR_EXPORT", "SPHERE_TENSOR_VERIFY", "SPHERE_TENSOR_CONTINUE", "SPHERE_TENSOR_RENDER", "SPHERE_TENSOR_AUDIT_LINEAGE", "HISTORICAL_ZIP_AUDIT", "HISTORICAL_RELEASE_SET_AUDIT", "HISTORICAL_V35_ATLAS_QUERY", "HISTORICAL_V35_ATLAS_PREPARE", "HISTORICAL_B043_RECONSTRUCT", "HISTORICAL_B010_EXECUTE", "HISTORICAL_DUPLEX24_CORRELATE", "CORRELATE_HISTORICAL_FIELD", "SPHERE_ATLAS_OUTPUT_REPLAY", "SPHERE_ATLAS_TENSOR_EXPORT", "SPHERE_CUDA_PROJECTION_VERIFY", "RESIDUAL_RESTORE"})
+OPS = frozenset({"HASH_TREE", "CSV_STATS", "COPY_ARTIFACT", "EXPORT_MANIFEST", "VERIFY_LEDGER_SPLIT", "VERIFY_LEDGER_SET", "LOCAL_INFER", "LOCAL_CHAT", "LOCAL_ATLAS_INFER", "SPHERE_V35_TENSOR_EXPORT", "SPHERE_TENSOR_STEP", "SPHERE_TENSOR_EXPORT", "SPHERE_TENSOR_VERIFY", "SPHERE_TENSOR_CONTINUE", "SPHERE_TENSOR_RENDER", "SPHERE_TENSOR_AUDIT_LINEAGE", "HISTORICAL_ZIP_AUDIT", "HISTORICAL_RELEASE_SET_AUDIT", "HISTORICAL_V35_ATLAS_QUERY", "HISTORICAL_V35_ATLAS_PREPARE", "HISTORICAL_B043_RECONSTRUCT", "HISTORICAL_B010_EXECUTE", "HISTORICAL_DUPLEX24_CORRELATE", "CORRELATE_HISTORICAL_FIELD", "SPHERE_ATLAS_OUTPUT_REPLAY", "SPHERE_ATLAS_TENSOR_EXPORT", "SPHERE_CUDA_PROJECTION_VERIFY", "RESIDUAL_RESTORE"})
 STATUS = frozenset({"QUEUED", "WAIT_EVENT", "RUNNING", "COMPLETED", "FAILED", "HELD", "CANCELLED"})
 def utc_ms(): return int(time.time() * 1000)
 def sha_file(path: Path) -> str:
@@ -692,6 +692,8 @@ class Hub:
                 CREATE TABLE IF NOT EXISTS history(
                     id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL,
                     at_ms INTEGER NOT NULL, event TEXT NOT NULL, details TEXT);
+                CREATE INDEX IF NOT EXISTS jobs_history_order_r1067 ON jobs(created_ms DESC,id DESC);
+                CREATE INDEX IF NOT EXISTS history_job_order_r1067 ON history(job_id,id);
             """)
         # A second Hub may observe jobs, but cannot recover another owner's
         # live work. Recovery occurs only with the same lock used by execution.
@@ -736,6 +738,31 @@ class Hub:
         item=dict(row);item["args"]=json.loads(item.pop("args_json"));item["result"]=json.loads(item.pop("result_json")) if item.get("result_json") else None
         item["history"]=[dict(h) for h in history]
         return item
+    def job_summary_page_r1067(self, cursor=None):
+        """Bounded metadata-only keyset history. Never load result/argument JSON."""
+        params=[]
+        where=""
+        if cursor is not None:
+            if not isinstance(cursor,str) or len(cursor)>53:
+                raise ValueError("R1067_HISTORY_CURSOR_HELD")
+            parts=cursor.split(":")
+            if (len(parts)!=2 or not parts[0].isascii() or not parts[0].isdigit()
+                or len(parts[0])>19 or int(parts[0])>9223372036854775807
+                or len(parts[1])!=32 or any(c not in "0123456789abcdef" for c in parts[1])):
+                raise ValueError("R1067_HISTORY_CURSOR_HELD")
+            where=" WHERE (created_ms,id)<(?,?)"
+            params=[int(parts[0]),parts[1]]
+        with self.connection() as c:
+            rows=c.execute("SELECT id,operation,state,scheduled_ms,created_ms,updated_ms,"
+                "result_sha256,substr(error,1,512) AS error FROM jobs"+where+
+                " ORDER BY created_ms DESC,id DESC LIMIT 51",params).fetchall()
+        page=[dict(row) for row in rows[:50]]
+        next_cursor=str(page[-1]["created_ms"])+":"+page[-1]["id"] if len(rows)>50 else None
+        return {"schema":"OMEGA_JOB_HISTORY_SUMMARY_R1067","jobs":page,"nextCursor":next_cursor,
+                "detailRequired":True}
+    def job_count_r1067(self):
+        with self.connection() as c:
+            return c.execute("SELECT count(*) FROM jobs").fetchone()[0]
     def list(self, limit=100):
         with self.connection() as c:
             ids=[r["id"] for r in c.execute("SELECT id FROM jobs ORDER BY created_ms DESC LIMIT ?",(min(max(1,limit),200),))]
@@ -797,10 +824,10 @@ class Hub:
         if not isinstance(export_id,str) or len(export_id)!=32 or any(c not in "0123456789abcdef" for c in export_id):
             raise ValueError("R905_EXPORT_JOB_ID_INVALID_HELD")
         prior=self.get(export_id)
-        if not prior or prior.get("state")!="COMPLETED" or prior.get("operation") not in ("SPHERE_TENSOR_EXPORT","SPHERE_TENSOR_CONTINUE","SPHERE_ATLAS_TENSOR_EXPORT"):
+        if not prior or prior.get("state")!="COMPLETED" or prior.get("operation") not in ("SPHERE_TENSOR_EXPORT","SPHERE_TENSOR_CONTINUE","SPHERE_ATLAS_TENSOR_EXPORT","SPHERE_V35_TENSOR_EXPORT"):
             raise ValueError("R905_COMPLETED_ORIGINAL_EXPORT_REQUIRED_HELD")
         original=prior.get("result")
-        expected_schema=("OMEGA_SPARSE_TENSOR_EXPORT_R904" if prior["operation"] in ("SPHERE_TENSOR_EXPORT","SPHERE_ATLAS_TENSOR_EXPORT")
+        expected_schema=("OMEGA_SPARSE_TENSOR_EXPORT_R904" if prior["operation"] in ("SPHERE_TENSOR_EXPORT","SPHERE_ATLAS_TENSOR_EXPORT","SPHERE_V35_TENSOR_EXPORT")
                          else "OMEGA_SPARSE_TENSOR_CONTINUATION_R906")
         if not isinstance(original,dict) or original.get("schema")!=expected_schema:
             raise ValueError("R905_ORIGINAL_EXPORT_RECEIPT_REQUIRED_HELD")
@@ -826,6 +853,10 @@ class Hub:
             expected={"schema":"OMEGA_ATLAS_CHECKPOINT_ORIGIN_R1053","sourceJobId":source["id"],"sourceReceiptSha256":source["result_sha256"],"sourceFileSha256":proof["sourceFileSha256"],"sweepId":proof["sweepId"],"generation":proof["generation"],"coverageSha256":proof["orderedReceiptCoverageSha256"]}
             if origin!=expected or original["tensor"]!=proof["tensor"] or prior["args"].get("source_job_id")!=source["id"]:
                 raise ValueError("R1053_ATLAS_ORIGIN_DRIFT_HELD")
+        if prior["operation"]=="SPHERE_V35_TENSOR_EXPORT":
+            tensor,_,origin=self.replay_v35_tensor_r1066(prior["args"])
+            if original.get("v35Origin")!=origin or original["tensor"]!=tensor:
+                raise ValueError("R1066_V35_TENSOR_ORIGIN_DRIFT_HELD")
         return prior, verified
 
     def audit_sparse_lineage_r912(self, export_id):
@@ -886,8 +917,9 @@ class Hub:
                           "fileSha256":verified["fileSha256"],
                           "mass":verified["totalMass"],
                           "operation":prior["operation"]})
-            if prior["operation"] in ("SPHERE_TENSOR_EXPORT","SPHERE_ATLAS_TENSOR_EXPORT"):
+            if prior["operation"] in ("SPHERE_TENSOR_EXPORT","SPHERE_ATLAS_TENSOR_EXPORT","SPHERE_V35_TENSOR_EXPORT"):
                 if prior["operation"]=="SPHERE_ATLAS_TENSOR_EXPORT":chain[-1]["atlasOrigin"]=original["atlasOrigin"]
+                if prior["operation"]=="SPHERE_V35_TENSOR_EXPORT":chain[-1]["v35Origin"]=original["v35Origin"]
                 break
             current=original.get("sourceExportJobId")
             child=prior
@@ -1056,6 +1088,55 @@ class Hub:
                 "physicalProof":False,"gpuComputeProven":False,
                 "productionProof":False}
 
+    def verify_v35_query_rows_r1066(self,query_id,ids):
+        if (not isinstance(query_id,str) or len(query_id)!=32 or any(c not in "0123456789abcdef" for c in query_id)
+            or not isinstance(ids,list) or not 1<=len(ids)<=25
+            or any(type(i) is not int or not 1<=i<=149679 for i in ids)
+            or len(set(ids))!=len(ids)):
+            raise ValueError("R1066_QUERY_SELECTION_HELD")
+        source=self.get(query_id)
+        if not source or source["operation"]!="HISTORICAL_V35_ATLAS_QUERY" or source["state"]!="COMPLETED":
+            raise ValueError("R1065_COMPLETED_ATLAS_QUERY_REQUIRED_HELD")
+        receipt=source.get("result")
+        if (not isinstance(receipt,dict) or receipt.get("schema")!="OMEGA_V35_ORIGINAL_ATLAS_INDEXED_QUERY_R954"
+            or source.get("result_sha256")!=sha_bytes(json_bytes(receipt))):
+            raise ValueError("R1065_ATLAS_QUERY_RECEIPT_DRIFT_HELD")
+        replayed=self.execute("HISTORICAL_V35_ATLAS_QUERY",source["args"])
+        if sha_bytes(json_bytes(replayed))!=source["result_sha256"]:
+            raise ValueError("R1065_ATLAS_QUERY_REPLAY_DRIFT_HELD")
+        by_id={row["rowId"]:row for row in replayed["records"]}
+        if any(i not in by_id for i in ids):
+            raise ValueError("R1065_ROW_NOT_IN_VERIFIED_QUERY_HELD")
+        return source,replayed,by_id
+
+    def replay_v35_tensor_r1066(self,args):
+        """Lossless row-identity addressing, not a semantic Atlas coordinate."""
+        if not isinstance(args,dict) or set(args)!={"query_job_id","row_ids","mass_per_row","steps","destination"}:
+            raise ValueError("R1066_TENSOR_ARGUMENT_SCHEMA_HELD")
+        destination=args["destination"]
+        if not isinstance(destination,str) or not destination.lower().endswith(".csv"):
+            raise ValueError("R1066_NEW_CSV_DESTINATION_REQUIRED_HELD")
+        ids=args["row_ids"]
+        source,query,rows=self.verify_v35_query_rows_r1066(args["query_job_id"],ids)
+        import importlib.util
+        spec=importlib.util.spec_from_file_location("_omega_sparse_tensor_r902",Path(__file__).resolve().with_name("omega_sparse_tensor_r902.py"))
+        module=importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        mass=args["mass_per_row"]
+        seeds=[]
+        refs=[]
+        for i in ids:
+            lane,cell=divmod(i-1,module.DIMENSIONS)
+            seeds.append({"cell":cell,"lane":lane,"mass":mass})
+            refs.append({"rowId":i,"cell":cell,"lane":lane,"sourceRowSha256":sha_bytes(json_bytes(rows[i])),
+                         "sourceFile":rows[i]["sourceFile"],"sheet":rows[i]["sheet"],"originalRow":rows[i]["originalRow"]})
+        tensor,entries=module.sparse_tensor_rows_r904({"seeds":seeds,"steps":args["steps"],"cell_axis":0,"lane_axis":1})
+        origin={"schema":"OMEGA_V35_ROW_IDENTITY_ORIGIN_R1066","queryJobId":source["id"],
+                "queryReceiptSha256":source["result_sha256"],"sourceSqliteSha256":query["sourceSha256"],
+                "mapping":"ROW_ID_MINUS_ONE_DIVMOD_20736_NOT_SEMANTIC_COORDINATE","sourceRows":refs,
+                "massPerRow":mass,"canonicalWrites":0}
+        return tensor,entries,origin
+
     def execute_local_atlas_infer_r1065(self,args):
         """Operator-selected V35 source rows -> existing local model, advisory only.
 
@@ -1078,19 +1159,7 @@ class Hub:
             or not isinstance(model,str) or not 1<=len(model)<=128
             or type(tokens) is not int or not 1<=tokens<=512):
             raise ValueError("R1065_ATLAS_INFER_INPUT_BOUND_HELD")
-        source=self.get(query_id)
-        if not source or source["operation"]!="HISTORICAL_V35_ATLAS_QUERY" or source["state"]!="COMPLETED":
-            raise ValueError("R1065_COMPLETED_ATLAS_QUERY_REQUIRED_HELD")
-        receipt=source.get("result")
-        if (not isinstance(receipt,dict) or receipt.get("schema")!="OMEGA_V35_ORIGINAL_ATLAS_INDEXED_QUERY_R954"
-            or source.get("result_sha256")!=sha_bytes(json_bytes(receipt))):
-            raise ValueError("R1065_ATLAS_QUERY_RECEIPT_DRIFT_HELD")
-        replayed=self.execute("HISTORICAL_V35_ATLAS_QUERY",source["args"])
-        if sha_bytes(json_bytes(replayed))!=source["result_sha256"]:
-            raise ValueError("R1065_ATLAS_QUERY_REPLAY_DRIFT_HELD")
-        by_id={row["rowId"]:row for row in replayed["records"]}
-        if any(i not in by_id for i in ids):
-            raise ValueError("R1065_ROW_NOT_IN_VERIFIED_QUERY_HELD")
+        source,replayed,by_id=self.verify_v35_query_rows_r1066(query_id,ids)
         context=[]
         references=[]
         for i in ids:
@@ -1269,6 +1338,16 @@ class Hub:
                 "physicalPcAccepted":False,"gpuComputeProven":False}
         if operation=="SPHERE_ATLAS_OUTPUT_REPLAY":
             return self.replay_atlas_r1053(args)
+        if operation=="SPHERE_V35_TENSOR_EXPORT":
+            tensor,rows,origin=self.replay_v35_tensor_r1066(args)
+            target=safe_under(self.root,args["destination"],False)
+            artifact=publish_sparse_artifact_r1060(target,self.root,rows=rows,
+                collision_error="R1066_EXPORT_TARGET_EXISTS_HELD")
+            return {"schema":"OMEGA_SPARSE_TENSOR_EXPORT_R904",
+                    "state":"COMPLETE_SPARSE_STATE_CSV_EXPORTED","tensor":tensor,
+                    "artifact":artifact,"exportedRows":len(rows),
+                    "canonicalFullStateSha256":tensor["fullStateSha256"],
+                    "v35Origin":origin,"physicalPcAccepted":False,"gpuComputeProven":False}
         if operation=="SPHERE_ATLAS_TENSOR_EXPORT":
             if not isinstance(args,dict) or set(args)!={"source_job_id","destination"}:
                 raise ValueError("R1053_EXPORT_ARGUMENT_SCHEMA_HELD")
@@ -1564,12 +1643,20 @@ def serve(hub,token,port):
                     return self._send_svg(svg,digest)
                 except ValueError as exc:
                     return self._send({"ok":False,"state":"ARTIFACT_HELD","reason":str(exc)},403)
-            if path=="/api/hub/status":return self._send({"ok":True,"schema":SCHEMA,"jobs":len(hub.list()),"edgeAccepted":False,"physicalPcAccepted":False,"scope":"LOCAL_LOOPBACK_ONLY","R195":"HELD_SOURCE_REQUIRED"})
+            if path=="/api/hub/status":return self._send({"ok":True,"schema":SCHEMA,"jobs":hub.job_count_r1067(),"edgeAccepted":False,"physicalPcAccepted":False,"scope":"LOCAL_LOOPBACK_ONLY","R195":"HELD_SOURCE_REQUIRED"})
             if path=="/api/hub/models":
                 try:
                     return self._send({"ok":True, **load_local_inference_adapter_r899().list_local_models_r899()})
                 except ValueError as exc:
                     return self._send({"ok":False,"state":"LOCAL_MODELS_HELD","reason":str(exc)},503)
+            if path=="/api/hub/job-history":
+                try:
+                    query=parse_qs(urlsplit(self.path).query,keep_blank_values=True,max_num_fields=2,strict_parsing=True)
+                    if set(query)-{"cursor"} or ("cursor" in query and len(query["cursor"])!=1):
+                        raise ValueError("R1067_HISTORY_QUERY_HELD")
+                    return self._send({"ok":True,**hub.job_summary_page_r1067(query.get("cursor",[None])[0])})
+                except ValueError as exc:
+                    return self._send({"ok":False,"state":"HISTORY_QUERY_HELD","reason":str(exc)},400)
             if path=="/api/hub/jobs":return self._send({"ok":True,"jobs":hub.list()})
             if path.startswith("/api/hub/jobs/"):
                 obj=hub.get(path.rsplit("/",1)[-1]);return self._send({"ok":bool(obj),"job":obj},200 if obj else 404)

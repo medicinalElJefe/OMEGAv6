@@ -384,6 +384,28 @@ class LocalHubTests(unittest.TestCase):
             self.assertEqual(result["canonicalWrites"],0)
             self.assertFalse(result["modelCitationsVerified"])
             self.assertEqual(self.hub.replay(job["id"])["state"],"REPLAY_NOT_ADMISSIBLE")
+            # R1066: exact source -> sparse CSV -> restart -> continuation -> SVG.
+            request_tensor={"query_job_id":queued["id"],"row_ids":[1],"mass_per_row":4096,"steps":1,"destination":"r1066-source.csv"}
+            export=self.hub.enqueue("SPHERE_V35_TENSOR_EXPORT",request_tensor)
+            exported=self.hub.run_one()
+            self.assertEqual(exported["state"],"COMPLETED",exported.get("error"))
+            origin=exported["result"]["v35Origin"]
+            self.assertEqual(origin["sourceRows"][0]["cell"],0)
+            self.assertEqual(origin["sourceRows"][0]["lane"],0)
+            self.assertEqual(origin["sourceRows"][0]["sourceRowSha256"],result["sourceRows"][0]["queryRowSha256"])
+            self.assertEqual(exported["result"]["tensor"]["totalMassAfter"],4096)
+            self.hub=hubmod.Hub(self.root,self.root/".omega"/"jobs.sqlite")
+            self.assertEqual(self.hub.audit_sparse_lineage_r912(export["id"])["entries"][0]["v35Origin"],origin)
+            child=self.hub.enqueue("SPHERE_TENSOR_CONTINUE",{"export_job_id":export["id"],"steps":1,"cell_axis":0,"lane_axis":1,"destination":"r1066-next.csv"})
+            self.assertEqual(self.hub.run_one()["state"],"COMPLETED")
+            art=self.hub.enqueue("SPHERE_TENSOR_RENDER",{"export_job_id":child["id"],"destination":"r1066-art.svg"})
+            rendered=self.hub.run_one()
+            self.assertEqual(rendered["state"],"COMPLETED",rendered.get("error"))
+            self.assertEqual(self.hub.verified_svg_artifact(art["id"])[1],rendered["result"]["artifact"]["sha256"])
+            self.assertEqual(self.hub.audit_sparse_lineage_r912(child["id"])["entries"][-1]["v35Origin"],origin)
+            self.hub.enqueue("SPHERE_V35_TENSOR_EXPORT",{**request_tensor,"row_ids":[2],"destination":"r1066-offpage.csv"})
+            self.assertEqual(self.hub.run_one()["state"],"HELD")
+            self.assertFalse((self.root/"r1066-offpage.csv").exists())
             for invalid in ({"row_ids":[2]},{"row_ids":[1,1]},{"endpoint":"https://example.invalid"}):
                 self.hub.enqueue("LOCAL_ATLAS_INFER",{**request,**invalid})
                 self.assertEqual(self.hub.run_one()["state"],"HELD")
@@ -397,6 +419,10 @@ class LocalHubTests(unittest.TestCase):
                 c.execute("UPDATE jobs SET args_json=? WHERE id=?",(json.dumps({**args,"cursor":1}),queued["id"]))
             self.hub.enqueue("LOCAL_ATLAS_INFER",request)
             self.assertIn("R1065_ATLAS_QUERY_REPLAY_DRIFT_HELD",self.hub.run_one()["error"])
+            with self.assertRaisesRegex(ValueError,"R1065_ATLAS_QUERY_REPLAY_DRIFT_HELD"):
+                self.hub.verified_svg_artifact(art["id"])
+            with self.assertRaisesRegex(ValueError,"R1065_ATLAS_QUERY_REPLAY_DRIFT_HELD"):
+                self.hub.verified_csv_artifact(child["id"])
             self.assertEqual(len(calls),1)
 
     def test_r947_original_b043_stream_assembler_no_overwrite_and_refusal(self):
@@ -1340,6 +1366,29 @@ class LocalHubTests(unittest.TestCase):
         self.assertEqual(recovered["error"],"CRASH_RECOVERY_REQUIRES_OPERATOR_REVIEW")
         self.assertIn("CRASH_RECOVERY_HELD",[x["event"] for x in recovered["history"]])
         self.assertIsNone(restarted.run_one())
+    def test_r1067_bounded_history_and_stable_keyset(self):
+        from unittest.mock import patch
+        ids=[]
+        for i in range(103):
+            ids.append(self.hub.enqueue("CSV_STATS",{"source":"data/one.csv"})["id"])
+        with self.hub.connection() as c:
+            # Equal timestamps must not omit or repeat IDs; large results
+            # must never enter the metadata transport.
+            c.execute("UPDATE jobs SET created_ms=100,result_json=?,error=?",("x"*500000,"e"*800))
+        with patch.object(self.hub,"get",side_effect=AssertionError("history must not deserialize results")):
+            self.assertEqual(self.hub.job_count_r1067(),103)
+            first=self.hub.job_summary_page_r1067()
+            second=self.hub.job_summary_page_r1067(first["nextCursor"])
+            third=self.hub.job_summary_page_r1067(second["nextCursor"])
+            self.assertEqual([len(p["jobs"]) for p in (first,second,third)],[50,50,3])
+            self.assertIsNone(third["nextCursor"])
+            self.assertEqual([j["id"] for p in (first,second,third) for j in p["jobs"]],sorted(ids,reverse=True))
+            self.assertTrue(all("result" not in j and "args" not in j and len(j["error"])==512 for j in first["jobs"]))
+            self.assertLess(len(hubmod.json_bytes(first)),60000)
+            for bad in ("", "1:bad", "-1:"+"a"*32, "9"*19+":"+"a"*32):
+                with self.assertRaisesRegex(ValueError,"R1067_HISTORY_CURSOR_HELD"):
+                    self.hub.job_summary_page_r1067(bad)
+
     def test_real_loopback_http_auth_and_origin(self):
         import socket, subprocess, sys, time, urllib.request, urllib.error, json
         sock=socket.socket()
@@ -1376,6 +1425,18 @@ class LocalHubTests(unittest.TestCase):
                 self.assertEqual(body["schema"],hubmod.SCHEMA)
                 self.assertFalse(body["physicalPcAccepted"])
                 self.assertEqual(res.headers["Access-Control-Allow-Origin"],valid["Origin"])
+            history_endpoint=f"http://127.0.0.1:{port}/api/hub/job-history"
+            with urllib.request.urlopen(urllib.request.Request(history_endpoint,headers=valid),timeout=2) as res:
+                page=json.load(res)
+                self.assertEqual(page["schema"],"OMEGA_JOB_HISTORY_SUMMARY_R1067")
+                self.assertTrue(page["detailRequired"])
+            for bad_query in ("?cursor=bad","?cursor=&cursor=","?other=1"):
+                with self.assertRaises(urllib.error.HTTPError) as held:
+                    urllib.request.urlopen(urllib.request.Request(history_endpoint+bad_query,headers=valid),timeout=2)
+                self.assertEqual(held.exception.code,400)
+            with self.assertRaises(urllib.error.HTTPError) as held:
+                urllib.request.urlopen(history_endpoint,timeout=2)
+            self.assertEqual(held.exception.code,401)
             # The portable studio uses an ephemeral loopback TCP port.
             portable={**valid,"Origin":"http://127.0.0.1:49152"}
             with urllib.request.urlopen(urllib.request.Request(endpoint,headers=portable),timeout=2) as res:

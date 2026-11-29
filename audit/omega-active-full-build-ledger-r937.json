@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1065 continues merged R1064 exact main 13af1bc67fa9a37db3c3bb5ae9e297acfe5501ad after eight applicable workflows passed. Existing V35 indexed source query feeds operator-selected 1–5 historical rows to original local Ollama inference only after durable receipt hash and source-pinned query replay. Retains workbook attribution, per-row hashes, context and question digests; advisory model return cannot dispatch tools or mutate Canon. UI prepares explicit jobs, no automatic submission. Actual fixture SQLite query and mock inference regression cover off-page rows, repeated IDs, endpoint injection, receipt/argument drift and no replay of model inference. Candidate only; original physical model/GPU acceptance remains unproven.",
+  "latestGovernedWork": "R1067 extends R1066 candidate without discarding original source or numerical lineage. Existing Hub job-history endpoint reads 50 metadata records with stable (created_ms,id) keyset pagination, indexed ordering, bounded error previews and exact count; retains old full-list API for compatibility. Current Studio uses metadata pages and exact authenticated receipt lookup/refresh, not repeated large result downloads. Tests cover 103 same-time jobs, oversized stored results, invalid cursors and real authenticated HTTP. Candidate only; R1066 final workflows still pending at review.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -913,6 +913,16 @@
     {
       "revision": "R1065",
       "conservation": "Original Atlas source query to local AI advisory execution with replay-bound source attribution and explicit operator selection",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1066",
+      "conservation": "Reversible source-row identity projection into existing sparse numerical state and SVG continuation with source-pinned lineage",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1067",
+      "conservation": "Bounded indexed job-history transport and exact historical receipt retrieval in existing Hub and Studio",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],
