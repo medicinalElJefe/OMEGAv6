@@ -26,6 +26,7 @@ SCHEMA = "OMEGA_LOCAL_EDGE_HUB_R881"
 MAX_BODY = 65536
 MAX_FILES = 5000
 MAX_FILE_SIZE = 64 * 1024 * 1024
+MAX_SPARSE_LINEAGE_DEPTH = 32
 ALLOWED_ORIGINS = frozenset({
     "https://omegav6.jeffdeweyeljefe.workers.dev",
     "http://127.0.0.1:5173", "http://localhost:5173",
@@ -832,8 +833,10 @@ class Hub:
 
         Traverse iteratively, reject cyclic links and overdeep ancestry, and
         compare each R906 child's pinned parent result/state hashes to the
-        parent's verified original receipt. Never reconstruct truth from a
-        32-component display preview or trust only the current leaf.
+        parent's verified original receipt. Re-execute the actual R902
+        operator over every parent state and compare the complete child
+        numerical receipt. Original Atlas roots retain R1053 wire replay.
+        Never reconstruct truth from a display preview or just a leaf hash.
         """
         if not isinstance(export_id,str) or len(export_id)!=32 or any(c not in "0123456789abcdef" for c in export_id):
             raise ValueError("R912_CHECKPOINT_JOB_ID_HELD")
@@ -841,11 +844,18 @@ class Hub:
         current=export_id
         child=None
         chain=[]
-        for depth in range(33):
+        import importlib.util
+        module_path=Path(__file__).resolve().with_name("omega_sparse_tensor_r902.py")
+        if not module_path.is_file(): raise ValueError("R902_SPARSE_TENSOR_MODULE_REQUIRED")
+        spec=importlib.util.spec_from_file_location("_omega_sparse_tensor_r902",module_path)
+        module=importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        for depth in range(MAX_SPARSE_LINEAGE_DEPTH+1):
             if current in visited: raise ValueError("R912_LINEAGE_CYCLE_HELD")
-            if depth==32: raise ValueError("R912_LINEAGE_DEPTH_BOUND_HELD")
+            if depth==MAX_SPARSE_LINEAGE_DEPTH: raise ValueError("R912_LINEAGE_DEPTH_BOUND_HELD")
             visited.add(current)
-            prior, verified=self.verified_sparse_export(current)
+            prior, verified_rows=self.verified_sparse_export(current,include_rows=True)
+            verified, rows=verified_rows
             original=prior["result"]
             if child is not None:
                 child_receipt=child["result"]
@@ -854,6 +864,22 @@ class Hub:
                     child_receipt.get("sourceStateSha256")!=verified["fullStateSha256"] or
                     child_receipt.get("tensor",{}).get("totalMassBefore")!=verified["totalMass"]):
                     raise ValueError("R912_PARENT_RECEIPT_OR_STATE_DRIFT_HELD")
+                args=child["args"]
+                if (set(args)!={"export_job_id","destination","steps","cell_axis","lane_axis"}
+                    or args["export_job_id"]!=current or type(args["steps"]) is not int
+                    or not 1<=args["steps"]<=module.MAX_STEPS):
+                    raise ValueError("R1063_CONTINUATION_REPLAY_ARGUMENT_HELD")
+                replayed,_=module.sparse_tensor_rows_r904({
+                    "seeds":[{"cell":cell,"lane":lane,"mass":mass} for cell,lane,mass in rows],
+                    "steps":args["steps"],"cell_axis":args["cell_axis"],"lane_axis":args["lane_axis"]
+                },max_seeds=module.MAX_NONZERO)
+                if replayed!=child_receipt["tensor"]:
+                    raise ValueError("R1063_CONTINUATION_NUMERICAL_REPLAY_DRIFT_HELD")
+            if prior["operation"]=="SPHERE_TENSOR_EXPORT":
+                args=prior["args"]
+                replayed,_=module.sparse_tensor_rows_r904({k:v for k,v in args.items() if k!="destination"})
+                if replayed!=original["tensor"]:
+                    raise ValueError("R1063_ROOT_NUMERICAL_REPLAY_DRIFT_HELD")
             chain.append({"jobId":current,
                           "receiptSha256":prior["result_sha256"],
                           "stateSha256":verified["fullStateSha256"],
@@ -1122,7 +1148,9 @@ class Hub:
             destination=args["destination"]
             if not isinstance(destination,str) or not destination.lower().endswith(".csv"):
                 raise ValueError("R906_NEW_CSV_DESTINATION_REQUIRED_HELD")
-            self.audit_sparse_lineage_r912(export_id)
+            lineage=self.audit_sparse_lineage_r912(export_id)
+            if lineage["depth"]>=MAX_SPARSE_LINEAGE_DEPTH:
+                raise ValueError("R912_LINEAGE_DEPTH_BOUND_HELD")
             prior, verified_rows=self.verified_sparse_export(export_id,include_rows=True)
             verified, entries=verified_rows
             module_path=Path(__file__).resolve().with_name("omega_sparse_tensor_r902.py")

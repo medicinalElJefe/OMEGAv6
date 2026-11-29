@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1062 continues merged R1061 exact main c9a59f546ed5b7a7ca54eb8945700b529b90e080 after eight applicable workflows passed. Existing SQLite Hub uses native nonblocking OS execution ownership on a persistent private lock file. Hold ownership from claim through durable result; recover stranded jobs only under that same lock; existing observer recovers after owner death. Tests cover concurrent Hub reopen, real subprocess kill, queued successor and legacy late-completion fence. No automatic side-effect retry, no new daemon, no database migration. Local filesystem locking assumption; candidate only.",
+  "latestGovernedWork": "R1063 continues merged R1062 exact main a57f23bfc0b686ec0829a47406ece4c8ff920db3 after eight applicable workflows passed. R912 lineage now re-executes original R902 root and continuation numerical operators over verified full rows, comparing complete tensor receipts; R1053 Atlas roots retain their independent wire replay. Refuses creating an unauditable successor at the existing 32-checkpoint bound. Tests alter recorded axes with all CSV/state/receipt hashes intact and require refusal, restore exact original audit, and test pre-publication depth fence. No receipt/schema change or origin authentication claim.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -898,6 +898,11 @@
     {
       "revision": "R1062",
       "conservation": "Native local process ownership and crash recovery under one execution fence, retaining existing queue schema and historical receipts",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1063",
+      "conservation": "Full numerical replay of sparse root and successor receipts from original input and parent rows, with pre-publication lineage depth fence",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],
