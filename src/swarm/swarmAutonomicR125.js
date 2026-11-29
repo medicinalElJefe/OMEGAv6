@@ -51,8 +51,8 @@ export class OmegaSwarmAutonomicCoordinator{
   if(!recoverHierarchyBatchR1031(m)){m.status='FAILED';m.proofState='QUEUE_CONTINUITY_UNPROVED';return this.save(m)}
   await this.save(m);
   if(m.synthesisState==='IN_FLIGHT')return this.finalize(m);
-  if(Date.now()>m.deadlineAt){stopHierarchyR1032(m,'TIMED_OUT');return this.save(m)}
   if(!m.queue.length)return this.finalize(m);
+  if(Date.now()>m.deadlineAt){stopHierarchyR1032(m,'TIMED_OUT');return this.save(m)}
   m.status='RUNNING';m.startedAt=m.startedAt||Date.now();
   const batch=reserveHierarchyBatchR1031(m,Math.min(m.branchConcurrency,m.queue.length));m.activeBranches=batch.length;await this.save(m);
   const parent=m.continuationOf?await this.get(m.continuationOf):null;

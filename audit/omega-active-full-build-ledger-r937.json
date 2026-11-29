@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1047 preserves original R45 WebAudio authority and validates the shared SOMA phase operator over all 20,736 addresses, checks live and offline packet binding and PCM headers/controls. R1046 core R1043 and R1045 execution tests passed, six workflows blocked on obsolete source-location assertion. Adds source identity and numerical audio replay at creation ZIP verification; no new engines or authority. Candidate verification pending.",
+  "latestGovernedWork": "R1048 addresses A02 actual acceptance gap: correct result hashes alone cannot authorize mismatched executor semantics, wrong lane, omitted or forged SPHERE computation. New root branch checks exact kind and numerical replay; historical result read binds authoritative cell ID and archived executor where present. Injected atomic commit failure tests both coordinators after actual work; restart must not replay or manufacture success. R125 settled-queue deadline ordering aligned with R123. Candidate only; physical and production gates remain open.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -823,6 +823,11 @@
     {
       "revision": "R1047",
       "conservation": "Repair SOMA source-location invariant with exhaustive real phase checks; reject rehashed but altered audio returns",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1048",
+      "conservation": "Strict root admission and actual atomic return interruption proof; no new hierarchy or authority",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],

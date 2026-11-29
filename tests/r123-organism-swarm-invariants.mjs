@@ -185,6 +185,11 @@ for(const C of [OmegaSwarmOrganismCoordinator,OmegaSwarmAutonomicCoordinator]){
  const valid=await validateHierarchyBranchR1031(m,b,raw);assert.ok(valid);
  const altered=structuredClone(raw);altered.branch.results[0].resultJson=JSON.stringify({kind:'DETERMINISTIC_CELL_ANALYSIS',summary:'tampered'});
  assert.equal(await validateHierarchyBranchR1031(m,b,altered),null);
+ // A forged but correctly rehashed single-cell branch must still fail semantic admission.
+ for(const mutation of [result=>{result.kind='WORKERS_AI_CELL_SYNTHESIS'},result=>{result.spherePhase.after=99},result=>{delete result.spherePhase},result=>{result.lane=(result.lane+1)%20736}]){
+  const forged=structuredClone(raw),row=forged.branch.results[0],result=JSON.parse(row.resultJson);mutation(result);row.resultJson=JSON.stringify(result);row.receiptSha=await resultDigestR1012(row.resultJson);row.receipt.resultSha256=row.receiptSha;forged.branch.receipt.merkleRoot=row.receiptSha;
+  assert.equal(await validateHierarchyBranchR1031(m,b,forged),null);
+ }
  const spoof=structuredClone(raw);spoof.branch.results[0].summary='forged summary';
  assert.notEqual((await validateHierarchyBranchR1031(m,b,spoof)).rows[0].summary,'forged summary');
  await root.alarm();
@@ -272,4 +277,24 @@ const continued=(await(await restoredRoot.fetch(request1031('/atlas-sweeps/'+cou
 assert.equal(continued.completed,20736);assert.equal(continued.coverageVerified,true);assert.equal(continued.coupledReady,true);
 for(const plane of continued.planes){const lane=plane.slot,ret=(await(await restoredRoot.fetch(request1031('/missions/'+plane.missionId+'/lane-result?lane='+lane))).json());const p=JSON.parse(ret.resultJson).sourceSpherePhase;assert.equal(p.before,field.values[lane]);assert.equal(p.source.coupledFieldSha256,coupled.coupledField.sha256);assert.equal(p.source.coupledParentSweepId,full.id)}
 console.log('R1043 FULL COUPLED ATLAS PASS: 20,736 projected returns, 82,944 periodic edges, atomic idempotent successor, offline restart and another 20,736 real lane executions');
+}
+
+{
+ // Failure injection at the exact atomic root commit, after real branch work.
+ // The storage double fails before writing any key, mirroring an atomic abort.
+ for(const C of [OmegaSwarmOrganismCoordinator,OmegaSwarmAutonomicCoordinator]){
+  const storage=store1031(),root=new C({storage},env1031);
+  const response=await root.fetch(request1031('/missions',{intent:'atomic commit interruption regression',mode:'SOLO',laneSlot:5,providerBudget:0}));
+  assert.equal(response.status,202);
+  const id=(await response.json()).mission.id,original=await root.get(id),branch=original.queue[0],lane=branch.cells[0].lane,returnKey='hierarchy-return:'+id+':'+branch.domain+':'+branch.phase;
+  const put=storage.put.bind(storage);let injected=0;
+  storage.put=async(k,v)=>{if(k&&typeof k==='object'&&Object.hasOwn(k,returnKey)){injected++;throw Error('INJECTED_ATOMIC_COMMIT_ABORT')}return put(k,v)};
+  await assert.rejects(()=>root.alarm(),/INJECTED_ATOMIC_COMMIT_ABORT/);assert.equal(injected,1);
+  const reserved=await root.get(id);assert.equal(reserved.completedCells,0);assert.equal(reserved.inFlightBranches.length,1);assert.equal(await storage.get(returnKey),undefined);
+  storage.put=put;
+  const recovered=new C({storage},env1031);let dispatches=0;recovered.runBranch=async()=>{dispatches++;throw Error('interrupted branch must not replay')};
+  await recovered.alarm();const terminal=await recovered.get(id);assert.equal(dispatches,0);assert.equal(terminal.completedCells,0);assert.equal(terminal.failedCells,1);assert.equal(terminal.interruptedCells,1);assert.equal(terminal.status,'FAILED');
+  assert.equal((await recovered.fetch(request1031('/missions/'+id+'/lane-result?lane='+lane))).status,404);
+ }
+ console.log('R1048 ATOMIC RETURN ACCEPTANCE PASS: exact executor kinds and numerical semantics, atomic failure recovery with no phantom success or replay');
 }
