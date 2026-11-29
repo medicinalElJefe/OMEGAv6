@@ -118,6 +118,8 @@ console.log('R1032 terminal conservation and explicit specialist budget regressi
 
 const {runCellTaskR121}=await import('../src/swarm/swarmCellR121.js');
 const {decodeCell,capabilityProfile}=await import('../src/swarm/swarmCoreR121.js');
+const {computeSphereLaneR1040,replaySphereLaneR1040}=await import('../src/sphereLaneExecutionR1040.mjs');
+let phaseCounts=Array(12).fill(0),sphereMoved=0;
 for(const planner of [planOrganismMissionR123,planAutonomicMissionR125]){
  const seen=new Set();
  for(let laneSlot=0;laneSlot<12;laneSlot++){
@@ -132,6 +134,8 @@ for(let index=0;index<1728;index++){
  for(let slot=0;slot<12;slot++){
   const lane=index*12+slot,out=await runCellTaskR121({}, {intent:'lane computation',executor:'DETERMINISTIC',lane},a,p);
   assert.equal(out.lane,lane);assert.equal(out.kind,'DETERMINISTIC_CELL_ANALYSIS');
+  const phase=out.spherePhase;assert.equal(phase.lane,lane);assert.equal(phase.phase,slot);assert.equal(phase.agent,lane);assert.equal(phase.inner,lane);assert.ok(Math.abs(phase.residual)<=1e-12);assert.deepEqual(replaySphereLaneR1040(phase,lane),phase);phaseCounts[slot]++;
+  if(phase.turn===0)assert.equal(phase.before,phase.after);else if(phase.before!==phase.after)sphereMoved++;
  }
 }
 for(const C of [OmegaSwarmOrganismCoordinator,OmegaSwarmAutonomicCoordinator]){
@@ -148,6 +152,9 @@ for(const C of [OmegaSwarmOrganismCoordinator,OmegaSwarmAutonomicCoordinator]){
  }
  assert.equal(lanes.size,1728);
 }
+assert.deepEqual(phaseCounts,Array(12).fill(1728));assert.ok(sphereMoved>13000);
+assert.throws(()=>replaySphereLaneR1040({...computeSphereLaneR1040(0),after:99},0));
+console.log('R1040 SPHERE LANE COMPUTATION PASS: all 20,736 addressed phase computations, independent numerical replay and conservation');
 console.log('R1033 all 20,736 deterministic lane computations and both full hierarchical lane-plane archive regressions PASS');
 
 const sweepStore=store1031(),sweepRoot=new OmegaSwarmOrganismCoordinator({storage:sweepStore},env1031);
@@ -185,7 +192,8 @@ for(const C of [OmegaSwarmOrganismCoordinator,OmegaSwarmAutonomicCoordinator]){
  const recovered=new C({storage},env1031),payload=await(await recovered.fetch(request1031(key))).json();
  assert.equal(payload.schema,'OMEGA_HIERARCHY_RESULT_R1038');assert.equal(payload.missionId,id);assert.equal(payload.lane,lane);assert.equal(await resultDigestR1012(payload.resultJson),payload.receipt.resultSha256);
  const portable=await encodeHierarchyTransferR1039(payload),verified=await decodeHierarchyTransferR1039(portable);
- assert.equal(verified.normalized.resultJson,payload.resultJson);assert.equal(verified.evidence.sha256,payload.receipt.resultSha256);
+ assert.equal(verified.normalized.resultJson,payload.resultJson);assert.equal(verified.evidence.sha256,payload.receipt.resultSha256);assert.equal(verified.sphereReplay.lane,lane);
+ const forged=JSON.parse(portable),forgedResult=JSON.parse(forged.return.resultJson);forgedResult.spherePhase.after=99;forged.return.resultJson=JSON.stringify(forgedResult);forged.return.receipt.resultSha256=await resultDigestR1012(forged.return.resultJson);await assert.rejects(()=>decodeHierarchyTransferR1039(JSON.stringify(forged)),/SPHERE_LANE_REPLAY_MISMATCH/);
  const bad=JSON.parse(portable);bad.return.lane=(lane+1)%20736;await assert.rejects(()=>decodeHierarchyTransferR1039(JSON.stringify(bad)));
  const changed=JSON.parse(portable);changed.return.resultJson='{}';await assert.rejects(()=>decodeHierarchyTransferR1039(JSON.stringify(changed)));
  const storageKey='hierarchy-return:'+id+':'+b.domain+':'+b.phase,records=await storage.get(storageKey);

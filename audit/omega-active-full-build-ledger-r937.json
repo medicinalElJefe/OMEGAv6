@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1039: portable hierarchy return byte replay with exact lane and receipt identity, explicit import of bounded context into existing R126 compiler, no automatic dispatch or authenticated provenance claim. R1038 core verification passed including tamper refusal. Candidate only.",
+  "latestGovernedWork": "R1040: existing SPHERE phase engine now executes one independent nested synthetic model transform per deterministic lane, with conservation and exact portable numerical replay; no claim of shared nested state or empirical authority. R1039 core CI accepted. Candidate only.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -783,6 +783,11 @@
     {
       "revision": "R1039",
       "conservation": "Portable verified computational return to existing maximum mission compiler",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1040",
+      "conservation": "R121/R123/R125 deterministic dispatch invokes existing SPHERE phase calculation and R1039 replays actual numerical result",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],
