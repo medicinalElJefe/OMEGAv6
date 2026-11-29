@@ -44,6 +44,11 @@ class LocalHubTests(unittest.TestCase):
         packet={"schema":"OMEGA_ATLAS_OUTPUT_R1051","input":transfer,"coverageSha256":coverage,"receiptShas":shas,"values":returned,"canonicalMutation":False,"authority":"COORDINATOR_RETURNED_PROJECTED_FIELD_NUMERIC_REPLAY_NOT_AUTHENTICATED","outputSha256":"a"*64}
         path=self.root/"data"/"atlas.json"
         def run(expected=None):
+            def digest(value):
+                return hashlib.sha256(json.dumps(value,separators=(",",":")).encode()).hexdigest()
+            transfer["fieldSha256"]=digest(field)
+            transfer["transferSha256"]=digest({k:v for k,v in transfer.items() if k!="transferSha256"})
+            packet["outputSha256"]=digest({k:v for k,v in packet.items() if k!="outputSha256"})
             raw=json.dumps(packet,separators=(",",":")).encode()
             path.write_bytes(raw)
             job=self.hub.enqueue("SPHERE_ATLAS_OUTPUT_REPLAY",{"source":"data/atlas.json","expected_sha256":expected or hashlib.sha256(raw).hexdigest()})
@@ -78,6 +83,18 @@ class LocalHubTests(unittest.TestCase):
         self.assertEqual(execute("SPHERE_ATLAS_TENSOR_EXPORT",{"source_job_id":saved["id"],"destination":"data/refused.csv"})["state"],"HELD")
         self.assertFalse((self.root/"data"/"refused.csv").exists())
         original_bytes=path.read_bytes()
+        # Recompute outer/file hash after falsifying a nested digest.
+        wire=json.loads(original_bytes)
+        wire["input"]["fieldSha256"]="0"*64
+        def wire_hash(value):
+            return hashlib.sha256(json.dumps(value,separators=(",",":")).encode()).hexdigest()
+        wire["input"]["transferSha256"]=wire_hash({k:v for k,v in wire["input"].items() if k!="transferSha256"})
+        wire["outputSha256"]=wire_hash({k:v for k,v in wire.items() if k!="outputSha256"})
+        forged_raw=json.dumps(wire,separators=(",",":")).encode()
+        path.write_bytes(forged_raw)
+        denied=execute("SPHERE_ATLAS_OUTPUT_REPLAY",{"source":"data/atlas.json","expected_sha256":hashlib.sha256(forged_raw).hexdigest()})
+        self.assertEqual(denied["state"],"HELD")
+        self.assertIn("R1059_FIELDSHA256_MISMATCH_HELD",denied["error"])
         path.write_bytes(original_bytes+b" ")
         with self.assertRaisesRegex(ValueError,"R1052_ATLAS_FILE_DIGEST_HELD"):
             self.hub.verified_csv_artifact(saved["id"])
@@ -92,6 +109,57 @@ class LocalHubTests(unittest.TestCase):
         shas[37]=hashlib.sha256(b"37").hexdigest()
         coupled[37]=1 if coupled[37]!=1 else 0
         self.assertEqual(run()["state"],"HELD")
+
+    def test_r1060_atomic_sparse_artifact_publication(self):
+        import hashlib
+        from unittest.mock import patch
+        target=self.root/"data"/"atomic.csv"
+        def rows():
+            self.assertFalse(target.exists(), "partial checkpoint exposed")
+            yield (0, 1, 4)
+            self.assertFalse(target.exists(), "partial checkpoint exposed")
+            yield (1, 0, 8)
+        expected=b"cell,lane,mass\n0,1,4\n1,0,8\n"
+        result=hubmod.publish_sparse_artifact_r1060(target,self.root,rows=rows(),
+            collision_error="TEST_COLLISION_HELD")
+        self.assertEqual(target.read_bytes(),expected)
+        self.assertEqual(result["sha256"],hashlib.sha256(expected).hexdigest())
+        self.assertEqual(result["path"],"data/atomic.csv")
+        self.assertEqual(result["byteSize"],len(expected))
+        with self.assertRaisesRegex(ValueError,"TEST_COLLISION_HELD"):
+            hubmod.publish_sparse_artifact_r1060(target,self.root,rows=[(2,2,1)],
+                collision_error="TEST_COLLISION_HELD")
+        self.assertEqual(target.read_bytes(),expected)
+        target.unlink()
+        def competing_writer(staged,destination):
+            self.assertEqual(Path(staged).read_bytes(),expected)
+            Path(destination).write_bytes(b"independent owner")
+            raise FileExistsError("concurrent publication")
+        with patch.object(hubmod.os,"link",side_effect=competing_writer):
+            with self.assertRaisesRegex(ValueError,"TEST_COLLISION_HELD"):
+                hubmod.publish_sparse_artifact_r1060(target,self.root,rows=rows(),
+                    collision_error="TEST_COLLISION_HELD")
+        self.assertEqual(target.read_bytes(),b"independent owner")
+        target.unlink()
+        def broken_rows():
+            yield (0,1,4)
+            raise RuntimeError("injected writer fault")
+        with self.assertRaisesRegex(RuntimeError,"injected writer fault"):
+            hubmod.publish_sparse_artifact_r1060(target,self.root,rows=broken_rows(),
+                collision_error="TEST_COLLISION_HELD")
+        self.assertFalse(target.exists())
+        with patch.object(hubmod.os,"link",side_effect=OSError("unsupported filesystem")):
+            with self.assertRaisesRegex(OSError,"unsupported filesystem"):
+                hubmod.publish_sparse_artifact_r1060(target,self.root,rows=rows(),
+                    collision_error="TEST_COLLISION_HELD")
+        self.assertFalse(target.exists())
+        svg=self.root/"data"/"atomic.svg"
+        svg_bytes=b"<svg xmlns='http://www.w3.org/2000/svg'/>"
+        saved=hubmod.publish_sparse_artifact_r1060(svg,self.root,svg=svg_bytes,
+            collision_error="TEST_COLLISION_HELD")
+        self.assertEqual(svg.read_bytes(),svg_bytes)
+        self.assertEqual(saved["sha256"],hashlib.sha256(svg_bytes).hexdigest())
+        self.assertFalse(list((self.root/"data").glob("._omega_sparse_*")))
 
     def test_r1054_cuda_reference_and_fail_closed(self):
         from unittest.mock import patch

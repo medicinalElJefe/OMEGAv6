@@ -602,6 +602,44 @@ def receipt(path: Path, root: Path):
     size = path.stat().st_size
     if size > MAX_FILE_SIZE: raise ValueError("FILE_SIZE_LIMIT")
     return {"path":path.relative_to(root).as_posix(),"sha256":sha_file(path),"byteSize":size,"provenance":"OBS","proofTier":"OBS","hostAcceptance":False}
+def publish_sparse_artifact_r1060(target, root, *, rows=None, svg=None, collision_error):
+    """Publish complete checkpoint bytes without overwriting a competing file.
+
+    Stage on the destination filesystem, close and sync before the atomic
+    no-replace link. Never unlink the destination on a failed publication.
+    Filesystems without hard-link support fail closed, not via unsafe fallback.
+    """
+    if (rows is None) == (svg is None):
+        raise ValueError("R1060_ARTIFACT_PAYLOAD_HELD")
+    if target.exists():
+        raise ValueError(collision_error)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(dir=target.parent, prefix="._omega_sparse_")
+    staged = Path(name)
+    try:
+        if rows is not None:
+            with os.fdopen(fd, "w", newline="", encoding="utf-8") as stream:
+                writer = csv.writer(stream, lineterminator="\n")
+                writer.writerow(("cell", "lane", "mass"))
+                writer.writerows(rows)
+                stream.flush()
+                os.fsync(stream.fileno())
+        else:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(svg)
+                stream.flush()
+                os.fsync(stream.fileno())
+        result = receipt(staged, root)
+        result["path"] = target.relative_to(root).as_posix()
+        try:
+            os.link(staged, target)
+        except FileExistsError as error:
+            raise ValueError(collision_error) from error
+        return result
+    finally:
+        try: staged.unlink(missing_ok=True)
+        except OSError: pass
+
 class Hub:
     def __init__(self, root: Path, db: Path):
         self.root = root.resolve()
@@ -1016,15 +1054,8 @@ class Hub:
             if projected["totalMass"]!=verified["totalMass"]:
                 raise ValueError("R907_MASS_CONSERVATION_HELD")
             target=safe_under(self.root,destination,False)
-            if target.exists(): raise ValueError("R907_PROJECTION_TARGET_EXISTS_HELD")
-            target.parent.mkdir(parents=True,exist_ok=True)
-            try:
-                with target.open("xb") as stream:stream.write(svg)
-                file_receipt=receipt(target,self.root)
-            except BaseException:
-                try: target.unlink(missing_ok=True)
-                except OSError: pass
-                raise
+            file_receipt=publish_sparse_artifact_r1060(target,self.root,svg=svg,
+                collision_error="R907_PROJECTION_TARGET_EXISTS_HELD")
             return {"schema":"OMEGA_SPARSE_PROJECTION_ARTIFACT_R907",
                     "state":"EXACT_VERIFIED_CELL_PROJECTION_SAVED",
                     "projection":projected,"artifact":file_receipt,
@@ -1065,18 +1096,8 @@ class Hub:
             if result["totalMassAfter"]!=verified["totalMass"]:
                 raise ValueError("R906_CONTINUATION_CONSERVATION_HELD")
             target=safe_under(self.root,destination,False)
-            if target.exists(): raise ValueError("R906_EXPORT_TARGET_EXISTS_HELD")
-            target.parent.mkdir(parents=True,exist_ok=True)
-            try:
-                with target.open("x",newline="",encoding="utf-8") as stream:
-                    writer=csv.writer(stream,lineterminator="\n")
-                    writer.writerow(("cell","lane","mass"))
-                    for cell,lane,mass in rows:writer.writerow((cell,lane,mass))
-                file_receipt=receipt(target,self.root)
-            except BaseException:
-                try: target.unlink(missing_ok=True)
-                except OSError: pass
-                raise
+            file_receipt=publish_sparse_artifact_r1060(target,self.root,rows=rows,
+                collision_error="R906_EXPORT_TARGET_EXISTS_HELD")
             return {"schema":"OMEGA_SPARSE_TENSOR_CONTINUATION_R906",
                     "state":"VERIFIED_CHECKPOINT_CONTINUATION_EXPORTED",
                     "tensor":result,"artifact":file_receipt,"exportedRows":len(rows),
@@ -1100,18 +1121,8 @@ class Hub:
             compute_args={k:v for k,v in args.items() if k!="destination"}
             result, rows=module.sparse_tensor_rows_r904(compute_args)
             target=safe_under(self.root,destination,False)
-            if target.exists(): raise ValueError("R904_EXPORT_TARGET_EXISTS_HELD")
-            target.parent.mkdir(parents=True,exist_ok=True)
-            try:
-                with target.open("x",newline="",encoding="utf-8") as stream:
-                    writer=csv.writer(stream,lineterminator="\n")
-                    writer.writerow(("cell","lane","mass"))
-                    for cell,lane,mass in rows: writer.writerow((cell,lane,mass))
-                file_receipt=receipt(target,self.root)
-            except BaseException:
-                try: target.unlink(missing_ok=True)
-                except OSError: pass
-                raise
+            file_receipt=publish_sparse_artifact_r1060(target,self.root,rows=rows,
+                collision_error="R904_EXPORT_TARGET_EXISTS_HELD")
             return {"schema":"OMEGA_SPARSE_TENSOR_EXPORT_R904",
                 "state":"COMPLETE_SPARSE_STATE_CSV_EXPORTED",
                 "tensor":result,
@@ -1129,23 +1140,8 @@ class Hub:
                 raise ValueError("R1053_NEW_CSV_DESTINATION_REQUIRED_HELD")
             prior,(proof,rows)=self.verify_atlas_origin_r1053(args["source_job_id"],include_rows=True)
             target=safe_under(self.root,destination,False)
-            if target.exists(): raise ValueError("R1053_EXPORT_TARGET_EXISTS_HELD")
-            target.parent.mkdir(parents=True,exist_ok=True)
-            created=False
-            try:
-                with target.open("x",newline="",encoding="utf-8") as stream:
-                    created=True
-                    writer=csv.writer(stream,lineterminator="\n")
-                    writer.writerow(("cell","lane","mass"))
-                    writer.writerows(rows)
-                    stream.flush()
-                    os.fsync(stream.fileno())
-                artifact=receipt(target,self.root)
-            except BaseException:
-                if created:
-                    try: target.unlink(missing_ok=True)
-                    except OSError: pass
-                raise
+            artifact=publish_sparse_artifact_r1060(target,self.root,rows=rows,
+                collision_error="R1053_EXPORT_TARGET_EXISTS_HELD")
             tensor=proof["tensor"]
             return {"schema":"OMEGA_SPARSE_TENSOR_EXPORT_R904",
                     "state":"COMPLETE_SPARSE_STATE_CSV_EXPORTED",

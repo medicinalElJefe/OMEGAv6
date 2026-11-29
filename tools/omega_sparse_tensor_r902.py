@@ -145,6 +145,51 @@ def sparse_tensor_rows_r904(args: dict, *, max_seeds: int = MAX_SEEDS):
 # R1052: independent CPU replay of the cloud's projected exchange, then
 # a declared, lossy scalar-to-diagonal integer-mass mapping into R902.
 # This does not equate the float projection with the full nested tensor.
+def atlas_wire_members_r1059(text):
+    """Split a compact object into exact key/value spans without re-encoding floats."""
+    if not isinstance(text,str) or not text.startswith("{") or not text.endswith("}"):
+        raise ValueError("R1059_WIRE_OBJECT_HELD")
+    decoder=json.JSONDecoder()
+    pos=1
+    members={}
+    while pos<len(text)-1:
+        start=pos
+        key,end=decoder.raw_decode(text,pos)
+        if not isinstance(key,str) or key in members or text[end:end+1]!=":":
+            raise ValueError("R1059_WIRE_MEMBER_HELD")
+        value_start=end+1
+        _,pos=decoder.raw_decode(text,value_start)
+        members[key]=(text[start:pos],text[value_start:pos])
+        if text[pos:pos+1]==",":
+            pos+=1
+            if pos>=len(text)-1: raise ValueError("R1059_WIRE_MEMBER_HELD")
+        elif pos==len(text)-1:
+            break
+        else:
+            raise ValueError("R1059_WIRE_DELIMITER_HELD")
+    if pos!=len(text)-1: raise ValueError("R1059_WIRE_TRAILING_HELD")
+    return members
+
+
+def verify_atlas_wire_r1059(text,packet):
+    """Verify original emitted field, transfer and output SHA-256 digests.
+    This is byte integrity, not a digital signature or authenticated origin.
+    """
+    def digest(s): return hashlib.sha256(s.encode("utf-8")).hexdigest()
+    def envelope(members,keys,digest_key,expected):
+        if list(members)!=keys+[digest_key]:
+            raise ValueError("R1059_WIRE_ENVELOPE_ORDER_OR_SCHEMA_HELD")
+        body="{"+",".join(members[key][0] for key in keys)+"}"
+        if digest(body)!=expected:
+            raise ValueError("R1059_"+digest_key.upper()+"_MISMATCH_HELD")
+    outer=atlas_wire_members_r1059(text)
+    envelope(outer,["schema","input","coverageSha256","receiptShas","values","canonicalMutation","authority"],"outputSha256",packet["outputSha256"])
+    transfer=atlas_wire_members_r1059(outer["input"][1])
+    envelope(transfer,["schema","sweepId","generation","fieldSha256","field","canonicalMutation","authority"],"transferSha256",packet["input"]["transferSha256"])
+    if digest(transfer["field"][1])!=packet["input"]["fieldSha256"]:
+        raise ValueError("R1059_FIELDSHA256_MISMATCH_HELD")
+
+
 def replay_atlas_output_r1052(raw: bytes, expected_sha256: str, *, include_rows=False):
     if not isinstance(raw, bytes) or not 0 < len(raw) <= 4194304:
         raise ValueError("R1052_ATLAS_FILE_BOUND_HELD")
@@ -163,7 +208,8 @@ def replay_atlas_output_r1052(raw: bytes, expected_sha256: str, *, include_rows=
         return obj
     def invalid_constant(value):
         raise ValueError("R1052_NONFINITE_JSON_HELD")
-    packet=json.loads(raw.decode("utf-8"),object_pairs_hook=strict_object,parse_constant=invalid_constant)
+    text=raw.decode("utf-8")
+    packet=json.loads(text,object_pairs_hook=strict_object,parse_constant=invalid_constant)
     def dense(values):
         return isinstance(values,list) and len(values)==DIMENSIONS and all(type(v) in (int,float) and 0<=v<=1 for v in values)
     if not isinstance(packet,dict) or packet.get("schema")!="OMEGA_ATLAS_OUTPUT_R1051" or packet.get("canonicalMutation") is not False or packet.get("authority")!="COORDINATOR_RETURNED_PROJECTED_FIELD_NUMERIC_REPLAY_NOT_AUTHENTICATED" or not hex64(packet.get("outputSha256")) or not hex64(packet.get("coverageSha256")) or not dense(packet.get("values")):
@@ -174,6 +220,7 @@ def replay_atlas_output_r1052(raw: bytes, expected_sha256: str, *, include_rows=
     field=transfer.get("field")
     if not isinstance(field,dict) or field.get("schema")!="OMEGA_ATLAS_COUPLED_FIELD_R1043" or field.get("canonicalMutation") is not False or not atlas_id(field.get("parentSweepId")) or field["parentSweepId"]==transfer["sweepId"] or not hex64(field.get("parentCoverageSha256")) or not hex64(field.get("sourceManifestSha256")) or type(field.get("steps")) is not int or field["steps"]!=1 or field.get("weight")!=.0625 or field.get("edges")!=82944 or not dense(field.get("input")) or not dense(field.get("values")):
         raise ValueError("R1052_ATLAS_FIELD_SCHEMA_HELD")
+    verify_atlas_wire_r1059(text,packet)
     shas=packet.get("receiptShas")
     if not isinstance(shas,list) or len(shas)!=DIMENSIONS or not all(hex64(s) for s in shas):
         raise ValueError("R1052_ATLAS_RECEIPT_CENSUS_HELD")
