@@ -110,6 +110,57 @@ class LocalHubTests(unittest.TestCase):
         coupled[37]=1 if coupled[37]!=1 else 0
         self.assertEqual(run()["state"],"HELD")
 
+    def test_r1060_atomic_sparse_artifact_publication(self):
+        import hashlib
+        from unittest.mock import patch
+        target=self.root/"data"/"atomic.csv"
+        def rows():
+            self.assertFalse(target.exists(), "partial checkpoint exposed")
+            yield (0, 1, 4)
+            self.assertFalse(target.exists(), "partial checkpoint exposed")
+            yield (1, 0, 8)
+        expected=b"cell,lane,mass\n0,1,4\n1,0,8\n"
+        result=hubmod.publish_sparse_artifact_r1060(target,self.root,rows=rows(),
+            collision_error="TEST_COLLISION_HELD")
+        self.assertEqual(target.read_bytes(),expected)
+        self.assertEqual(result["sha256"],hashlib.sha256(expected).hexdigest())
+        self.assertEqual(result["path"],"data/atomic.csv")
+        self.assertEqual(result["byteSize"],len(expected))
+        with self.assertRaisesRegex(ValueError,"TEST_COLLISION_HELD"):
+            hubmod.publish_sparse_artifact_r1060(target,self.root,rows=[(2,2,1)],
+                collision_error="TEST_COLLISION_HELD")
+        self.assertEqual(target.read_bytes(),expected)
+        target.unlink()
+        def competing_writer(staged,destination):
+            self.assertEqual(Path(staged).read_bytes(),expected)
+            Path(destination).write_bytes(b"independent owner")
+            raise FileExistsError("concurrent publication")
+        with patch.object(hubmod.os,"link",side_effect=competing_writer):
+            with self.assertRaisesRegex(ValueError,"TEST_COLLISION_HELD"):
+                hubmod.publish_sparse_artifact_r1060(target,self.root,rows=rows(),
+                    collision_error="TEST_COLLISION_HELD")
+        self.assertEqual(target.read_bytes(),b"independent owner")
+        target.unlink()
+        def broken_rows():
+            yield (0,1,4)
+            raise RuntimeError("injected writer fault")
+        with self.assertRaisesRegex(RuntimeError,"injected writer fault"):
+            hubmod.publish_sparse_artifact_r1060(target,self.root,rows=broken_rows(),
+                collision_error="TEST_COLLISION_HELD")
+        self.assertFalse(target.exists())
+        with patch.object(hubmod.os,"link",side_effect=OSError("unsupported filesystem")):
+            with self.assertRaisesRegex(OSError,"unsupported filesystem"):
+                hubmod.publish_sparse_artifact_r1060(target,self.root,rows=rows(),
+                    collision_error="TEST_COLLISION_HELD")
+        self.assertFalse(target.exists())
+        svg=self.root/"data"/"atomic.svg"
+        svg_bytes=b"<svg xmlns='http://www.w3.org/2000/svg'/>"
+        saved=hubmod.publish_sparse_artifact_r1060(svg,self.root,svg=svg_bytes,
+            collision_error="TEST_COLLISION_HELD")
+        self.assertEqual(svg.read_bytes(),svg_bytes)
+        self.assertEqual(saved["sha256"],hashlib.sha256(svg_bytes).hexdigest())
+        self.assertFalse(list((self.root/"data").glob("._omega_sparse_*")))
+
     def test_r1054_cuda_reference_and_fail_closed(self):
         from unittest.mock import patch
         import sys
