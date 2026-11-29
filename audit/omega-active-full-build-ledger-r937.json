@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1049 uses existing R1029 media IndexedDB with non-destructive v2 migration, typed creation bundle store with bounded atomic retention, source/artifact/PCM replay and exact ZIP hash before recovery. Existing R977 project recovery reopens a new editable copy with original representation and current source match. Projects, Render Queue, Assets consume the same retained bytes; R520 browser scenario exercises cross-route recovery and original video preservation. Candidate only.",
+  "latestGovernedWork": "R1050 uses the verified R1049 base (all nine workflows passed). Existing R1043 coupled successor input exposed as bounded portable field; parent coverage and digest checked at retrieval, R999 exchange replay shared by execution and offline import, existing R887 raster lens displays each exact address with no state mutation. Transfer deliberately distinguishes successor input from final returns, trained predictions and authenticated provenance. Candidate only.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -833,6 +833,11 @@
     {
       "revision": "R1049",
       "conservation": "Persist actual R1045 outputs using existing R1029 media database, reopen exact source-bound editable project through existing R977 handoff",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1050",
+      "conservation": "Verified coupled computation returned to the existing SPHERE instrument through portable offline numerical replay",
       "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],

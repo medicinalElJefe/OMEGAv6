@@ -1,3 +1,4 @@
+import {replayCoupledFieldR1050,packCoupledTransferR1050} from '../atlasCoupledFieldR1050.mjs';
 import {replaySphereLaneR1040} from '../sphereLaneExecutionR1040.mjs';
 import {correlateFieldR999} from '../saiRelationalLearningR992.mjs';
 import {decodeCell,capabilityProfile} from './swarmCoreR121.js';
@@ -234,7 +235,17 @@ export async function continueAtlasSweepR1043(owner,group,parents){
 export async function loadCoupledFieldR1043(storage,m){
  const field=await storage.get('coupled-field:'+m.sweepId);
  if(!field||field.schema!=='OMEGA_ATLAS_COUPLED_FIELD_R1043'||field.parentSweepId!==m.coupledParentSweepId||field.sourceManifestSha256!==m.sourceManifestSha256||field.canonicalMutation!==false||await resultDigestR1012(JSON.stringify(field))!==m.coupledFieldSha256)throw Error('COUPLED_FIELD_RECEIPT_INVALID');
- const r=correlateFieldR999(field.input,{weight:.0625,steps:1});
- if(field.weight!==r.weight||field.steps!==r.steps||field.initial!==r.initial||field.total!==r.total||field.residual!==r.residual||field.edges!==r.edges||JSON.stringify(field.values)!==JSON.stringify(r.values))throw Error('COUPLED_FIELD_REPLAY_MISMATCH');
+ await replayCoupledFieldR1050(field,m.coupledFieldSha256);
  return {...field,sha256:m.coupledFieldSha256};
+}
+
+export async function readCoupledTransferR1050(owner,id){
+ const group=await owner.storage.get('sweep:'+id);
+ if(!group?.coupledField||group.id!==id)throw Error('COUPLED_FIELD_NOT_RETAINED');
+ const parent=await owner.storage.get('sweep:'+group.continuationOf);
+ if(!parent||parent.id!==group.continuationOf||parent.sourceManifestSha256!==group.sourceManifestSha256||(parent.continuationDepth??0)+1!==group.continuationDepth)throw Error('COUPLED_PARENT_SWEEP_MISMATCH');
+ const status=await summarizeAtlasSweepR1034(parent,await Promise.all(parent.missionIds.map(x=>owner.get(x))));
+ if(!status.coverageVerified||status.coverageSha256!==group.coupledField.parentCoverageSha256)throw Error('COUPLED_PARENT_COVERAGE_MISMATCH');
+ const field=await owner.storage.get('coupled-field:'+id);
+ return packCoupledTransferR1050(group,field);
 }

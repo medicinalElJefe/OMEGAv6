@@ -270,12 +270,18 @@ const offlineRoot=new OmegaSwarmOrganismCoordinator({storage:coupledStorage},env
 const admission=await offlineRoot.fetch(request1031('/atlas-sweeps/'+full.id+'/continue',{}));assert.equal(admission.status,202);
 const coupled=(await admission.json()).sweep;assert.equal(coupled.continuationOf,full.id);assert.equal(coupled.continuationDepth,1);assert.equal(coupled.coupledField.edges,82944);assert.ok(Math.abs(coupled.coupledField.residual)<1e-6);
 assert.equal((await(await offlineRoot.fetch(request1031('/atlas-sweeps/'+full.id+'/continue',{}))).json()).sweep.id,coupled.id);
+const {decodeCoupledTransferR1050,coupledPixelR1050}=await import('../src/atlasCoupledFieldR1050.mjs');
+assert.equal((await offlineRoot.fetch(request1031('/atlas-sweeps/'+full.id+'/field'))).status,404);
+const exported=await offlineRoot.fetch(request1031('/atlas-sweeps/'+coupled.id+'/field'));assert.equal(exported.status,200);const packet=(await exported.json()).transfer,portable=await decodeCoupledTransferR1050(JSON.stringify(packet));assert.equal(portable.sweepId,coupled.id);assert.equal(portable.generation,1);assert.equal(portable.fieldSha256,coupled.coupledField.sha256);
+for(let i=0;i<20736;i++)assert.equal(coupledPixelR1050(portable,i),packet.field.values[i]);
+const forged=structuredClone(packet);forged.field.values[37]=forged.field.values[37]===0?1:0;forged.fieldSha256=await resultDigestR1012(JSON.stringify(forged.field));const {transferSha256:oldHash,...body}=forged;forged.transferSha256=await resultDigestR1012(JSON.stringify(body));await assert.rejects(()=>decodeCoupledTransferR1050(JSON.stringify(forged)),/COUPLED_FIELD_REPLAY_MISMATCH/);
 const field=await coupledStorage.get('coupled-field:'+coupled.id);assert.equal(field.input.length,20736);assert.equal(field.values.length,20736);assert.ok(field.values.some((v,i)=>v!==field.input[i]));
 const restoredRoot=new OmegaSwarmOrganismCoordinator({storage:coupledStorage},env1031);
 for(let i=0;i<144;i++)await restoredRoot.alarm();
 const continued=(await(await restoredRoot.fetch(request1031('/atlas-sweeps/'+coupled.id))).json()).sweep;
 assert.equal(continued.completed,20736);assert.equal(continued.coverageVerified,true);assert.equal(continued.coupledReady,true);
 for(const plane of continued.planes){const lane=plane.slot,ret=(await(await restoredRoot.fetch(request1031('/missions/'+plane.missionId+'/lane-result?lane='+lane))).json());const p=JSON.parse(ret.resultJson).sourceSpherePhase;assert.equal(p.before,field.values[lane]);assert.equal(p.source.coupledFieldSha256,coupled.coupledField.sha256);assert.equal(p.source.coupledParentSweepId,full.id)}
+console.log('R1050 COUPLED FIELD TRANSFER PASS: durable parent coverage, complete 20,736-value offline replay and rehashed numerical forgery refusal');
 console.log('R1043 FULL COUPLED ATLAS PASS: 20,736 projected returns, 82,944 periodic edges, atomic idempotent successor, offline restart and another 20,736 real lane executions');
 }
 
