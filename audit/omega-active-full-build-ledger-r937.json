@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1037: one shared R126/R125 scope and topology count policy, explicit AUTO request cap, source hash/type carry, stale preview isolation, runtime plan parity and mandatory cross-engine matrix tests; no extra runtime or Canon authority. Candidate only.",
+  "latestGovernedWork": "R1058 targets the sole R1057 failing job: omega7-user-parity locator.selectOption timed out waiting for exact Mode label, after all 44 native destinations on both viewports and video byte recovery passed. Core verify, Windows portability/native repair, and eight of nine workflows passed. Explicit accessible combobox name on actual studio mode control; test uses role and name, checks selected mode and actual recovered editable slider after reopening. Original JSON/manifest, ZIP byte, storage and navigation assertions retained. Candidate only.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -774,6 +774,111 @@
       "revision": "R1037",
       "conservation": "Single R126/R125 execution-count policy and source evidence carry",
       "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1038",
+      "conservation": "Result byte conservation and root digest verification across R123/R125, no new runtime",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1039",
+      "conservation": "Portable verified computational return to existing maximum mission compiler",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1040",
+      "conservation": "R121/R123/R125 deterministic dispatch invokes existing SPHERE phase calculation and R1039 replays actual numerical result",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1041",
+      "conservation": "Bind packaged SAI projected scar source to existing deterministic SPHERE hierarchy with independent numerical replay",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1042",
+      "conservation": "Persistent numerical state evolution through existing hierarchy without resetting source or introducing global mutable state",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1043",
+      "conservation": "Complete projected atlas continuation with existing R999 coupled field and R1042 immutable lineage",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1044",
+      "conservation": "Repair syntax regression and reject forged coupled input before admission; no gate weakening",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1045",
+      "conservation": "A04/P06/P09/P11/P12 integration through existing SAI, Create, R881, R977, SOMA and artifact receipt contracts",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1046",
+      "conservation": "Repair shared R724 assertion and dependency drift; preserve creation handoff across React effect recovery",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1047",
+      "conservation": "Repair SOMA source-location invariant with exhaustive real phase checks; reject rehashed but altered audio returns",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1048",
+      "conservation": "Strict root admission and actual atomic return interruption proof; no new hierarchy or authority",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1049",
+      "conservation": "Persist actual R1045 outputs using existing R1029 media database, reopen exact source-bound editable project through existing R977 handoff",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1050",
+      "conservation": "Verified coupled computation returned to the existing SPHERE instrument through portable offline numerical replay",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1051",
+      "conservation": "Completed atlas numerical output transfer, exact R1041 operator reuse and ordered receipt coverage; no new field engine or canonical state writer",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1052",
+      "conservation": "Cloud-to-local computational continuity with independently replayed projected source, bounded representation conversion and original R902 sparse tensor execution",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1053",
+      "conservation": "Durable atlas-to-local checkpoint with original R904/R905/R912 verification and non-overwrite source lineage",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1054",
+      "conservation": "Historical GPU evidence retained; exact-source local CUDA projection proof through existing R881/R907 and R908-equivalent integer arithmetic",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1055",
+      "conservation": "A07 shared authored scene and five representations through existing project, renderer, SAI and retained ZIP pathway",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1056",
+      "conservation": "Editable shared scene parameters in existing project and creation return, backward-compatible default and true persisted browser recovery",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1057",
+      "conservation": "Restore R976 material contract while binding both exported representations and all six creation stage digests to existing project/return computation",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1058",
+      "conservation": "Repair accessible Studio mode selection and preserve full R520 edited-world recovery acceptance",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],
   "independentArchiveUnverifiedOtherListedParts": 77,
@@ -783,5 +888,15 @@
   "originalB053R7ModuleEvidence": "audit/omega-b053-r7-isolated-module-parity-r951.json",
   "recoveredV35SourceEvidence": "audit/omega-v35-full-source-acceptance-r953.json",
   "v35OriginalAtlasSqliteEvidence": "audit/omega-v35-original-atlas-db-r954.json",
-  "originalV35IndexedQueryPerformanceEvidence": "audit/omega-v35-fts-performance-r957.json"
+  "originalV35IndexedQueryPerformanceEvidence": "audit/omega-v35-fts-performance-r957.json",
+  "historicalGpuEvidenceR1054": {
+    "source": "PRIOR_CONVERSATION_REPORT_NOT_ORIGINAL_RAW_RECEIPT",
+    "reportedDate": "2026-07-11",
+    "device": "NVIDIA GeForce RTX 2070 SUPER",
+    "torch": "2.4.1+cu118",
+    "cudaAvailable": true,
+    "workload": "stable-diffusion-v1-5 512x512 20 steps seed188",
+    "reportedOutput": "step1_proof.png",
+    "exactCurrentBuildAcceptance": false
+  }
 }

@@ -122,3 +122,63 @@ def project_verified_rows_r907(rows, source_state_sha256: str):
         "physicalPcAccepted": False,
         "physicalTruthProven": False,
     }
+
+
+# R1054: same exact integer projection as R908, executed on a CUDA tensor.
+# No dependency installation, CPU fallback, arbitrary code or model download.
+def projection_reference_r1054(grid):
+    if not isinstance(grid,str) or len(grid)!=DIMENSIONS or any(v not in GRID_ALPHABET for v in grid):
+        raise ValueError("R1054_GRID_SCHEMA_HELD")
+    levels=[GRID_ALPHABET.index(v) for v in grid]
+    pixels=[]
+    for level in levels:
+        alpha=(level*255+31)//63
+        r=(22*(255-alpha)+94*alpha+127)//255
+        g=(42*(255-alpha)+218*alpha+127)//255
+        b=(59*(255-alpha)+197*alpha+127)//255
+        pixels.append(r|(g<<8)|(b<<16)|(255<<24))
+    return levels,pixels
+
+
+def cuda_projection_r1054(grid):
+    import struct
+    import time
+    levels,expected=projection_reference_r1054(grid)
+    def pixel_sha(values):
+        return hashlib.sha256(b"".join(struct.pack("<I",v) for v in values)).hexdigest()
+    try:
+        import torch
+    except (ImportError,OSError) as exc:
+        raise ValueError("R1054_INSTALLED_PYTORCH_CUDA_REQUIRED_HELD") from exc
+    if not torch.cuda.is_available() or not torch.version.cuda:
+        raise ValueError("R1054_CUDA_DEVICE_UNAVAILABLE_HELD")
+    device=torch.device("cuda:0")
+    props=torch.cuda.get_device_properties(device)
+    start=time.perf_counter()
+    with torch.no_grad():
+        a=torch.tensor(levels,dtype=torch.int64,device=device)
+        if not a.is_cuda: raise ValueError("R1054_CUDA_TENSOR_REQUIRED_HELD")
+        alpha=(a*255+31)//63
+        red=(22*(255-alpha)+94*alpha+127)//255
+        green=(42*(255-alpha)+218*alpha+127)//255
+        blue=(59*(255-alpha)+197*alpha+127)//255
+        output=red|(green<<8)|(blue<<16)|(255<<24)
+        if not output.is_cuda or output.numel()!=DIMENSIONS:
+            raise ValueError("R1054_CUDA_OUTPUT_REQUIRED_HELD")
+        torch.cuda.synchronize(device)
+        actual=output.to("cpu").tolist()
+    elapsed=max(0,(time.perf_counter()-start)*1000)
+    mismatches=sum(a!=b for a,b in zip(expected,actual))
+    if len(actual)!=DIMENSIONS or mismatches:
+        raise ValueError("R1054_CUDA_READBACK_DIVERGED_HELD")
+    return {"schema":"OMEGA_CUDA_PROJECTION_R1054","state":"CUDA_READBACK_EXACT_MATCH",
+            "addresses":DIMENSIONS,"compared":DIMENSIONS,"mismatches":mismatches,
+            "gridSha256":hashlib.sha256(grid.encode("ascii")).hexdigest(),
+            "cpuPixelSha256":pixel_sha(expected),"cudaPixelSha256":pixel_sha(actual),
+            "deviceName":str(props.name)[:160],"deviceIndex":0,
+            "computeCapability":[int(props.major),int(props.minor)],
+            "torchVersion":str(torch.__version__)[:80],"cudaVersion":str(torch.version.cuda)[:80],
+            "deviceExecutionProved":True,"wallMs":elapsed,
+            "scope":"THIS_LOCAL_CUDA_PROCESS_R907_PROJECTION_ONLY",
+            "physicalPcAccepted":False,"pairedHostAcceptance":False,
+            "canonicalMutation":False,"fullDenseTensorExecuted":False}

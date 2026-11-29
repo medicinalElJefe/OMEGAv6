@@ -21,15 +21,16 @@ async function readAsset(assets,file,max){
  const bytes=new Uint8Array(length);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length}
  const value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));return{value,bytes:length,sha256:await shaBytes(bytes)};
 }
-async function sourceReader(assets){
+export async function sourceReader(assets){
  const loaded=await readAsset(assets,'manifest.json',262144),m=loaded.value;
  if(m?.schema!=='OMEGA_SAI_PROJECTED_SOURCE_V1'||m.stateCount!==20736||m.regionCount!==144||m.lanesPerRegion!==144||m.catalogCount!==179||!Array.isArray(m.modeContracts)||m.modeContracts.length!==20||!Array.isArray(m.regions)||m.regions.length!==144||m.regions.some((r,i)=>r.region!==i||r.file!=='region-'+String(i).padStart(3,'0')+'.json'||!HEX.test(r.sha256)||!Number.isSafeInteger(r.bytes)||r.bytes<1||r.bytes>524288)||!m.sources||!finite(m.coreR2Min)||!finite(m.medianR2)||typeof m.boundary!=='string')throw Error('SAI_SOURCE_MANIFEST_INVALID');
  const cached=new Map();
  const region=async i=>{
   if(!Number.isInteger(i)||i<0||i>=144)throw Error('SAI_SOURCE_REGION_INVALID');
-  if(!cached.has(i)){const expected=m.regions[i],part=await readAsset(assets,expected.file,524288),v=part.value;
+  if(!cached.has(i)){const pending=(async()=>{const expected=m.regions[i],part=await readAsset(assets,expected.file,524288),v=part.value;
    if(part.sha256!==expected.sha256||part.bytes!==expected.bytes||v?.schema!=='OMEGA_SAI_PROJECTED_REGION_V1'||v.region!==i||!Array.isArray(v.rows)||v.rows.length!==144)throw Error('SAI_SOURCE_REGION_DIGEST_MISMATCH');
-   v.rows.forEach((row,j)=>validateRow(row,i*144+j));cached.set(i,v.rows);
+   v.rows.forEach((row,j)=>validateRow(row,i*144+j));return v.rows;})();cached.set(i,pending);
+   pending.catch(()=>{if(cached.get(i)===pending)cached.delete(i)});
   }
   return cached.get(i);
  };

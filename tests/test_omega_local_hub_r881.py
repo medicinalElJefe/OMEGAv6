@@ -18,6 +18,102 @@ class LocalHubTests(unittest.TestCase):
         self.hub = hubmod.Hub(self.root, self.root / ".omega" / "jobs.sqlite")
     def tearDown(self):
         self.tmp.cleanup()
+    def test_r1052_atlas_independent_cpu_replay_and_tensor(self):
+        import json,hashlib
+        n=20736
+        original=[(i%17)/16 for i in range(n)]
+        def shift(i,axis,d):
+            stride=12**axis
+            digit=(i//stride)%12
+            return i+(((digit+d)%12)-digit)*stride
+        coupled=[]
+        for i,v in enumerate(original):
+            delta=0.0
+            for a in range(4): delta+=(original[shift(i,a,1)]-v)+(original[shift(i,a,-1)]-v)
+            coupled.append(v+.0625*delta)
+        returned=[v if i%12//4==1 else v+.25*(coupled[shift(i,3-(i%12)%4,i%12//4-1)]-v)/2 for i,v in enumerate(coupled)]
+        def ordered_sum(values):
+            result=0.0
+            for v in values: result+=v
+            return result
+        initial,total=ordered_sum(original),ordered_sum(coupled)
+        shas=[hashlib.sha256(str(i).encode()).hexdigest() for i in range(n)]
+        coverage=hashlib.sha256(json.dumps(list(enumerate(shas)),separators=(",",":")).encode()).hexdigest()
+        field={"schema":"OMEGA_ATLAS_COUPLED_FIELD_R1043","parentSweepId":"atlas_"+"a"*36,"parentCoverageSha256":"b"*64,"sourceManifestSha256":"c"*64,"input":original,"values":coupled,"weight":.0625,"steps":1,"initial":initial,"total":total,"residual":total-initial,"edges":82944,"canonicalMutation":False}
+        transfer={"schema":"OMEGA_ATLAS_COUPLED_TRANSFER_R1050","sweepId":"atlas_"+"d"*36,"generation":1,"fieldSha256":"e"*64,"field":field,"canonicalMutation":False,"authority":"COORDINATOR_FIELD_EXCHANGE_ORIGIN_NOT_AUTHENTICATED_OFFLINE","transferSha256":"f"*64}
+        packet={"schema":"OMEGA_ATLAS_OUTPUT_R1051","input":transfer,"coverageSha256":coverage,"receiptShas":shas,"values":returned,"canonicalMutation":False,"authority":"COORDINATOR_RETURNED_PROJECTED_FIELD_NUMERIC_REPLAY_NOT_AUTHENTICATED","outputSha256":"a"*64}
+        path=self.root/"data"/"atlas.json"
+        def run(expected=None):
+            raw=json.dumps(packet,separators=(",",":")).encode()
+            path.write_bytes(raw)
+            job=self.hub.enqueue("SPHERE_ATLAS_OUTPUT_REPLAY",{"source":"data/atlas.json","expected_sha256":expected or hashlib.sha256(raw).hexdigest()})
+            self.hub.run_one()
+            return self.hub.get(job["id"])
+        job=run()
+        self.assertEqual(job["state"],"COMPLETED",job.get("error"))
+        proof=job["result"]
+        self.assertEqual(proof["replayedAddresses"],n)
+        self.assertEqual(proof["orderedReceiptCoverageSha256"],coverage)
+        self.assertEqual(proof["nonzeroSeeds"]+proof["zeroSeeds"],n)
+        self.assertEqual(proof["tensor"]["totalMassBefore"],proof["tensor"]["totalMassAfter"])
+        self.assertFalse(proof["gpuComputeProven"])
+        self.assertFalse(proof["portableOriginAuthenticated"])
+        self.assertEqual(run()["result"]["tensor"]["fullStateSha256"],proof["tensor"]["fullStateSha256"])
+        def execute(kind,args):
+            queued=self.hub.enqueue(kind,args)
+            self.hub.run_one()
+            return self.hub.get(queued["id"])
+        args={"source_job_id":job["id"],"destination":"data/atlas-tensor.csv"}
+        saved=execute("SPHERE_ATLAS_TENSOR_EXPORT",args)
+        self.assertEqual(saved["state"],"COMPLETED",saved.get("error"))
+        self.assertEqual(saved["result"]["tensor"],proof["tensor"])
+        self.assertEqual(saved["result"]["atlasOrigin"]["sourceReceiptSha256"],job["result_sha256"])
+        self.hub=hubmod.Hub(self.root,self.root/".omega"/"jobs.sqlite")
+        data,digest=self.hub.verified_csv_artifact(saved["id"])
+        self.assertEqual(hashlib.sha256(data).hexdigest(),digest)
+        self.assertEqual(len(data.splitlines())-1,proof["tensor"]["activeComponents"])
+        self.assertEqual(self.hub.audit_sparse_lineage_r912(saved["id"])["entries"][0]["atlasOrigin"]["sourceJobId"],job["id"])
+        self.assertEqual(execute("SPHERE_ATLAS_TENSOR_EXPORT",args)["state"],"HELD")
+        self.assertEqual((self.root/"data"/"atlas-tensor.csv").read_bytes(),data)
+        self.assertEqual(execute("SPHERE_ATLAS_TENSOR_EXPORT",{"source_job_id":saved["id"],"destination":"data/refused.csv"})["state"],"HELD")
+        self.assertFalse((self.root/"data"/"refused.csv").exists())
+        original_bytes=path.read_bytes()
+        path.write_bytes(original_bytes+b" ")
+        with self.assertRaisesRegex(ValueError,"R1052_ATLAS_FILE_DIGEST_HELD"):
+            self.hub.verified_csv_artifact(saved["id"])
+        path.write_bytes(original_bytes)
+        self.assertEqual(self.hub.verified_csv_artifact(saved["id"])[1],digest)
+        self.assertEqual(run("0"*64)["state"],"HELD")
+        saved=returned[37];returned[37]=1 if saved!=1 else 0
+        self.assertEqual(run()["state"],"HELD")
+        returned[37]=saved
+        shas[37]="0"*64
+        self.assertEqual(run()["state"],"HELD")
+        shas[37]=hashlib.sha256(b"37").hexdigest()
+        coupled[37]=1 if coupled[37]!=1 else 0
+        self.assertEqual(run()["state"],"HELD")
+
+    def test_r1054_cuda_reference_and_fail_closed(self):
+        from unittest.mock import patch
+        import sys
+        p=MODULE.parent/"omega_sparse_projection_r907.py"
+        s=importlib.util.spec_from_file_location("r1054_projection",p)
+        m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+        levels,pixels=m.projection_reference_r1054(m.GRID_ALPHABET*324)
+        self.assertEqual(len(pixels),20736)
+        self.assertEqual(pixels[0],22|(42<<8)|(59<<16)|(255<<24))
+        self.assertEqual(pixels[63],94|(218<<8)|(197<<16)|(255<<24))
+        self.assertEqual(levels[:64],list(range(64)))
+        with self.assertRaisesRegex(ValueError,"R1054_GRID_SCHEMA_HELD"):
+            m.projection_reference_r1054("A")
+        with patch.dict(sys.modules,{"torch":None}):
+            with self.assertRaisesRegex(ValueError,"R1054_INSTALLED_PYTORCH_CUDA_REQUIRED_HELD"):
+                m.cuda_projection_r1054("A"*20736)
+        queued=self.hub.enqueue("SPHERE_CUDA_PROJECTION_VERIFY",{"render_job_id":"a"*32})
+        self.hub.run_one()
+        self.assertEqual(self.hub.get(queued["id"])["state"],"HELD")
+        self.assertNotIn("SPHERE_CUDA_PROJECTION_VERIFY",hubmod.READ_ONLY_REPLAY)
+
     def test_loopback_and_boundaries(self):
         self.assertEqual(hubmod.SCHEMA, "OMEGA_LOCAL_EDGE_HUB_R881")
         with self.assertRaises(ValueError): hubmod.safe_under(self.root, "../outside")

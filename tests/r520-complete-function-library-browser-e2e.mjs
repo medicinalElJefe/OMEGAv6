@@ -247,6 +247,40 @@ async function videoR1029(browser){
   const bytes=await pull('Download WebM'),receipt=JSON.parse((await pull('Download video receipt')).toString('utf8'));
   if(bytes.length<1000||bytes.subarray(0,4).toString('hex')!=='1a45dfa3'||receipt.sha256!==createHash('sha256').update(bytes).digest('hex')||receipt.bytes!==bytes.length||receipt.sourceAddresses.length!==5||receipt.canonicalMutation!==false)throw Error('R1029 recorded artifact or source receipt mismatch');
   console.log('R1029 VIDEO PLAYBACK AND BYTE RECOVERY PASS · '+bytes.length+' bytes · '+receipt.sha256+' · browser-local source model');
+  // Keep the same IndexedDB session and traverse the actual SAI/creation/project workflow.
+  await page.goto(base+'/?omega7=1&omega7route='+encodeURIComponent('SAI Lab'),{waitUntil:'domcontentloaded',timeout:45000});
+  const sai=page.locator('[data-r1045-sai-creation]'),open=page.locator('.o7-open-instrument').first();
+  if(await open.isVisible())await open.click();
+  await sai.waitFor({state:'visible',timeout:35000});
+  const objective='R1049 retained source-bound creation';await sai.getByLabel('Creative objective').fill(objective);await sai.getByRole('button',{name:'Prepare verified project and open studio'}).click();
+  const studio=page.locator('[data-r881-creation-studio]');await studio.waitFor({state:'visible',timeout:35000});
+  await page.waitForFunction(goal=>document.querySelector('[data-r881-creation-studio] textarea')?.value===goal,objective,{timeout:15000});
+  const modeControl=studio.getByRole('combobox',{name:'Mode',exact:true});
+  await modeControl.selectOption('landscape-engraving');
+  if(await modeControl.inputValue()!=='landscape-engraving')throw Error('R1058 landscape mode selection did not persist');
+  await studio.locator('[data-r1056-world-editor] summary').click();
+  const mirror=studio.getByRole('slider',{name:'Landscape mirrorX',exact:true});await mirror.fill('-0.55');
+  await page.waitForFunction(()=>document.querySelector('[aria-label="Landscape mirrorX"]')?.value==='-0.55',null,{timeout:15000});
+  const downloadJson=async(name)=>{const pending=page.waitForEvent('download',{timeout:45000});await studio.getByRole('button',{name,exact:true}).click();return JSON.parse((await readFile(await(await pending).path())).toString('utf8'))};
+  const atlasJson=await downloadJson('JSON'),proofJson=await downloadJson('Proof manifest');
+  if(atlasJson.rows.length!==20736||atlasJson.representation.landscape.mirrorX!==-.55||JSON.stringify(atlasJson.representation)!==JSON.stringify(proofJson.representation)||atlasJson.source!=='R1055_AUTHORED_SCENE_RAY_SAMPLES'||proofJson.source!==atlasJson.source)throw Error('R1057 editable scene JSON / manifest representation drift');
+  const exported=page.waitForEvent('download',{timeout:90000});await studio.locator('[data-r1045-execute]').click();const original=await readFile(await(await exported).path());
+  let bundleId;for(const route of ['Projects','Render Queue','Assets']){
+   await page.goto(base+'/?omega7=1&omega7route='+encodeURIComponent(route),{waitUntil:'domcontentloaded',timeout:45000});
+   const lib=page.locator('[data-r1049-creation-library]');await lib.waitFor({state:'visible',timeout:35000});const item=lib.locator('[data-r1049-bundle]').filter({hasText:objective});await item.waitFor({state:'visible',timeout:20000});
+   const current=await item.getAttribute('data-r1049-bundle');if(bundleId&&bundleId!==current)throw Error('R1049 retained identity changed');bundleId=current;
+   if(route==='Assets'){
+    const download=async(name)=>{const pending=page.waitForEvent('download',{timeout:30000});await item.getByRole('button',{name,exact:true}).click();return readFile(await(await pending).path())};
+    const recovered=await download('Download verified creation ZIP'),proof=JSON.parse((await download('Download creation receipt')).toString('utf8'));
+    if(!original.equals(recovered)||proof.sha256!==createHash('sha256').update(recovered).digest('hex')||proof.bytes!==recovered.length||proof.canonicalMutation!==false)throw Error('R1049 byte recovery failed');
+    await item.getByRole('button',{name:'Reopen editable copy'}).click();await studio.waitFor({state:'visible',timeout:35000});await page.waitForFunction(goal=>document.querySelector('[data-r881-creation-studio] textarea')?.value===goal,objective,{timeout:15000});
+    await page.waitForFunction(()=>document.querySelector('[data-r1058-studio-mode]')?.value==='landscape-engraving'&&document.querySelector('[aria-label="Landscape mirrorX"]')?.value==='-0.55',null,{timeout:15000});
+    const editor=studio.locator('[data-r1056-world-editor]');if(!await editor.evaluate(el=>el.open))await editor.locator('summary').click();
+    const reopened=studio.getByRole('slider',{name:'Landscape mirrorX',exact:true});if(await reopened.inputValue()!=='-0.55')throw Error('R1058 reopened editable world value mismatch');
+   }
+  }
+  panel=await go('Assets');await panel.locator('[data-r1029-clip="'+id+'"]').waitFor({state:'visible',timeout:20000});
+  console.log('R1049 CREATION CONTINUITY PASS · SAI to Studio, retained ZIP byte identity across three routes, editable world copy recovery, original video preserved');
  }finally{await context.close()}
 }
 if(expectedSha){

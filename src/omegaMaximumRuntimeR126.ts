@@ -4,6 +4,7 @@ import {ULTIMATE_DEVELOPMENT_FABRIC_R107,SOURCE_CORPUS_AUTHORITIES_R107} from '.
 import {R123_LAWS,deviceTier,inferIntent,normalizeMetrics,omegaDecision,renderBudget,type LivingMetricPacket,type OmegaDeviceTier,type OmegaProjection} from './livingOmegaRuntimeR123';
 import {R124_SELF_BUILD_LAWS} from './selfBuildRuntimeR124';
 import {R125_LAWS as R125_ACCURACY_LAWS} from './accuracyResidualEngineR125';
+import {sphereInputR1041} from './sourceSphereLaneR1041.mjs';
 import {chooseAutonomicCountR1037} from './swarm/swarmAutonomicR125.js';
 
 export const R126_RUNTIME='OMEGA_R126_TOTAL_MAXIMUM_BUILD' as const;
@@ -38,6 +39,7 @@ export type R126CompileInput={
  requestedProjection?:OmegaProjection;
  scalePolicy?:R126ScalePolicy;
  requestedCells?:number;
+ sphereInput?:'SYNTHETIC'|'PROJECTED_SCAR';
  allowFullAuto?:boolean;
  scope?:R126Scope;
  providerBudget?:number;
@@ -103,7 +105,7 @@ export function compileOmegaMaximumR126(input:R126CompileInput){
  const sourceModeContract={catalogCount:R21_MODE_AUTHORITY.catalogCount,hostedEvaluationContracts:sourceSummary?.rows.length??20,appliedNow:sourceSummary?.appliedCount??0,exactNow:sourceSummary?.exactCount??0,gatedNow:sourceSummary?.gatedCount??0,policy:modePolicy,allCatalogEntriesInformRouting:modePolicy==='ALL',truthBoundary:R21_MODE_AUTHORITY.boundary};
  const modeContract={source:sourceModeContract,canon:{available:CANON_AUTHORITY_COUNT,selected:canonModes.length,modes:canonModes,evaluations:canonEvaluations},countingRule:ALL_MODES_BOUNDARY.countingRule,truthBoundary:ALL_MODES_BOUNDARY.truthBoundary};
  const execution={scope,detached:scope.type!=='BODY',cells,fullExplicit:input.scalePolicy==='FULL',allowFullAuto:input.allowFullAuto===true,providerBudget:{total:providerTotal,cells:providerCells,reconvergence:providerReconvergence},machineBudget:{genesis:Math.floor(clamp(Number(input.genesisBudget??0),0,2)),optical:Math.floor(clamp(Number(input.opticalBudget??0),0,2))},stages:R126_EXECUTION_STAGES};
- const executionPayload={intent,mode:scalePolicy,scope,projection,metrics,requestedCells:input.requestedCells,allowFullAuto:input.allowFullAuto===true,providerBudget:providerTotal,genesisBudget:execution.machineBudget.genesis,opticalBudget:execution.machineBudget.optical,reconvergeWithAI:providerReconvergence>0,evidence};
+ const executionPayload={intent,mode:scalePolicy,sphereInput:sphereInputR1041(input.sphereInput),scope,projection,metrics,requestedCells:input.requestedCells,allowFullAuto:input.allowFullAuto===true,providerBudget:providerTotal,genesisBudget:execution.machineBudget.genesis,opticalBudget:execution.machineBudget.optical,reconvergeWithAI:providerReconvergence>0,evidence};
  return{
   executionPayload,ok:Boolean(intent),schema:'OMEGA_R126_TOTAL_MAXIMUM_PLAN',runtime:R126_RUNTIME,release:R126_RELEASE,intent,projection,deviceTier:tier,decision,metrics,renderBudget:render,
   hierarchy:R126_HIERARCHY,scaleAtlas:R126_SCALE_ATLAS,systemFamilies:R126_SYSTEM_FAMILIES,requiredCapabilities,modeContract,execution,

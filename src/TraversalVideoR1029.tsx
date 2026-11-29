@@ -1,11 +1,12 @@
 import {useEffect,useRef,useState} from 'react';
 import {corpusState} from './corpusRuntime';
-const DB='omega.render.media.r1029',STORE='clips',MAX_BYTES=32*1024*1024,MAX_TOTAL=128*1024*1024,MAX_CLIPS=32;
+import {openRenderMediaR1049,VIDEO_STORE_R1049} from './renderMediaDatabaseR1049.mjs';
+const STORE=VIDEO_STORE_R1049,MAX_BYTES=32*1024*1024,MAX_TOTAL=128*1024*1024,MAX_CLIPS=32;
 type Frame={address:number;stateId:number;values:number[]};
 type Receipt={schema:'OMEGA_LOCAL_TRAVERSAL_VIDEO_R1029';id:string;createdAt:string;sourceAddresses:number[];sourceSha256:string;sha256:string;bytes:number;mime:string;width:number;height:number;requestedSeconds:number;recordedSeconds:number;fps:number;authority:'LOCAL_SOURCE_MODEL_VIDEO_NOT_PROVIDER_OR_NATIVE';canonicalMutation:false};
 type Clip={id:string;receipt:Receipt;blob:Blob};
 const digest=async(value:ArrayBuffer)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',value)),b=>b.toString(16).padStart(2,'0')).join('');
-function database():Promise<IDBDatabase>{return new Promise((resolve,reject)=>{if(!window.indexedDB){reject(Error('Local media storage unavailable'));return}const q=indexedDB.open(DB,1);q.onupgradeneeded=()=>{q.result.createObjectStore(STORE,{keyPath:'id'})};q.onerror=()=>reject(q.error||Error('Unable to open media storage'));q.onblocked=()=>reject(Error('Media storage upgrade blocked'));q.onsuccess=()=>resolve(q.result)})}
+const database=():Promise<IDBDatabase>=>openRenderMediaR1049();
 async function list():Promise<Clip[]>{const db=await database();try{return await new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readonly'),q=tx.objectStore(STORE).getAll();q.onsuccess=()=>resolve(q.result as Clip[]);q.onerror=()=>reject(q.error);tx.onabort=()=>reject(tx.error)})}finally{db.close()}}
 async function persist(clip:Clip){const db=await database();try{await new Promise<void>((resolve,reject)=>{const tx=db.transaction(STORE,'readwrite'),store=tx.objectStore(STORE),q=store.getAll();let reason='';q.onsuccess=()=>{const rows=q.result as Clip[];if(rows.length>=MAX_CLIPS||rows.reduce((n,x)=>n+x.blob.size,0)+clip.blob.size>MAX_TOTAL){reason='Local video inventory full; download retained clips before explicitly removing one';tx.abort();return}store.add(clip)};tx.oncomplete=()=>resolve();tx.onabort=()=>reject(Error(reason||tx.error?.message||'Video storage transaction refused'));tx.onerror=()=>{}})}finally{db.close()}}
 async function remove(id:string){const db=await database();try{await new Promise<void>((resolve,reject)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).delete(id);tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error('Removal refused'))})}finally{db.close()}}
