@@ -571,7 +571,7 @@ def correlate_duplex24_r924(root:Path,args:dict):
             "basis":"HISTORICAL_SOURCE_AND_LOCAL_FILE_HASHES_NOT_RUNTIME_PARITY"}
 
 READ_ONLY_REPLAY = frozenset({"HASH_TREE", "CSV_STATS", "VERIFY_LEDGER_SPLIT", "SPHERE_TENSOR_STEP", "SPHERE_TENSOR_VERIFY", "SPHERE_TENSOR_AUDIT_LINEAGE", "HISTORICAL_ZIP_AUDIT", "HISTORICAL_RELEASE_SET_AUDIT", "HISTORICAL_V35_ATLAS_QUERY", "HISTORICAL_B010_EXECUTE", "HISTORICAL_DUPLEX24_CORRELATE", "CORRELATE_HISTORICAL_FIELD", "SPHERE_ATLAS_OUTPUT_REPLAY"})
-OPS = frozenset({"HASH_TREE", "CSV_STATS", "COPY_ARTIFACT", "EXPORT_MANIFEST", "VERIFY_LEDGER_SPLIT", "VERIFY_LEDGER_SET", "LOCAL_INFER", "LOCAL_CHAT", "SPHERE_TENSOR_STEP", "SPHERE_TENSOR_EXPORT", "SPHERE_TENSOR_VERIFY", "SPHERE_TENSOR_CONTINUE", "SPHERE_TENSOR_RENDER", "SPHERE_TENSOR_AUDIT_LINEAGE", "HISTORICAL_ZIP_AUDIT", "HISTORICAL_RELEASE_SET_AUDIT", "HISTORICAL_V35_ATLAS_QUERY", "HISTORICAL_V35_ATLAS_PREPARE", "HISTORICAL_B043_RECONSTRUCT", "HISTORICAL_B010_EXECUTE", "HISTORICAL_DUPLEX24_CORRELATE", "CORRELATE_HISTORICAL_FIELD", "SPHERE_ATLAS_OUTPUT_REPLAY", "SPHERE_ATLAS_TENSOR_EXPORT", "RESIDUAL_RESTORE"})
+OPS = frozenset({"HASH_TREE", "CSV_STATS", "COPY_ARTIFACT", "EXPORT_MANIFEST", "VERIFY_LEDGER_SPLIT", "VERIFY_LEDGER_SET", "LOCAL_INFER", "LOCAL_CHAT", "SPHERE_TENSOR_STEP", "SPHERE_TENSOR_EXPORT", "SPHERE_TENSOR_VERIFY", "SPHERE_TENSOR_CONTINUE", "SPHERE_TENSOR_RENDER", "SPHERE_TENSOR_AUDIT_LINEAGE", "HISTORICAL_ZIP_AUDIT", "HISTORICAL_RELEASE_SET_AUDIT", "HISTORICAL_V35_ATLAS_QUERY", "HISTORICAL_V35_ATLAS_PREPARE", "HISTORICAL_B043_RECONSTRUCT", "HISTORICAL_B010_EXECUTE", "HISTORICAL_DUPLEX24_CORRELATE", "CORRELATE_HISTORICAL_FIELD", "SPHERE_ATLAS_OUTPUT_REPLAY", "SPHERE_ATLAS_TENSOR_EXPORT", "SPHERE_CUDA_PROJECTION_VERIFY", "RESIDUAL_RESTORE"})
 STATUS = frozenset({"QUEUED", "WAIT_EVENT", "RUNNING", "COMPLETED", "FAILED", "HELD", "CANCELLED"})
 def utc_ms(): return int(time.time() * 1000)
 def sha_file(path: Path) -> str:
@@ -975,6 +975,28 @@ class Hub:
             if not isinstance(args,dict) or set(args)!={"export_job_id"}:
                 raise ValueError("R912_LINEAGE_ARGUMENT_SCHEMA_HELD")
             return self.audit_sparse_lineage_r912(args["export_job_id"])
+        if operation=="SPHERE_CUDA_PROJECTION_VERIFY":
+            if not isinstance(args,dict) or set(args)!={"render_job_id"}:
+                raise ValueError("R1054_RENDER_JOB_REQUIRED_HELD")
+            render_id=args["render_job_id"]
+            svg,svg_sha=self.verified_svg_artifact(render_id)
+            job=self.get(render_id)
+            original=job["result"]
+            source,verified_rows=self.verified_sparse_export(original["sourceExportJobId"],include_rows=True)
+            verified,rows=verified_rows
+            if source["result_sha256"]!=original["sourceExportReceiptSha256"]:
+                raise ValueError("R1054_SOURCE_RECEIPT_DRIFT_HELD")
+            import importlib.util
+            spec=importlib.util.spec_from_file_location("_omega_sparse_projection_r907",Path(__file__).resolve().with_name("omega_sparse_projection_r907.py"))
+            module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+            replay_svg,projected=module.project_verified_rows_r907(rows,verified["fullStateSha256"])
+            if replay_svg!=svg or projected!=original["projection"]:
+                raise ValueError("R1054_RENDER_REPLAY_DRIFT_HELD")
+            proof=module.cuda_projection_r1054(projected["projectionGrid"])
+            return {**proof,"renderJobId":render_id,"renderReceiptSha256":job["result_sha256"],
+                    "renderSvgSha256":svg_sha,"sourceExportJobId":source["id"],
+                    "sourceExportReceiptSha256":source["result_sha256"],
+                    "sourceFullStateSha256":verified["fullStateSha256"]}
         if operation=="SPHERE_TENSOR_RENDER":
             import importlib.util
             if not isinstance(args,dict) or set(args)!={"export_job_id","destination"}:

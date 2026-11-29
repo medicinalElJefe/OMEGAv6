@@ -93,6 +93,27 @@ class LocalHubTests(unittest.TestCase):
         coupled[37]=1 if coupled[37]!=1 else 0
         self.assertEqual(run()["state"],"HELD")
 
+    def test_r1054_cuda_reference_and_fail_closed(self):
+        from unittest.mock import patch
+        import sys
+        p=MODULE.parent/"omega_sparse_projection_r907.py"
+        s=importlib.util.spec_from_file_location("r1054_projection",p)
+        m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+        levels,pixels=m.projection_reference_r1054(m.GRID_ALPHABET*324)
+        self.assertEqual(len(pixels),20736)
+        self.assertEqual(pixels[0],22|(42<<8)|(59<<16)|(255<<24))
+        self.assertEqual(pixels[63],94|(218<<8)|(197<<16)|(255<<24))
+        self.assertEqual(levels[:64],list(range(64)))
+        with self.assertRaisesRegex(ValueError,"R1054_GRID_SCHEMA_HELD"):
+            m.projection_reference_r1054("A")
+        with patch.dict(sys.modules,{"torch":None}):
+            with self.assertRaisesRegex(ValueError,"R1054_INSTALLED_PYTORCH_CUDA_REQUIRED_HELD"):
+                m.cuda_projection_r1054("A"*20736)
+        queued=self.hub.enqueue("SPHERE_CUDA_PROJECTION_VERIFY",{"render_job_id":"a"*32})
+        self.hub.run_one()
+        self.assertEqual(self.hub.get(queued["id"])["state"],"HELD")
+        self.assertNotIn("SPHERE_CUDA_PROJECTION_VERIFY",hubmod.READ_ONLY_REPLAY)
+
     def test_loopback_and_boundaries(self):
         self.assertEqual(hubmod.SCHEMA, "OMEGA_LOCAL_EDGE_HUB_R881")
         with self.assertRaises(ValueError): hubmod.safe_under(self.root, "../outside")

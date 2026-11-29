@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1053 builds from R1052 all-nine-workflow PASS including R241. Retains complete R902 state from an independently replayed R1052 source job in original R904 CSV format; exact source-job receipt, file digest, sweep/coverage and tensor identity rechecked by existing R905/R912 recovery, render and continuation gates. Exclusive output and tamper/restart tests. Continuation remains subject to original mass divisibility and sparse capacity. Candidate only.",
+  "latestGovernedWork": "R1054 preserves historical GPU evidence separately: prior conversation record dated 2026-07-11 reports RTX 2070 SUPER, PyTorch 2.4.1+cu118, CUDA=True, stable-diffusion-v1-5 512x512/20 steps/seed188, step1_proof.png. Original raw device receipt not recovered in this turn; historical report is not exact-head acceptance. Existing R907/R908 projection now has explicit authenticated local Hub CUDA proof job, source lineage and exact SVG replay, 20,736 integer GPU tensor readback, CPU digest parity, adapter and runtime version, durable receipt. No CPU fallback, dependency installation, physical paired-host acceptance or dense tensor claim. Candidate only.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -854,6 +854,11 @@
       "revision": "R1053",
       "conservation": "Durable atlas-to-local checkpoint with original R904/R905/R912 verification and non-overwrite source lineage",
       "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1054",
+      "conservation": "Historical GPU evidence retained; exact-source local CUDA projection proof through existing R881/R907 and R908-equivalent integer arithmetic",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],
   "independentArchiveUnverifiedOtherListedParts": 77,
@@ -863,5 +868,15 @@
   "originalB053R7ModuleEvidence": "audit/omega-b053-r7-isolated-module-parity-r951.json",
   "recoveredV35SourceEvidence": "audit/omega-v35-full-source-acceptance-r953.json",
   "v35OriginalAtlasSqliteEvidence": "audit/omega-v35-original-atlas-db-r954.json",
-  "originalV35IndexedQueryPerformanceEvidence": "audit/omega-v35-fts-performance-r957.json"
+  "originalV35IndexedQueryPerformanceEvidence": "audit/omega-v35-fts-performance-r957.json",
+  "historicalGpuEvidenceR1054": {
+    "source": "PRIOR_CONVERSATION_REPORT_NOT_ORIGINAL_RAW_RECEIPT",
+    "reportedDate": "2026-07-11",
+    "device": "NVIDIA GeForce RTX 2070 SUPER",
+    "torch": "2.4.1+cu118",
+    "cudaAvailable": true,
+    "workload": "stable-diffusion-v1-5 512x512 20 steps seed188",
+    "reportedOutput": "step1_proof.png",
+    "exactCurrentBuildAcceptance": false
+  }
 }
