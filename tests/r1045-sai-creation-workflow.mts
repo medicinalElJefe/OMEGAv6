@@ -68,3 +68,43 @@ for(let i=0;i<editedReturn.manifest.stages.length;i++){
 const wrongRoute=structuredClone(editedReturn.manifest);wrongRoute.route=[];
 await assert.rejects(()=>verifyCreationBundleR1045({...editedReturn.files,'manifest.json':new TextEncoder().encode(JSON.stringify(wrongRoute))},wrongRoute),/CREATION_ROUTE_REPLAY_MISMATCH/);
 console.log('R1057 RETURN RECEIPTS PASS: all six stage hashes independently reconstructed, route tamper refused, material continuity preserved');
+
+
+// Consolidation acceptance: run actual embedded source through the existing
+// mode evaluator, creation handoff, retained return and editable reopen.
+// The packaged numerical projection is not raw workbook or empirical proof.
+{
+ const {initCorpusPack,corpusState,evaluateCorpusModes}=await import('../src/corpusRuntime');
+ const {chartSourceModeFieldR979}=await import('../src/sourceBackedModeRuntimeR21');
+ const {restoreCreationProjectR1049}=await import('../src/system/creationWorkflowR1045.mjs');
+ await initCorpusPack();
+ const source=corpusState(37),chart=chartSourceModeFieldR979(37,1)[0],catalog=evaluateCorpusModes(source);
+ assert.equal(source.address,chart.address);
+ assert.equal(source.stateId,chart.stateId);
+ assert.equal(catalog.count,179);
+ assert.equal(catalog.results.length,179);
+ assert.equal(catalog.stay+catalog.turn+catalog.escalate,179);
+ assert.equal(chart.modes.length,20);
+ for(const row of chart.modes){
+  if(row.state==='GATED_MISSING_INPUTS')assert.equal(row.value,null);
+ }
+ const persistent=map(),handoff=map();
+ await prepareCreationProjectR1045(persistent,handoff,source,{objective:'Original projected source: shell engraving and SOMA return',mode:'dodecahedron',spiral:true});
+ const originalScene=await readCreationHandoffR1045(persistent,handoff,corpusState);
+ assert.equal(originalScene.address,source.address);
+ const returned=await executeCreationWorkflowR1045({scene:originalScene,record:source,points,renderSvg:svgSource});
+ const archived=unzipSync(zipSync(returned.files,{level:1}));
+ assert.equal(await verifyCreationBundleR1045(archived,returned.manifest),true);
+ assert.equal(returned.manifest.stages.length,6);
+ const restoredStorage=map(),restoredSession=map();
+ await restoreCreationProjectR1049(restoredStorage,restoredSession,archived,returned.manifest,corpusState);
+ const reopened=await readCreationHandoffR1045(restoredStorage,restoredSession,corpusState);
+ assert.equal(reopened.address,originalScene.address);
+ assert.equal(reopened.mode,originalScene.mode);
+ assert.equal(reopened.prompt,originalScene.prompt);
+ assert.notEqual(reopened.project,originalScene.project);
+ await assert.rejects(()=>restoreCreationProjectR1049(map(),map(),archived,returned.manifest,a=>{
+  const row=corpusState(a);return {...row,metrics:{...row.metrics,scar:row.metrics.scar+1}};
+ }),/CREATION_REOPEN_SOURCE_CHANGED/);
+ console.log('CONSOLIDATION SOURCE TO CREATION PASS: actual embedded corpus, 179 catalog scores and 20 source contracts kept distinct, six-stage original creation return, ZIP verification, editable reopen and source drift refusal');
+}

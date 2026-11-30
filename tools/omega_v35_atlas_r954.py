@@ -126,3 +126,78 @@ def _query_v35_index(root: Path,args:dict,safe_under,*,expected_sha256:str,expec
 def query_v35_original_atlas_r954(root:Path,args:dict,safe_under):
     return _query_v35_index(root,args,safe_under,
         expected_sha256=ORIGINAL_SHA256,expected_bytes=ORIGINAL_BYTES,expected_rows=ORIGINAL_ROWS)
+
+
+def _census_v35_r1068(root:Path,args:dict,safe_under,*,expected_sha256:str,expected_bytes:int,expected_rows:int):
+    """Exact source classification counts over every original row.
+
+    Null and empty classifications share an explicitly unassigned bucket.
+    Counts are charted-record frequencies, not independent observations.
+    """
+    if not isinstance(args,dict) or set(args)!={"source"}:
+        raise ValueError("R1068_CENSUS_ARGUMENT_SCHEMA_HELD")
+    name=args["source"]
+    if not isinstance(name,str) or len(name)>256 or not (name==NAME or name.endswith("/"+NAME)):
+        raise ValueError("R954_ORIGINAL_SQLITE_SOURCE_REQUIRED_HELD")
+    source=safe_under(root,name,True)
+    if source.stat().st_size!=expected_bytes:
+        raise ValueError("R954_ORIGINAL_SQLITE_SIZE_HELD")
+    if _sha_file(source)!=expected_sha256:
+        raise ValueError("R954_ORIGINAL_SQLITE_SHA256_HELD")
+    con=sqlite3.connect(source.as_uri()+"?mode=ro&immutable=1",uri=True,timeout=2)
+    try:
+        con.execute("PRAGMA query_only=ON")
+        if con.execute("PRAGMA quick_check").fetchone()[0]!="ok":
+            raise ValueError("R954_ORIGINAL_SQLITE_QUICK_CHECK_HELD")
+        total=con.execute("SELECT count(*) FROM rows").fetchone()[0]
+        if total!=expected_rows:
+            raise ValueError("R954_ORIGINAL_ATLAS_ROW_COUNT_HELD")
+        def grouped(columns,maximum):
+            # Column names are internal constants, never operator SQL.
+            expressions=",".join("COALESCE("+name+",'')" for name in columns)
+            sql="SELECT "+expressions+",count(*) FROM rows GROUP BY "+expressions+" ORDER BY "+expressions
+            records=con.execute(sql+" LIMIT ?",(maximum+1,)).fetchall()
+            if len(records)>maximum or sum(row[-1] for row in records)!=total:
+                raise ValueError("R1068_CENSUS_COVERAGE_OR_BOUND_HELD")
+            result=[]
+            for row in records:
+                if any(not isinstance(label,str) or len(label)>256 for label in row[:-1]):
+                    raise ValueError("R1068_CENSUS_LABEL_BOUND_HELD")
+                result.append({**dict(zip(columns,row[:-1])),"count":row[-1]})
+            return result
+        domain_gate=grouped(("domain","gate"),2048)
+        root_function=grouped(("root","function"),512)
+        gates=grouped(("gate",),32)
+        domains=grouped(("domain",),512)
+        # Every domain/gate cell must reconcile with both marginal totals.
+        from collections import Counter
+        by_domain=Counter()
+        by_gate=Counter()
+        for row in domain_gate:
+            by_domain[row["domain"]]+=row["count"]
+            by_gate[row["gate"]]+=row["count"]
+        if dict(by_domain)!={r["domain"]:r["count"] for r in domains} or dict(by_gate)!={r["gate"]:r["count"] for r in gates}:
+            raise ValueError("R1068_CENSUS_MARGINAL_DRIFT_HELD")
+    except sqlite3.DatabaseError as exc:
+        raise ValueError("R1068_SQLITE_CENSUS_HELD") from exc
+    finally:
+        con.close()
+    # Detect persistent source change during analysis; no cached trust.
+    if source.stat().st_size!=expected_bytes or _sha_file(source)!=expected_sha256:
+        raise ValueError("R1068_SOURCE_CHANGED_DURING_CENSUS_HELD")
+    result={"schema":"OMEGA_V35_RELATIONAL_CENSUS_R1068","sourceSha256":expected_sha256,
+            "originalRows":total,"domainGate":domain_gate,"rootFunction":root_function,
+            "domainTotals":domains,"gateTotals":gates,"completeSourceCoverage":True,
+            "unassignedEncoding":"NULL_AND_EMPTY_STRING_MERGED_AS_EMPTY_STRING",
+            "canonicalWrites":0,"originalChartedRowsNotIndependentScientificObservations":True,
+            "gpuComputeProven":False,"productionCertified":False}
+    # Preserve the existing bounded Studio receipt transport.
+    import json
+    if len(json.dumps(result,ensure_ascii=True,separators=(",",":")).encode("utf-8"))>180000:
+        raise ValueError("R1068_CENSUS_TRANSPORT_BOUND_HELD")
+    return result
+
+
+def census_v35_original_atlas_r1068(root:Path,args:dict,safe_under):
+    return _census_v35_r1068(root,args,safe_under,expected_sha256=ORIGINAL_SHA256,
+        expected_bytes=ORIGINAL_BYTES,expected_rows=ORIGINAL_ROWS)

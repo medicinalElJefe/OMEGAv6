@@ -157,19 +157,19 @@
     {
       "id": "ZIP_BYTES",
       "state": "OPEN",
-      "description": "156 named Drive parts are not independently hashed or reconstructed",
+      "description": "79 of 156 indexed split-distribution parts have recorded independent byte evidence; 77 still require verification. Broader backup-index reconciliation is not runtime parity.",
       "route": "Archive Operators"
     },
     {
       "id": "V61",
       "state": "OPEN",
-      "description": "V61.3 first part not found in targeted Library index, not proven globally absent",
+      "description": "R1028 records 19/20 V61.3 outer parts and 19/24 inner bins; Part 01 remains unlocated in the current verified backup index, not proven globally absent.",
       "route": "Archive Operators"
     },
     {
       "id": "BIN_PARITY",
       "state": "OPEN",
-      "description": "24 bin source and execution parity across versions not established",
+      "description": "Original V77 all 24 bins recovered and isolated original runtime/source/shader tests passed; cross-version and current OMEGA7 execution parity remain unestablished.",
       "route": "Archive Operators"
     },
     {
@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "R1067 extends R1066 candidate without discarding original source or numerical lineage. Existing Hub job-history endpoint reads 50 metadata records with stable (created_ms,id) keyset pagination, indexed ordering, bounded error previews and exact count; retains old full-list API for compatibility. Current Studio uses metadata pages and exact authenticated receipt lookup/refresh, not repeated large result downloads. Tests cover 103 same-time jobs, oversized stored results, invalid cursors and real authenticated HTTP. Candidate only; R1066 final workflows still pending at review.",
+  "latestGovernedWork": "Consolidation acceptance pass on R1068 candidate: independently read and hash-reconcile the entire 6,281,845-byte Drive backup index against its status document; all 300 proof-group file counts and original byte totals match (6,577 originals, 35,159,022,888 bytes, 70 unresolved). This is full index reconciliation, not fresh byte reads of all originals. Extend inherited R1045 and R1059 tests to exercise actual packaged source modes into retained editable creation and actual cloud output into original Hub history, source-pinned lineage, verified artifact reopen and source-drift recovery. No runtime, formula or authority expansion. All prior negative tests remain. Original V77 recovery: fetched all 28 Drive ZIP copies, 24 unique bins and four byte-identical duplicates, checked all 225 ZIP members against CRC and 224 assembly entries against SHA-256, 20 runtime-critical entries, reconstructed four original source streams from 96 fragments. Original runtime, source integration and EGL compile/link tests passed in isolated Linux. All 24 archived operator modules exactly match their registry bundle, 3,456 bounded fixture evaluations and pair coherence matched. Current successor parity still held; evidence exposed in existing V77 inventory.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -924,6 +924,11 @@
       "revision": "R1067",
       "conservation": "Bounded indexed job-history transport and exact historical receipt retrieval in existing Hub and Studio",
       "accepted": "CANDIDATE_SOURCE_ONLY"
+    },
+    {
+      "revision": "R1068",
+      "conservation": "Whole-source V35 relational census and exact indexed drill-through in existing local Hub and Studio",
+      "accepted": "CANDIDATE_SOURCE_ONLY"
     }
   ],
   "independentArchiveUnverifiedOtherListedParts": 77,
@@ -934,6 +939,28 @@
   "recoveredV35SourceEvidence": "audit/omega-v35-full-source-acceptance-r953.json",
   "v35OriginalAtlasSqliteEvidence": "audit/omega-v35-original-atlas-db-r954.json",
   "originalV35IndexedQueryPerformanceEvidence": "audit/omega-v35-fts-performance-r957.json",
+  "consolidationEvidence": {
+    "scope": "CURRENT_DRIVE_BACKUP_INDEX_BYTES_RECONCILED_NOT_FRESH_ORIGINAL_READBACK",
+    "indexSha256": "3626af8ea3bd03b9b13be52cc665866efd22f05b490758c81cb82dd2df9925c5",
+    "indexBytes": 6281845,
+    "proofGroups": 300,
+    "originalRecords": 6577,
+    "originalBytes": 35159022888,
+    "distinctContentDigests": 5010,
+    "unresolvedOriginals": 70,
+    "archiveZipRecords": 1233,
+    "allProofGroupCountsAndBytesReconciled": true,
+    "allOriginalDigestFormatsValid": true,
+    "v613Part01Found": false,
+    "omegaImport": "UNVERIFIED",
+    "freshFullOriginalByteReadback": false,
+    "existingIntegratedTests": [
+      "tests/r1045-sai-creation-workflow.mts",
+      "tests/r1059-cloud-local-atlas-e2e.py"
+    ],
+    "testScope": "EXACT_HEAD_CI_REQUIRED_NOT_YET_ACCEPTED"
+  },
+  "originalV77SourceAndRuntimeEvidence": "audit/omega-v77-original-24bin-source-conservation.json",
   "historicalGpuEvidenceR1054": {
     "source": "PRIOR_CONVERSATION_REPORT_NOT_ORIGINAL_RAW_RECEIPT",
     "reportedDate": "2026-07-11",

@@ -92,3 +92,16 @@ for(const flag of ['data-r937-governing-build-ledger','data-r937-workstream','da
 const docs=readFileSync('docs/OMEGA_ADVANCEMENT_LEDGER.md','utf8');
 assert.ok(docs.includes('omega-active-full-build-ledger-r937.json'),'canonical advancement index missing active ledger');
 console.log('R946 LEDGER TRANSITION PASS · 12 workstreams, 12 evidence-gated release receipts, 9 carried blockers, 10 revision history entries; evidence-based completion possible without false promotion.');
+
+// Original V77 receipt is a source witness, not current execution proof.
+const v77=get(a.originalV77SourceAndRuntimeEvidence);
+assert.equal(v77.schema,'OMEGA_V77_ORIGINAL_24_BIN_SOURCE_CONSERVATION');
+assert.equal(v77.bins.length,24);assert.deepEqual(v77.bins.map(b=>b.bin),Array.from({length:24},(_,i)=>i+1));
+assert.equal(v77.bins.reduce((n,b)=>n+b.copies,0),28);assert.equal(v77.bins.reduce((n,b)=>n+b.bytes,0),147865732);assert.equal(v77.bins.reduce((n,b)=>n+b.members,0),225);
+const v77Registry=readFileSync('src/v77BinLedgerR83.ts','utf8');
+for(const row of v77.bins){assert.ok(v77Registry.includes(row.sourceTitle));assert.match(row.sha256,/^[a-f0-9]{64}$/);assert.match(row.binModuleSha256,/^[a-f0-9]{64}$/)}
+assert.equal(v77.assemblyManifestFiles,224);assert.equal(v77.runtimeCriticalFiles,20);assert.equal(v77.sourceReconstruction.length,4);assert.ok(v77.sourceReconstruction.every(r=>r.fragments===24&&/^[a-f0-9]{64}$/.test(r.sha256)));
+assert.equal(v77.originalRuntimeTest.atlasClosure.addressesChecked,248832);assert.equal(v77.originalRuntimeTest.atlasClosure.fullMismatchCount,0);assert.equal(v77.originalRuntimeTest.atlasClosure.projectionMismatchCount,0);
+assert.equal(v77.originalBinFixtureReplay.binEvaluations,24*144);assert.equal(v77.nativeDeviceProven,false);assert.equal(v77.currentRuntimeParityProven,false);assert.equal(v77.canonicalWrites,0);
+assert.ok(readFileSync('src/OmegaSystemInventoryR83.tsx','utf8').includes('data-v77-original-source-witness'));
+assert.equal(a.blockers.find(b=>b.id==='BIN_PARITY').state,'OPEN');

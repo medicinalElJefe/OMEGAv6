@@ -1,3 +1,4 @@
+import v77OriginalEvidence from '../audit/omega-v77-original-24bin-source-conservation.json';
 export type V77BinR83={bin:number;id:string;direction:'OUTVERSE'|'INVERSE';name:string;sourceTitle:string};
 export const V77_BIN_SOURCE_R83={name:'V77',reviewedUniqueBins:24,boundary:'V77 archive bin presence is donor evidence, not hosted execution. Visibility does not imply automatic promotion; R83 exposes these bins so they cannot disappear from the interface while preserving proof-gated admission.'} as const;
 export const V77_BINS_R83:readonly V77BinR83[]=[
@@ -171,3 +172,7 @@ export const V77_BINS_R83:readonly V77BinR83[]=[
   }
 ] as const;
 export function validateV77BinsR83(){const ids=new Set(V77_BINS_R83.map(x=>x.bin));return{count:V77_BINS_R83.length,unique:ids.size,outverse:V77_BINS_R83.filter(x=>x.direction==='OUTVERSE').length,inverse:V77_BINS_R83.filter(x=>x.direction==='INVERSE').length,pass:V77_BINS_R83.length===24&&ids.size===24&&Math.min(...ids)===1&&Math.max(...ids)===24,boundary:V77_BIN_SOURCE_R83.boundary}}
+
+// Source witness only: current successor execution and admission remain separate.
+export const V77_ORIGINAL_EVIDENCE=v77OriginalEvidence;
+export function v77SourceWitness(bin:number){return V77_ORIGINAL_EVIDENCE.bins.find(row=>row.bin===bin)??null;}
