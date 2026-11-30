@@ -10,7 +10,7 @@ type Operation=typeof OPS[number];
 const surface:CSSProperties={padding:16,borderRadius:12,border:'1px solid #436079',background:'#0d1d2d',color:'#eff6fc',margin:'14px 0'};
 const field:CSSProperties={background:'#152f47',color:'#eaf5ff',border:'1px solid #607e98',padding:9,borderRadius:7,width:'100%',boxSizing:'border-box'};
 const button:CSSProperties={padding:'8px 13px',border:'1px solid #6a9fae',borderRadius:7,background:'#1a4d59',color:'#fff',cursor:'pointer'};
-async function requestHub(token:string,path:string,method:'GET'|'POST'='GET',body?:unknown):Promise<Json>{
+export async function requestHub(token:string,path:string,method:'GET'|'POST'='GET',body?:unknown):Promise<Json>{
  const controller=new AbortController();
  const timeout=window.setTimeout(()=>controller.abort(),7000);
  try{
