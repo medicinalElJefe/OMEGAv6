@@ -109,7 +109,7 @@ try {
         Write-Host 'R898 INTEGRATED WIN PASS: compiled Hub + authenticated localhost + OMEGA7 real HTTP, governed boundary retained.'
     } elseif (-not $NativeDesktop) {
         # Foreground UI keeps the integrated launcher attached to one lifecycle.
-        & $server -NoBrowser:$NoBrowser
+        & $server -NoBrowser:$NoBrowser -Port 4177
     }
 } finally {
     if ($null -ne $uiProcess -and -not $uiProcess.HasExited) {

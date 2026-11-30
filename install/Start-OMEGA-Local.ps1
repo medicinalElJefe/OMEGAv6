@@ -4,7 +4,8 @@
 param(
     [string] $SiteRoot,
     [switch] $NoBrowser,
-    [string] $ReadyFile
+    [string] $ReadyFile,
+    [ValidateRange(0,65535)][int] $Port=0
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -51,7 +52,11 @@ function Send-OmegaResponse($stream,[int]$code,[string]$reason,[string]$mime,[by
     if (-not $headOnly -and $body.Length -gt 0) { $stream.Write($body,0,$body.Length) }
     $stream.Flush()
 }
-$listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback,0)
+# Explicit fixed origin preserves local project storage between launches.
+# A busy fixed port refuses; never adopt a different process or silently drift origin.
+if ($Port -eq 0) { $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback,0) }
+else { $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback,$Port) }
+$listener.Server.ExclusiveAddressUse = $true
 $listener.Start()
 try {
     $port = ([System.Net.IPEndPoint]$listener.LocalEndpoint).Port

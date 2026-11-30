@@ -256,3 +256,6 @@ for(const marker of ['Atlas → field','SPHERE_V35_TENSOR_EXPORT','HISTORICAL_V3
 
 for(const marker of ['ShellGeometry.Load','OMEGA.R988.R989.csv','PaintShell','12-shell / grid','20,736 addresses','360 edges','Native canonical shell field not rendered'])assert.ok(nativeDesktopR1070.includes(marker),'R1073 native source geometry lost '+marker);
 assert.ok(workflow.includes('export-native-geometry-r1073.mjs')&&workflow.includes('/resource:$geometry,OMEGA.R988.R989.csv'),'R1073 compiler must embed the original canonical geometry');
+
+for(const marker of ['OperationInputs.Describe','OperationInputs.Parse','Local intelligence','--model-self-test','LOCAL_CHAT','previous_job_id','scheduled_ms','event_name','Find installed models'])assert.ok(nativeDesktopR1070.includes(marker),'R1074 governed native operation workflow missing '+marker);
+assert.ok(server.includes('ExclusiveAddressUse')&&readFileSync('install/Start-OMEGA-Integrated.ps1','utf8').includes('-Port 4177'),'Stable integrated origin required');
