@@ -1,3 +1,4 @@
+import {replayModeContextR1075,foldModeReturnsR1076} from '../sourceModeMissionR1075.mjs';
 import {replayCoupledFieldR1050,packCoupledTransferR1050,packAtlasOutputR1051} from '../atlasCoupledFieldR1050.mjs';
 import {replaySphereLaneR1040} from '../sphereLaneExecutionR1040.mjs';
 import {correlateFieldR999} from '../saiRelationalLearningR992.mjs';
@@ -55,6 +56,8 @@ export function recoverHierarchyBatchR1031(m){
 export async function validHierarchyCellR1031(data,task){
  const r=data?.receipt,result=data?.result;
  if(!Object.hasOwn(RESULT_KIND_R1048,task.executor)||result?.kind!==RESULT_KIND_R1048[task.executor])return false;
+ if(task.modeContext||result.modeReturn!==undefined){try{replayModeContextR1075(result.modeReturn,task.lane,task.modeContext)}catch{return false}}
+ if(task.requireModeContext===true&&(!task.modeContext||!result.modeReturn))return false;
  if(task.executor==='DETERMINISTIC'){
   if(result.lane!==task.lane||typeof result.summary!=='string'||!result.metrics||typeof result.metrics!=='object'||Array.isArray(result.metrics))return false;
   if(task.requireSpherePhase||result.spherePhase!==undefined){try{replaySphereLaneR1040(result.spherePhase,task.lane)}catch{return false}}
@@ -74,7 +77,7 @@ export async function validateHierarchyBranchR1031(m,b,data){
   if(!row.ok){verifiedRows.push({...row,receiptSha:null,receipt:null,resultJson:null,summary:'Cell return failed; no payload admitted'});continue}
   if(!hex(row.receiptSha)||typeof row.resultJson!=='string'||new TextEncoder().encode(row.resultJson).length>65536||row.receipt?.resultSha256!==row.receiptSha)return null;
   let result;try{result=JSON.parse(row.resultJson)}catch{return null}
-  const task={taskId:m.id+':'+cell.index,missionId:m.id,cellId:cell.id,index:cell.index,lane:cell.lane,executor:cell.executor,sourcePhase:cell.sourcePhase,requireSpherePhase:cell.executor==='DETERMINISTIC'};
+  const task={taskId:m.id+':'+cell.index,missionId:m.id,cellId:cell.id,index:cell.index,lane:cell.lane,executor:cell.executor,sourcePhase:cell.sourcePhase,modeContext:cell.modeContext,requireModeContext:!!m.modeContext,requireSpherePhase:cell.executor==='DETERMINISTIC'};
   if(!await validHierarchyCellR1031({ok:true,result,receipt:row.receipt},task)||await resultDigestR1012(row.resultJson)!==row.receiptSha)return null;
   const summary=String(result.summary||result.truthBoundary||'').trim();
   verifiedRows.push({...row,summary:summary.slice(0,900)});
@@ -95,6 +98,7 @@ export function accountHierarchyBranchR1031(m,b,verified){
  if(receipt)m.branchReceipts.push({...receipt,organ:b.organ});
  const rows=verified?.rows||b.cells.map(c=>({cellId:c.id,index:c.index,lane:c.lane,executor:c.executor,ok:false,status:502,receiptSha:null,summary:'Branch return unavailable or identity/digest invalid; outcome not admitted'}));
  if(Array.isArray(m.laneReturnArchive))m.laneReturnArchive.push(...rows.map(x=>{const projected=x.ok&&m.sphereInput==='PROJECTED_SCAR'&&x.executor==='DETERMINISTIC'?JSON.parse(x.resultJson).sourceSpherePhase:null;return {lane:x.lane,cellId:x.cellId,index:x.index,executor:x.executor,ok:x.ok,status:x.status,receiptSha:x.receiptSha??null,...(projected?{projectedAfter:projected.after}: {})}})); 
+ if(m.modeContext)m.modeReconvergence=foldModeReturnsR1076(m.modeReconvergence,rows);
  m.recentCellReturns=[...rows.map(x=>({cellId:x.cellId,index:x.index,lane:x.lane,executor:x.executor,ok:x.ok,status:x.status,receiptSha:x.receiptSha,summary:String(x.summary||'').slice(0,900)})).reverse(),...(m.recentCellReturns||[])].slice(0,36);
  m.providerContributions=[...m.providerContributions,...(verified?.contributions||[])].slice(0,24);
 }
@@ -157,6 +161,7 @@ export async function readHierarchyResultR1038(storage,m,params){
  if(!row)return {status:404,data:{ok:false,code:'RESULT_BYTES_NOT_RETAINED_LEGACY_RETURN'}};
  let result;try{result=JSON.parse(row.resultJson)}catch{return {status:409,data:{ok:false,code:'RESULT_BYTES_INVALID'}}}
  const index=Math.floor(lane/12),expectedCellId=capabilityProfile(decodeCell(index)).cellId;
+ if(m.modeContext&&(!result?.modeReturn||result.modeReturn.source?.manifestSha256!==m.sourceManifestSha256))return {status:409,data:{ok:false,code:'RESULT_MODE_CONTEXT_MISSING_OR_DRIFT'}};
  if(row.index!==index||row.cellId!==expectedCellId||(entry.cellId!==undefined&&entry.cellId!==expectedCellId)||(entry.index!==undefined&&entry.index!==index)||(entry.executor!==undefined&&entry.executor!==row.executor)||row.receipt?.resultSha256!==entry.receiptSha||await resultDigestR1012(row.resultJson)!==entry.receiptSha||!await validHierarchyCellR1031({ok:true,result,receipt:row.receipt},{missionId:m.id,taskId:m.id+':'+index,index,lane,cellId:expectedCellId,executor:row.executor}))return {status:409,data:{ok:false,code:'RESULT_BYTES_INTEGRITY_MISMATCH'}};
  if(m.sphereInput==='PROJECTED_SCAR'&&row.executor==='DETERMINISTIC'){try{const p=replaySourceSphereLaneR1041(result.sourceSpherePhase,lane);if(p.source.manifestSha256!==m.sourceManifestSha256||(p.source.generation??0)!==(m.continuationDepth??0)||(m.coupledFieldSha256&&p.source.coupledFieldSha256!==m.coupledFieldSha256))throw Error('SOURCE_MANIFEST_MISMATCH')}catch{return {status:409,data:{ok:false,code:'SOURCE_PHASE_REPLAY_FAILED'}}}}
  return {status:200,data:{ok:true,schema:'OMEGA_HIERARCHY_RESULT_R1038',missionId:m.id,...row,authority:'HASH_VERIFIED_EXECUTION_RETURN_NOT_CANON',canonicalMutation:false}};
@@ -178,7 +183,7 @@ export function prepareContinuationHierarchyR1042(prior){
  }
  const queue=[...map.values()].sort((a,b)=>a.domain-b.domain||a.phase-b.phase),now=Date.now(),isOrganism=prior.schema==='OMEGA_ORGANISM_MISSION_R123';
  if(!isOrganism&&prior.schema!=='OMEGA_AUTONOMIC_MISSION_R125')throw Error('PARENT_RUNTIME_INVALID');
- const m={schema:prior.schema,runtimeRevision:prior.runtimeRevision,id:(isOrganism?'organism_':'auto_')+crypto.randomUUID(),status:'QUEUED',intent:prior.intent,laneSlot:prior.laneSlot??null,sphereInput:'PROJECTED_SCAR',sourceManifestSha256:prior.sourceManifestSha256,continuationOf:prior.id,continuationParentRoot:prior.merkleRoot,continuationDepth:(prior.continuationDepth??0)+1,laneReturnArchive:[],createdAt:now,deadlineAt:now+1800000,totalCells:prior.totalCells,totalBranches:queue.length,completedCells:0,failedCells:0,completedBranches:0,failedBranches:0,queue,activeBranches:0,branchConcurrency:prior.branchConcurrency,maxDeterministicRetries:prior.maxDeterministicRetries,evidence:prior.evidence,budgets:{providerTotal:0,providerCells:0,reconvergence:0,genesis:0,optical:0},providerContributions:[],branchReceipts:[],proofState:'QUEUED_NOT_ADMITTED',canonicalMutation:false,...(isOrganism?{mode:prior.mode,seed:prior.seed,authority:prior.authority,organ:{target:Array.from({length:12},(_,d)=>queue.filter(b=>b.domain===d).length),completed:Array(12).fill(0),failed:Array(12).fill(0)}}:{projection:prior.projection,decision:prior.decision,metrics:prior.metrics,scope:prior.scope,detached:prior.detached,buildCapsule:null})};
+ const m={schema:prior.schema,runtimeRevision:prior.runtimeRevision,id:(isOrganism?'organism_':'auto_')+crypto.randomUUID(),status:'QUEUED',intent:prior.intent,laneSlot:prior.laneSlot??null,sphereInput:'PROJECTED_SCAR',sourceManifestSha256:prior.sourceManifestSha256,...(prior.modeContext?{modeContext:prior.modeContext}:{}),continuationOf:prior.id,continuationParentRoot:prior.merkleRoot,continuationDepth:(prior.continuationDepth??0)+1,laneReturnArchive:[],createdAt:now,deadlineAt:now+1800000,totalCells:prior.totalCells,totalBranches:queue.length,completedCells:0,failedCells:0,completedBranches:0,failedBranches:0,queue,activeBranches:0,branchConcurrency:prior.branchConcurrency,maxDeterministicRetries:prior.maxDeterministicRetries,evidence:prior.evidence,budgets:{providerTotal:0,providerCells:0,reconvergence:0,genesis:0,optical:0},providerContributions:[],branchReceipts:[],proofState:'QUEUED_NOT_ADMITTED',canonicalMutation:false,...(isOrganism?{mode:prior.mode,seed:prior.seed,authority:prior.authority,organ:{target:Array.from({length:12},(_,d)=>queue.filter(b=>b.domain===d).length),completed:Array(12).fill(0),failed:Array(12).fill(0)}}:{projection:prior.projection,decision:prior.decision,metrics:prior.metrics,scope:prior.scope,detached:prior.detached,buildCapsule:null})};
  return m;
 }
 export async function continueHierarchyR1042(owner,prior){const m=prepareContinuationHierarchyR1042(prior);await owner.save(m,true);return m}
@@ -196,6 +201,7 @@ export async function loadContinuationBranchR1042(owner,m,b,parent,coupling=null
   if(parent.continuationOf&&p.source.parentMissionId!==parent.continuationOf)throw Error('CONTINUATION_PARENT_LINEAGE_INVALID');
   if(coupling&&coupling.input[cell.lane]!==p.after)throw Error('COUPLED_PARENT_PROJECTION_MISMATCH');
   cell.sourcePhase=continuationSeedR1042(p,cell.lane,parent.id,entry.receiptSha,m.continuationDepth,coupling);
+  if(m.modeContext){const returned=replayModeContextR1075(result.modeReturn,cell.lane);if(returned.source.manifestSha256!==m.sourceManifestSha256)throw Error('CONTINUATION_MODE_SOURCE_MISMATCH');cell.modeContext=returned.source;}
  }
 }
 

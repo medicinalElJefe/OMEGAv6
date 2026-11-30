@@ -564,7 +564,10 @@ jobs:
           $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
           if (-not (Test-Path -LiteralPath $csc)) { throw 'Windows .NET Framework compiler unavailable' }
           $out = Join-Path $folder 'OMEGA-Desktop.exe'
-          & $csc /nologo /target:winexe /optimize+ /platform:x64 /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll "/out:$out" .\install\OmegaDesktopR1070.cs
+          $geometry = Join-Path $env:RUNNER_TEMP 'omega-native-geometry.csv'
+          node scripts/export-native-geometry-r1073.mjs $geometry
+          if ($LASTEXITCODE -ne 0) { throw 'Original R988/R989 geometry export held' }
+          & $csc /nologo /target:winexe /optimize+ /platform:x64 /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll "/out:$out" "/resource:$geometry,OMEGA.R988.R989.csv" .\install\OmegaDesktopR1070.cs
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $out)) { throw 'Native desktop compilation held' }
       - name: Assemble dependency-free operator launch package
         shell: pwsh

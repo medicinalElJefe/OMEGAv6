@@ -318,3 +318,34 @@ console.log('R1043 FULL COUPLED ATLAS PASS: 20,736 projected returns, 82,944 per
  }
  console.log('R1048 ATOMIC RETURN ACCEPTANCE PASS: exact executor kinds and numerical semantics, atomic failure recovery with no phantom success or replay');
 }
+
+
+// R1076: real coordinator execution through SHA-checked fixture source assets,
+// atomic mode accounting, and restart with no ASSETS binding. The fixture
+// exercises transport, not actual canonical source accuracy (covered by R1075).
+{
+ const manifest=structuredClone(fixtureManifest),regions=[];
+ manifest.modeFusionSchema='OMEGA_RELEASE_MODE_FUSION_R1075';
+ for(let i=0;i<144;i++){
+  const region=JSON.parse(fixtureRegions[i]);
+  for(const row of region.rows){
+   row.mode188={sratio:1,decision:'TURN',packetGate:'STAY'};
+   row.modeFusion={schema:manifest.modeFusionSchema,address:row.address,sourceCount:179,canonCount:62,provenance:{trusted:20,catalog:159,canon:62,gatedContracts:0},consensus:{trusted:.5,catalog:.5,canon:.5,fused:.5,dispersion:0,agreement:1,confidence:.5},operator:{canonical:'CONSTRUCT',advisory:'TURN',pressure:{CARRY:.5,CONSTRUCT:.5,PRUNE:.5,TURN:.6,ESCALATE:.5}},fingerprint:'01234567'};
+  }
+  const raw=JSON.stringify(region);regions.push(raw);manifest.regions[i].bytes=new TextEncoder().encode(raw).length;manifest.regions[i].sha256=await resultDigestR1012(raw);
+ }
+ const assets={fetch:async req=>{const name=new URL(req.url).pathname.split('/').at(-1);return new Response(name==='manifest.json'?JSON.stringify(manifest):regions[Number(name.slice(7,10))])}};
+ const storage=store1031(),root=new OmegaSwarmAutonomicCoordinator({storage},{...env1031,ASSETS:assets});
+ const response=await root.fetch(request1031('/missions',{intent:'source mode continuity',mode:'SOLO',laneSlot:5,providerBudget:0,sphereInput:'PROJECTED_SCAR',modeContext:'R151_SOURCE_FUSION'}));assert.equal(response.status,202);
+ const first=(await response.json()).mission;
+ await root.alarm();const parent=await root.get(first.id);
+ assert.equal(parent.completedCells,1);assert.equal(parent.receipt.modeReconvergence.complete,true);assert.equal(parent.receipt.modeReconvergence.sourceReadings,179);assert.equal(parent.receipt.modeReconvergence.canonReadings,62);assert.equal(parent.receipt.modeReconvergence.gateDisagreement,1);assert.equal(parent.receipt.modeReconvergence.operatorDisagreement,1);
+ const offline=new OmegaSwarmAutonomicCoordinator({storage},env1031);
+ const next=await offline.fetch(request1031('/missions/'+first.id+'/continue',{}));assert.equal(next.status,202);
+ const child=(await next.json()).mission;await offline.alarm();const settled=await offline.get(child.id);
+ assert.equal(settled.completedCells,1);assert.equal(settled.receipt.modeReconvergence.complete,true);assert.equal(settled.sourceManifestSha256,parent.sourceManifestSha256);
+ const lane=settled.laneReturnArchive[0].lane;
+ const get=async id=>JSON.parse((await(await offline.fetch(request1031('/missions/'+id+'/lane-result?lane='+lane))).json()).resultJson);
+ const before=await get(first.id),after=await get(child.id);assert.deepEqual(before.modeReturn,after.modeReturn);assert.equal(after.sourceSpherePhase.before,before.sourceSpherePhase.after);
+ console.log('R1076 source-bound mode execution, exact reconvergence and offline parent continuation PASS');
+}

@@ -113,8 +113,17 @@ namespace OmegaDesktop {
                 }
             }
         }
-        internal string Submit(string op, string args) {
-            var job = Obj(Request("/api/hub/jobs",new Dictionary<string,object>{{"operation",op},{"args",Decode(args)}})["job"]);
+        internal string[] Models() {
+            var d=Request("/api/hub/models");
+            var models=d["models"] as object[];
+            if(S(d,"schema")!="OMEGA_LOCAL_MODELS_R899"||models==null||models.Length>256)throw new InvalidOperationException("Local model inventory held.");
+            var output=new List<string>();foreach(var x in models){var m=x as string;if(m==null||!Regex.IsMatch(m,"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}$"))throw new InvalidOperationException("Invalid local model identity.");output.Add(m);}return output.ToArray();
+        }
+        internal string Submit(string op, string args, long delaySeconds=0, string eventName=null) {
+            var payload=new Dictionary<string,object>{{"operation",op},{"args",Decode(args)}};
+            if(delaySeconds>0)payload["scheduled_ms"]=(DateTime.UtcNow.Ticks-new DateTime(1970,1,1).Ticks)/10000+delaySeconds*1000;
+            if(!String.IsNullOrEmpty(eventName))payload["event_name"]=eventName;
+            var job = Obj(Request("/api/hub/jobs",payload)["job"]);
             string id = S(job,"id");
             if (!Hex(id,32)) throw new InvalidOperationException("Queue returned invalid ID; inspect history before resubmitting.");
             return id;
@@ -156,11 +165,54 @@ namespace OmegaDesktop {
             return frame;
         }
     }
+
+    // Exact R988/R989 coordinates embedded from the canonical JS source at build time.
+    internal sealed class ShellGeometry {
+        internal struct V {
+            internal double X,Y,Z;
+            internal V(double x,double y,double z){X=x;Y=y;Z=z;}
+        }
+        internal readonly V[] Points=new V[20736], From=new V[360], To=new V[360];
+        internal double Radius;
+        internal static ShellGeometry Load(){
+            var output=new ShellGeometry();
+            using(var stream=typeof(ShellGeometry).Assembly.GetManifestResourceStream("OMEGA.R988.R989.csv")){
+                if(stream==null||stream.Length>4194304)throw new InvalidOperationException("Original shell geometry resource unavailable.");
+                using(var reader=new StreamReader(stream,new UTF8Encoding(false,true))){
+                    if(reader.ReadLine()!="OMEGA_R988_R989_NATIVE_GEOMETRY_V1")throw new InvalidOperationException("Shell geometry schema held.");
+                    for(int i=0;i<20736;i++){
+                        string line=reader.ReadLine();if(line==null)throw new InvalidOperationException("Shell address census incomplete.");
+                        var fields=line.Split(',');if(fields.Length!=5||fields[0]!="P"||fields[1]!=i.ToString(CultureInfo.InvariantCulture))throw new InvalidOperationException("Shell address order held.");
+                        V p=ReadV(fields,2);output.Points[i]=p;output.Radius=Math.Max(output.Radius,Math.Sqrt(p.X*p.X+p.Y*p.Y+p.Z*p.Z));
+                    }
+                    for(int i=0;i<360;i++){
+                        string line=reader.ReadLine();if(line==null)throw new InvalidOperationException("Shell edge census incomplete.");
+                        var fields=line.Split(',');if(fields.Length!=9||fields[0]!="E"||fields[1]!=(i/30+1).ToString(CultureInfo.InvariantCulture)||fields[2]!=(i%30).ToString(CultureInfo.InvariantCulture))throw new InvalidOperationException("Shell edge order held.");
+                        output.From[i]=ReadV(fields,3);output.To[i]=ReadV(fields,6);
+                        foreach(V p in new[]{output.From[i],output.To[i]})output.Radius=Math.Max(output.Radius,Math.Sqrt(p.X*p.X+p.Y*p.Y+p.Z*p.Z));
+                    }
+                    if(reader.ReadLine()!=null||output.Radius<=0)throw new InvalidOperationException("Shell geometry resource drift.");
+                }
+            }
+            return output;
+        }
+        private static V ReadV(string[] fields,int offset){
+            double[] n=new double[3];
+            for(int i=0;i<3;i++)if(!Double.TryParse(fields[offset+i],NumberStyles.Float,CultureInfo.InvariantCulture,out n[i])||Double.IsNaN(n[i])||Double.IsInfinity(n[i])||Math.Abs(n[i])>1000)throw new InvalidOperationException("Shell point numeric bound held.");
+            return new V(n[0],n[1],n[2]);
+        }
+    }
     internal sealed class FieldCanvas : Control {
         private FieldFrame frame;
         private Bitmap grid;
         private float zoom=1; private PointF offset; private Point drag; private bool dragging;
         private int cell=-1;
+        private ShellGeometry shell;
+        private bool shellView,rotating;
+        private double yaw=.52,pitch=.32;
+        private readonly PointF[] projected=new PointF[20736];
+        private readonly double[] depth=new double[20736];
+        private readonly int[] sortedAddresses=new int[20736];
         internal event Action<int> CellPicked;
         internal event Action<int> CellOpened;
         internal FieldCanvas() { DoubleBuffered=true; ResizeRedraw=true; BackColor=Color.FromArgb(8,16,24); Dock=DockStyle.Fill; TabStop=true; }
@@ -172,12 +224,41 @@ namespace OmegaDesktop {
             }
             if(grid!=null)grid.Dispose();grid=image;frame=next;cell=-1;ResetView();
         }
-        internal void ResetView(){zoom=1;offset=PointF.Empty;Invalidate();}
+        internal void ResetView(){zoom=1;offset=PointF.Empty;yaw=.52;pitch=.32;Invalidate();}
+        internal void ToggleShell(){if(shell==null)shell=ShellGeometry.Load();shellView=!shellView;ResetView();}
+        private PointF Project(ShellGeometry.V v, out double z){
+            double a=Math.Cos(yaw),b=Math.Sin(yaw),c=Math.Cos(pitch),d=Math.Sin(pitch);
+            double x=v.X*a+v.Z*b, q=-v.X*b+v.Z*a, y=v.Y*c-q*d;z=v.Y*d+q*c;
+            double scale=Math.Max(1,Math.Min(Width-100,Height-100))*.46*zoom/shell.Radius;
+            return new PointF((float)(Width*.5+offset.X+x*scale),(float)(Height*.5+offset.Y-y*scale));
+        }
+        private void PaintShell(Graphics g){
+            for(int i=0;i<20736;i++){projected[i]=Project(shell.Points[i],out depth[i]);sortedAddresses[i]=i;}
+            Array.Sort(depth,sortedAddresses);
+            // Every address participates in the same original geometry, empty or occupied.
+            using(var pen=new Pen(Color.FromArgb(44,103,120),1)){
+                for(int i=0;i<360;i++){double a,b;g.DrawLine(pen,Project(shell.From[i],out a),Project(shell.To[i],out b));}
+            }
+            using(var empty=new SolidBrush(Color.FromArgb(36,68,82))){
+                var brushes=new SolidBrush[32];
+                try{
+                    for(int i=0;i<32;i++)brushes[i]=new SolidBrush(Color.FromArgb(55+i*6,128+i*4,145+i*3));
+                    foreach(int id in sortedAddresses){
+                        var p=projected[id];long m=frame==null?0:frame.Mass[id];
+                        if(m==0){g.FillRectangle(empty,p.X,p.Y,1,1);continue;}
+                        double a=Math.Log(1.0+m)/Math.Log(1.0+frame.Max);
+                        float size=(float)(2.5+5*a);g.FillEllipse(brushes[Math.Min(31,(int)(a*31))],p.X-size/2,p.Y-size/2,size,size);
+                    }
+                }finally{foreach(var brush in brushes)if(brush!=null)brush.Dispose();}
+            }
+            if(cell>=0)using(var pen=new Pen(Color.Gold,2)){var p=projected[cell];g.DrawEllipse(pen,p.X-7,p.Y-7,14,14);}
+        }
         private RectangleF FieldRect(){float size=Math.Max(1,Math.Min(Width-100,Height-100))*zoom;return new RectangleF((Width-size)/2+offset.X,(Height-size)/2+offset.Y,size,size);}
         protected override void OnPaint(PaintEventArgs e){
             base.OnPaint(e);var g=e.Graphics;g.Clear(BackColor);g.SmoothingMode=SmoothingMode.AntiAlias;
             var rect=FieldRect();
-            if(grid!=null){
+            if(shellView){PaintShell(g);}
+            else if(grid!=null){
                 g.InterpolationMode=InterpolationMode.NearestNeighbor;g.PixelOffsetMode=PixelOffsetMode.Half;g.DrawImage(grid,rect);
                 using(var pen=new Pen(Color.FromArgb(46,92,106),1))for(int i=0;i<=12;i++){float p=i*rect.Width/12;g.DrawLine(pen,rect.X+p,rect.Y,rect.X+p,rect.Bottom);g.DrawLine(pen,rect.X,rect.Y+p,rect.Right,rect.Y+p);}
                 if(cell>=0)using(var pen=new Pen(Color.Gold,2)){float w=rect.Width/144;g.DrawRectangle(pen,rect.X+cell%144*w,rect.Y+cell/144*w,w,w);}
@@ -187,16 +268,90 @@ namespace OmegaDesktop {
                 using(var font=new Font("Segoe UI",18,FontStyle.Regular))using(var brush=new SolidBrush(Color.FromArgb(162,190,207)))using(var fmt=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center})g.DrawString("Create or open a verified field",font,brush,new RectangleF(0,0,Width,Height),fmt);
             }
             using(var brush=new SolidBrush(Color.FromArgb(160,192,205)))using(var font=new Font("Segoe UI",10)){
-                g.DrawString("12⁴  /  144 × 144  /  Cell-mass projection",font,brush,18,14);
-                g.DrawString("Wheel: zoom   •   Right drag: pan   •   Click: address   •   Double-click: all active lanes",font,brush,18,Height-28);
+                g.DrawString(shellView?"R988 / R989  •  12 shells  •  20,736 addresses  •  360 edges":"12⁴  /  144 × 144  /  Cell-mass projection",font,brush,18,14);
+                g.DrawString(shellView?"Wheel: zoom  •  Left drag: orbit  •  Right drag: pan  •  Click: address":"Wheel: zoom   •   Right drag: pan   •   Click: address   •   Double-click: all active lanes",font,brush,18,Height-28);
             }
         }
         protected override void OnMouseWheel(MouseEventArgs e){float old=zoom;zoom=Math.Max(0.5f,Math.Min(32f,zoom*(e.Delta>0?1.25f:0.8f)));float ratio=zoom/old;offset=new PointF(e.X-Width/2f-(e.X-Width/2f-offset.X)*ratio,e.Y-Height/2f-(e.Y-Height/2f-offset.Y)*ratio);Invalidate();}
-        protected override void OnMouseDown(MouseEventArgs e){Focus();if(e.Button==MouseButtons.Right){drag=e.Location;dragging=true;Capture=true;return;}if(e.Button!=MouseButtons.Left||frame==null)return;var r=FieldRect();if(!r.Contains(e.Location))return;int x=(int)((e.X-r.X)*144/r.Width),y=(int)((e.Y-r.Y)*144/r.Height);if(x<0||x>=144||y<0||y>=144)return;cell=y*144+x;Invalidate();if(CellPicked!=null)CellPicked(cell);}
+        protected override void OnMouseDown(MouseEventArgs e){Focus();if(e.Button==MouseButtons.Right){drag=e.Location;dragging=true;Capture=true;return;}if(e.Button!=MouseButtons.Left)return;if(shellView){drag=e.Location;rotating=true;Capture=true;return;}if(frame==null)return;var r=FieldRect();if(!r.Contains(e.Location))return;int x=(int)((e.X-r.X)*144/r.Width),y=(int)((e.Y-r.Y)*144/r.Height);if(x<0||x>=144||y<0||y>=144)return;cell=y*144+x;Invalidate();if(CellPicked!=null)CellPicked(cell);}
         protected override void OnMouseDoubleClick(MouseEventArgs e){base.OnMouseDoubleClick(e);if(e.Button==MouseButtons.Left&&cell>=0&&CellOpened!=null)CellOpened(cell);}
-        protected override void OnMouseMove(MouseEventArgs e){if(dragging){offset=new PointF(offset.X+e.X-drag.X,offset.Y+e.Y-drag.Y);drag=e.Location;Invalidate();}}
-        protected override void OnMouseUp(MouseEventArgs e){dragging=false;Capture=false;}
+        protected override void OnMouseMove(MouseEventArgs e){if(dragging){offset=new PointF(offset.X+e.X-drag.X,offset.Y+e.Y-drag.Y);drag=e.Location;Invalidate();}else if(rotating){yaw+=(e.X-drag.X)*.008;pitch+=(e.Y-drag.Y)*.008;drag=e.Location;Invalidate();}}
+        protected override void OnMouseUp(MouseEventArgs e){if(rotating&&e.Button==MouseButtons.Left&&frame!=null){int nearest=-1;double best=49;for(int j=sortedAddresses.Length-1;j>=0;j--){int id=sortedAddresses[j];double dx=projected[id].X-e.X,dy=projected[id].Y-e.Y,q=dx*dx+dy*dy;if(q<best){best=q;nearest=id;}}if(nearest>=0){cell=nearest;Invalidate();if(CellPicked!=null)CellPicked(cell);}}dragging=false;rotating=false;Capture=false;}
         protected override void Dispose(bool disposing){if(disposing&&grid!=null)grid.Dispose();base.Dispose(disposing);}
+    }
+
+    internal sealed class OperationInputs {
+        internal sealed class Field {
+            internal string Name, Label, Kind, Default;
+            internal bool Optional;
+            internal Field(string name,string label,string kind,string initial="",bool optional=false){Name=name;Label=label;Kind=kind;Default=initial;Optional=optional;}
+        }
+        private static Field F(string key,string label,string kind,string initial="",bool optional=false){return new Field(key,label,kind,initial,optional);}
+        private static Field[] Seed(bool export){
+            var list=new List<Field>{F("cell","Cell address (0–20,735)","int","0"),F("lane","State lane (0–20,735)","int","0"),F("mass","Integer mass","int","1048576"),F("steps","Evolution steps (0–8)","int","4"),F("cell_axis","Cell base-12 axis (0–3)","int","0"),F("lane_axis","Lane base-12 axis (0–3)","int","1")};
+            if(export)list.Add(F("destination","New checkpoint CSV","path","field-"+Guid.NewGuid().ToString("N")+".csv"));return list.ToArray();
+        }
+        private static Field[] Inference(bool atlas,bool chat){
+            var list=new List<Field>{F("model","Installed Ollama model","model"),F("prompt","Prompt","multi"),F("num_predict","Generated token limit (1–512)","int","256")};
+            if(atlas){list.Add(F("query_job_id","Completed original Atlas query ID","id"));list.Add(F("row_ids","One to five original row IDs","ids"));}
+            if(chat)list.Add(F("previous_job_id","Completed conversation parent (optional)","id","",true));
+            return list.ToArray();
+        }
+        internal static Field[] Describe(string op,string checkpoint){
+            switch(op){
+                case "HASH_TREE":return new[]{F("path","Approved relative directory","path",".")};
+                case "CSV_STATS":case "VERIFY_LEDGER_SPLIT":case "VERIFY_LEDGER_SET":return new[]{F("source","Original relative source file","path")};
+                case "COPY_ARTIFACT":return new[]{F("source","Original relative source file","path"),F("destination","New relative destination","path")};
+                case "EXPORT_MANIFEST":return new[]{F("sources","Relative source files, one per line","paths"),F("destination","New manifest JSON","path","manifest-"+Guid.NewGuid().ToString("N")+".json")};
+                case "LOCAL_INFER":return Inference(false,false);
+                case "LOCAL_CHAT":return Inference(false,true);
+                case "LOCAL_ATLAS_INFER":return Inference(true,false);
+                case "SPHERE_TENSOR_STEP":return Seed(false);
+                case "SPHERE_TENSOR_EXPORT":return Seed(true);
+                case "SPHERE_TENSOR_VERIFY":case "SPHERE_TENSOR_AUDIT_LINEAGE":return new[]{F("export_job_id","Completed checkpoint ID","id",checkpoint)};
+                case "SPHERE_TENSOR_CONTINUE":return new[]{F("export_job_id","Completed checkpoint ID","id",checkpoint),F("destination","New checkpoint CSV","path","field-"+Guid.NewGuid().ToString("N")+".csv"),F("steps","Additional steps (1–8)","int","1"),F("cell_axis","Cell axis","int","0"),F("lane_axis","Lane axis","int","1")};
+                case "SPHERE_TENSOR_RENDER":return new[]{F("export_job_id","Completed checkpoint ID","id",checkpoint),F("destination","New SVG","path","field-"+Guid.NewGuid().ToString("N")+".svg")};
+                case "SPHERE_CUDA_PROJECTION_VERIFY":return new[]{F("render_job_id","Completed R907 render ID","id")};
+                case "SPHERE_ATLAS_OUTPUT_REPLAY":return new[]{F("source","Original Atlas transfer JSON","path"),F("expected_sha256","Exact original file SHA-256","sha")};
+                case "SPHERE_ATLAS_TENSOR_EXPORT":return new[]{F("source_job_id","Completed Atlas output replay ID","id"),F("destination","New checkpoint CSV","path","field-"+Guid.NewGuid().ToString("N")+".csv")};
+                case "SPHERE_V35_TENSOR_EXPORT":return new[]{F("query_job_id","Completed original query ID","id"),F("row_ids","One to 25 original row IDs","ids"),F("mass_per_row","Mass per record","int","1048576"),F("steps","Evolution steps (0–8)","int","4"),F("destination","New checkpoint CSV","path","field-"+Guid.NewGuid().ToString("N")+".csv")};
+                case "HISTORICAL_ZIP_AUDIT":return new[]{F("source","Original ZIP under approved root","path"),F("expected_sha256","Optional exact SHA-256","sha","",true)};
+                case "HISTORICAL_RELEASE_SET_AUDIT":return new[]{F("manifest","Original release source-index JSON","path","audit/omega-drive-historical-archive-source-index-r936.json"),F("archive_folder","Relative ZIP folder","path","."),F("release","Release ID","text","B053")};
+                case "HISTORICAL_V35_ATLAS_QUERY":return new[]{F("source","Original SQLite","path","data/v35/psc_finished_atlas.sqlite"),F("term","Literal search terms","text","water",true),F("domain","Original domain filter","text","",true),F("gate","Original gate filter","gate","",true),F("cursor","Original row cursor","int","0"),F("limit","Rows (1–25)","int","25")};
+                case "HISTORICAL_V35_CENSUS":return new[]{F("source","Original SQLite","path","data/v35/psc_finished_atlas.sqlite")};
+                case "HISTORICAL_V35_ATLAS_PREPARE":return new[]{F("source","Original V35 part 18 ZIP or V61 manifest","path","OMEGA_COMPLETE_SYSTEM/delivery_runtime/LARGE_FILE_REASSEMBLY_MANIFEST.json"),F("destination","New SQLite destination","path","data/v35/psc_finished_atlas.sqlite")};
+                case "HISTORICAL_B043_RECONSTRUCT":return new[]{F("manifest","Original B043 partition manifest","path","OMEGA_B043_PARTITION_MANIFEST.json"),F("archive_folder","29-wrapper directory","path","."),F("destination","New original B043 ZIP","path","OMEGA_B043_FULL_SYSTEM.zip")};
+                case "HISTORICAL_B010_EXECUTE":return new[]{F("source","Pinned original B010 ZIP","path"),F("steps","Frames (1–12)","int","3"),F("view_mode","Original view mode","text","cinematic"),F("domain","Original domain","text","semantic"),F("scale","Original scale","text","surface"),F("color_profile","Original pigment","text","violet"),F("quality","Original quality","text","production")};
+                case "HISTORICAL_DUPLEX24_CORRELATE":return new[]{F("manifest","Original release manifest","path"),F("archive_folder","Original ZIP folder","path",".")};
+                case "CORRELATE_HISTORICAL_FIELD":return new[]{F("b010_job_id","Completed B010 execution","id"),F("tensor_job_id","Completed tensor computation","id"),F("duplex_job_id","Optional completed Duplex24","id","",true)};
+                case "RESIDUAL_RESTORE":return new Field[0]; // Original R195 authority intentionally held.
+                default:throw new InvalidOperationException("Unimplemented native operation contract: "+op);
+            }
+        }
+        internal static Dictionary<string,object> Parse(string op,Field[] fields,Dictionary<string,string> values){
+            var args=new Dictionary<string,object>();
+            foreach(var field in fields){
+                string v=values[field.Name].Trim();
+                if(v.Length==0&&field.Optional){if(op=="HISTORICAL_V35_ATLAS_QUERY")args[field.Name]="";continue;}
+                if(v.Length==0)throw new InvalidOperationException(field.Label+" is required.");
+                if(field.Kind=="int"){long n;if(!Int64.TryParse(v,NumberStyles.None,CultureInfo.InvariantCulture,out n)||n<0||n>1000000000000000L)throw new InvalidOperationException(field.Label+" must be a bounded nonnegative integer.");args[field.Name]=n;}
+                else if(field.Kind=="id"||field.Kind=="sha"){if(!HubClient.Hex(v,field.Kind=="id"?32:64))throw new InvalidOperationException(field.Label+" is not an exact identifier.");args[field.Name]=v;}
+                else if(field.Kind=="ids"){var ids=new List<int>();foreach(var part in v.Split(',')){int id;if(!Int32.TryParse(part.Trim(),NumberStyles.None,CultureInfo.InvariantCulture,out id)||id<1||id>149679||ids.Contains(id))throw new InvalidOperationException("Invalid or duplicate original row ID.");ids.Add(id);}if(ids.Count>(op=="LOCAL_ATLAS_INFER"?5:25))throw new InvalidOperationException("Original row selection bound exceeded.");args[field.Name]=ids.ToArray();}
+                else if(field.Kind=="paths"){var list=new List<string>();foreach(var line in v.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries))if(line.Trim()!="")list.Add(Relative(line.Trim()));if(list.Count==0||list.Count>5000)throw new InvalidOperationException("Source list bound.");args[field.Name]=list.ToArray();}
+                else if(field.Kind=="path")args[field.Name]=Relative(v);
+                else {if(v.Length>8192)throw new InvalidOperationException(field.Label+" exceeds the input bound.");args[field.Name]=v;}
+            }
+            if(op=="SPHERE_TENSOR_STEP"||op=="SPHERE_TENSOR_EXPORT"){
+                var seed=new Dictionary<string,object>();foreach(string key in new[]{"cell","lane","mass"}){seed[key]=args[key];args.Remove(key);}args["seeds"]=new[]{seed};
+            }
+            if(op=="HISTORICAL_B010_EXECUTE"){
+                var axes=new Dictionary<string,object>();foreach(string key in new[]{"view_mode","domain","scale","color_profile","quality"}){axes[key]=args[key];args.Remove(key);}args["axes"]=axes;
+            }
+            return args;
+        }
+        private static string Relative(string v){
+            if(v.StartsWith("/")||v.Contains("\\")||v.Contains(":")||Array.IndexOf(v.Split('/'),"..")>=0||v.Split('/')[0].Equals(".omega",StringComparison.OrdinalIgnoreCase)||v.IndexOf('\0')>=0)throw new InvalidOperationException("Only approved-root relative paths are allowed.");return v;
+        }
     }
     internal sealed class Workspace : Form {
         private readonly HubClient hub;
@@ -219,9 +374,11 @@ namespace OmegaDesktop {
             ActionButton("Add seed",()=>{StageSeed();return Task.FromResult(0);});
             ActionButton("Clear seeds",()=>{seedComposition.Clear();status.Text="Staged seed composition cleared. Existing checkpoint unchanged.";return Task.FromResult(0);});
             ActionButton("Atlas → field",async()=>await Atlas());
+            ActionButton("Local intelligence",async()=>await Intelligence());
             ActionButton("Continue",async()=>await Generate(true));
             ActionButton("Open checkpoint",async()=>await OpenHistory());
             ActionButton("Export verified SVG",async()=>await Render());
+            ActionButton("12-shell / grid",()=>{try{canvas.ToggleShell();}catch(Exception ex){status.Text="HELD / "+ex.Message;}return Task.FromResult(0);});
             ActionButton("Fit view",()=>{canvas.ResetView();return Task.FromResult(0);});
             commands.Items.Add(new ToolStripSeparator());ActionButton("All operations…",async()=>await Advanced());root.Controls.Add(commands,0,1);
             var inputs=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=false,Padding=new Padding(15,4,0,0),BackColor=Color.FromArgb(19,31,42)};
@@ -351,28 +508,117 @@ namespace OmegaDesktop {
             });
         }
         private static void ShowText(IWin32Window owner,string title,string content){using(var form=new Form{Text=title,Width=850,Height=550,StartPosition=FormStartPosition.CenterParent}){form.Controls.Add(new TextBox{Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Both,WordWrap=false,Dock=DockStyle.Fill,Text=content,Font=new Font("Consolas",10)});form.ShowDialog(owner);}}
+        private async Task Intelligence(){
+            await Act(async delegate{
+                string[] available=await Task.Run(()=>hub.Models());if(available.Length==0)throw new InvalidOperationException("No installed local model. OMEGA does not fabricate a response or download models.");
+                using(var dlg=new Form{Text="OMEGA / SAI local intelligence",Width=1040,Height=740,StartPosition=FormStartPosition.CenterParent,BackColor=background,ForeColor=ink,Font=Font}){
+                    var model=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Top};model.Items.AddRange(available);model.SelectedIndex=0;
+                    var transcript=new RichTextBox{Dock=DockStyle.Fill,ReadOnly=true,BackColor=background,ForeColor=ink,Font=new Font("Segoe UI",12)};
+                    var prompt=new TextBox{Multiline=true,Dock=DockStyle.Fill,MaxLength=4096,ScrollBars=ScrollBars.Vertical,BackColor=background,ForeColor=ink};
+                    var footer=new FlowLayoutPanel{Dock=DockStyle.Fill};var send=new Button{Text="Send to local model",AutoSize=true};var fresh=new Button{Text="New conversation",AutoSize=true};var recover=new Button{Text="Resume exact job",AutoSize=true};var lookup=new TextBox{Width=265,MaxLength=32};footer.Controls.AddRange(new Control[]{send,fresh,recover,lookup});
+                    var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=4,Padding=new Padding(16)};layout.RowStyles.Add(new RowStyle(SizeType.Absolute,40));layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,100));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,48));layout.Controls.Add(model,0,0);layout.Controls.Add(transcript,0,1);layout.Controls.Add(prompt,0,2);layout.Controls.Add(footer,0,3);dlg.Controls.Add(layout);
+                    string previous=null;bool running=false;
+                    Action<string> append=text=>{transcript.AppendText(text+"\n\n");transcript.SelectionStart=transcript.TextLength;transcript.ScrollToCaret();};
+                    Action<bool> controls=enabled=>{send.Enabled=fresh.Enabled=recover.Enabled=model.Enabled=enabled;};
+                    fresh.Click+=delegate{previous=null;transcript.Clear();lookup.Clear();};
+                    model.SelectedIndexChanged+=delegate{previous=null;transcript.Clear();lookup.Clear();};
+                    recover.Click+=async delegate{
+                        if(running)return;running=true;controls(false);
+                        try{
+                            var job=await Task.Run(()=>hub.Detail(lookup.Text.Trim()));var data=HubClient.Obj(job["result"]);
+                            if(HubClient.S(job,"state")!="COMPLETED"||HubClient.S(job,"operation")!="LOCAL_CHAT"||HubClient.S(data,"schema")!="OMEGA_LOCAL_CHAT_R916"||!HubClient.Hex(HubClient.S(job,"result_sha256"),64))throw new InvalidOperationException("Completed local conversation receipt required.");
+                            string actual=HubClient.S(data,"model");if(Array.IndexOf(available,actual)<0)throw new InvalidOperationException("Original conversation model is not installed.");
+                            model.SelectedItem=actual;previous=HubClient.S(job,"id");lookup.Text=previous;transcript.Clear();append("Recovered previous turn / "+previous+"\nUser: "+HubClient.S(HubClient.Obj(job["args"]),"prompt")+"\nSAI: "+HubClient.S(data,"response")+"\nReceipt "+HubClient.S(job,"result_sha256"));
+                        }catch(Exception ex){append("HELD / "+ex.Message);}finally{running=false;controls(true);}
+                    };
+                    send.Click+=async delegate{
+                        if(running||String.IsNullOrWhiteSpace(prompt.Text))return;running=true;controls(false);
+                        string question=prompt.Text,selectedModel=Convert.ToString(model.SelectedItem);
+                        var args=new Dictionary<string,object>{{"model",selectedModel},{"prompt",question},{"num_predict",512}};if(previous!=null)args["previous_job_id"]=previous;
+                        append("You\n"+question);prompt.Clear();
+                        try{
+                            var id=await Task.Run(()=>hub.Submit("LOCAL_CHAT",hub.Encode(args)));lookup.Text=id;
+                            var job=await WaitJob(id);var data=HubClient.Obj(job["result"]);
+                            if(HubClient.S(data,"schema")!="OMEGA_LOCAL_CHAT_R916"||HubClient.S(data,"model")!=selectedModel||!HubClient.Hex(HubClient.S(job,"result_sha256"),64))throw new InvalidOperationException("Unexpected conversation receipt.");
+                            previous=id;append("SAI / "+selectedModel+"\n"+HubClient.S(data,"response")+"\nReceipt "+HubClient.S(job,"result_sha256"));
+                        }catch(Exception ex){append("HELD / "+ex.Message+"\nInspect the exact job before retrying.");}finally{running=false;controls(true);}
+                    };
+                    dlg.FormClosing+=delegate(object sender,FormClosingEventArgs e){if(running)e.Cancel=true;};
+                    append("Local Ollama only. Conversation context is recovered from durable verified job receipts. Model output is advisory; it cannot dispatch actions.");
+                    dlg.ShowDialog(this);
+                }
+            });
+        }
         private async Task Advanced(){
             await Act(async delegate{
-                var catalog=await Task.Run(()=>hub.Operations());string op=null,args=null;
-                using(var form=new Form{Text="Governed operation catalog",Width=760,Height=490,StartPosition=FormStartPosition.CenterParent,BackColor=background,ForeColor=ink,Font=Font}){
-                    var combo=new ComboBox{Dock=DockStyle.Top,DropDownStyle=ComboBoxStyle.DropDownList};combo.Items.AddRange(catalog);combo.SelectedIndex=0;
-                    var input=new TextBox{Dock=DockStyle.Fill,Multiline=true,ScrollBars=ScrollBars.Both,Text="{}",Font=new Font("Consolas",11)};
-                    var button=new Button{Dock=DockStyle.Bottom,Height=45,Text="Review and submit"};button.Click+=delegate{try{hub.Decode(input.Text);op=Convert.ToString(combo.SelectedItem);args=input.Text;if(MessageBox.Show(form,"Submit "+op+" to the approved-root Hub?","Explicit operation confirmation",MessageBoxButtons.OKCancel)==DialogResult.OK)form.DialogResult=DialogResult.OK;}catch(Exception ex){MessageBox.Show(form,ex.Message);}};
-                    form.Controls.Add(input);form.Controls.Add(combo);form.Controls.Add(button);if(form.ShowDialog(this)!=DialogResult.OK)return;
+                var catalog=await Task.Run(()=>hub.Operations());string op=null,args=null,eventName=null;long delay=0;
+                using(var form=new Form{Text="OMEGA / Governed execution",Width=820,Height=680,StartPosition=FormStartPosition.CenterParent,BackColor=background,ForeColor=ink,Font=Font}){
+                    var layout=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=4,ColumnCount=1,Padding=new Padding(16)};
+                    layout.RowStyles.Add(new RowStyle(SizeType.Absolute,42));layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,42));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,48));
+                    var combo=new ComboBox{Dock=DockStyle.Fill,DropDownStyle=ComboBoxStyle.DropDownList};combo.Items.AddRange(catalog);layout.Controls.Add(combo,0,0);
+                    var scroll=new Panel{Dock=DockStyle.Fill,AutoScroll=true};layout.Controls.Add(scroll,0,1);
+                    var editors=new Dictionary<string,Control>();OperationInputs.Field[] fields=null;
+                    var schedule=new FlowLayoutPanel{Dock=DockStyle.Fill};var delayBox=new NumericUpDown{Minimum=0,Maximum=604800,Width=100};var eventBox=new TextBox{Width=220,MaxLength=64};
+                    schedule.Controls.Add(new Label{Text="Delay (seconds)",AutoSize=true});schedule.Controls.Add(delayBox);schedule.Controls.Add(new Label{Text="Optional release event",AutoSize=true});schedule.Controls.Add(eventBox);layout.Controls.Add(schedule,0,2);
+                    var button=new Button{Dock=DockStyle.Fill,Text="Review and queue operation"};layout.Controls.Add(button,0,3);form.Controls.Add(layout);
+                    Action rebuild=()=>{
+                        while(scroll.Controls.Count>0)scroll.Controls[0].Dispose();editors.Clear();
+                        fields=OperationInputs.Describe(Convert.ToString(combo.SelectedItem),current==null?"":current.Id);
+                        var rows=new TableLayoutPanel{AutoSize=true,Dock=DockStyle.Top,ColumnCount=1};
+                        if(fields.Length==0)rows.Controls.Add(new Label{Text="Original R195 source authority required. This operation remains held.",AutoSize=true});
+                        foreach(var f in fields){
+                            rows.Controls.Add(new Label{Text=f.Label,AutoSize=true,ForeColor=ink,Margin=new Padding(0,8,0,3)});
+                            Control input;
+                            if(f.Kind=="gate"){var select=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Top};select.Items.AddRange(new object[]{"","STAY","TURN","ESCALATE","ADMIT"});select.SelectedIndex=0;input=select;}
+                            else {input=new TextBox{Text=f.Default,Dock=DockStyle.Top,Multiline=f.Kind=="multi"||f.Kind=="paths",Height=f.Kind=="multi"||f.Kind=="paths"?86:28,BackColor=background,ForeColor=ink,MaxLength=8192};}
+                            editors.Add(f.Name,input);rows.Controls.Add(input);
+                            if(f.Kind=="model"){var discover=new Button{Text="Find installed models",AutoSize=true};var modelInput=input;discover.Click+=async delegate{try{var names=await Task.Run(()=>hub.Models());if(modelInput.IsDisposed)return;if(names.Length==0)throw new InvalidOperationException("No local model installed.");using(var choose=new Form{Text="Installed models",Width=500,Height=340,StartPosition=FormStartPosition.CenterParent}){var list=new ListBox{Dock=DockStyle.Fill};list.Items.AddRange(names);var select=new Button{Text="Use selected model",Dock=DockStyle.Bottom,DialogResult=DialogResult.OK};choose.Controls.Add(list);choose.Controls.Add(select);if(choose.ShowDialog(form)==DialogResult.OK&&list.SelectedItem!=null)modelInput.Text=Convert.ToString(list.SelectedItem);}}catch(Exception ex){if(!form.IsDisposed)MessageBox.Show(form,ex.Message);}};rows.Controls.Add(discover);}
+                        }
+                        scroll.Controls.Add(rows);
+                    };
+                    combo.SelectedIndexChanged+=delegate{rebuild();};combo.SelectedIndex=0;
+                    button.Click+=delegate{
+                        try{
+                            op=Convert.ToString(combo.SelectedItem);var values=new Dictionary<string,string>();foreach(var entry in editors)values[entry.Key]=entry.Value.Text;
+                            args=hub.Encode(OperationInputs.Parse(op,fields,values));delay=(long)delayBox.Value;eventName=eventBox.Text.Trim();
+                            if(eventName!=""&&!Regex.IsMatch(eventName,"^[A-Za-z_][A-Za-z0-9_]{0,63}$"))throw new InvalidOperationException("Release event must be an identifier.");
+                            if(MessageBox.Show(form,"Queue "+op+" under the approved root?"+(delay>0?"\nDelayed "+delay+" seconds.":"")+(eventName!=""?"\nWait for event "+eventName:""),"Explicit operation confirmation",MessageBoxButtons.OKCancel)==DialogResult.OK)form.DialogResult=DialogResult.OK;
+                        }catch(Exception ex){MessageBox.Show(form,ex.Message);}
+                    };
+                    if(form.ShowDialog(this)!=DialogResult.OK)return;
                 }
-                string id=await Task.Run(()=>hub.Submit(op,args));var result=await WaitJob(id);ShowText(this,"Returned job / "+id,hub.Encode(result));status.Text="Completed "+op+" / "+id;
+                string id=await Task.Run(()=>hub.Submit(op,args,delay,eventName));
+                if(delay>0||!String.IsNullOrEmpty(eventName)){status.Text="Durable scheduled job / "+id;return;}
+                var result=await WaitJob(id);
+                if(op=="SPHERE_TENSOR_EXPORT"||op=="SPHERE_TENSOR_CONTINUE"||op=="SPHERE_V35_TENSOR_EXPORT"||op=="SPHERE_ATLAS_TENSOR_EXPORT")Present(await Task.Run(()=>hub.LoadFrame(id)));
+                else ShowText(this,"Returned job / "+id,hub.Encode(result));
+                status.Text="Completed "+op+" / "+id;
             });
         }
     }
     internal static class Program {
         [STAThread] internal static int Main(string[] args) {
-            bool selfTest=args.Length==2&&args[1]=="--self-test";
+            bool selfTest=args.Length==2&&args[1]=="--self-test", modelTest=args.Length==2&&args[1]=="--model-self-test";
             try {
-                if(args.Length!=1&&!selfTest)throw new InvalidOperationException("Launch using OPEN-OMEGA-DESKTOP.cmd.");
+                if(args.Length!=1&&!selfTest&&!modelTest)throw new InvalidOperationException("Launch using OPEN-OMEGA-DESKTOP.cmd.");
                 string root=Path.GetFullPath(args[0]);var hub=new HubClient(root);
                 Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
+                if(modelTest){
+                    string model="omega-ci-fixture:latest";if(Array.IndexOf(hub.Models(),model)<0)throw new InvalidOperationException("Fixture discovery failed.");
+                    string parent=null;
+                    for(int i=0;i<2;i++){
+                        var request=new Dictionary<string,object>{{"model",model},{"prompt","Native conversation turn "+i},{"num_predict",32}};if(parent!=null)request["previous_job_id"]=parent;
+                        string id=hub.Submit("LOCAL_CHAT",hub.Encode(request));Dictionary<string,object> job=null;
+                        for(int poll=0;poll<150;poll++){job=hub.Detail(id);var state=HubClient.S(job,"state");if(state=="COMPLETED"||state=="HELD"||state=="FAILED")break;Thread.Sleep(100);}
+                        if(job==null||HubClient.S(job,"state")!="COMPLETED"||!HubClient.Hex(HubClient.S(job,"result_sha256"),64))throw new InvalidOperationException("Native conversation execution failed: "+(job==null?"no receipt":HubClient.S(job,"state")+" / "+HubClient.S(job,"error")));
+                        var data=HubClient.Obj(job["result"]);if(HubClient.S(data,"schema")!="OMEGA_LOCAL_CHAT_R916"||HubClient.S(data,"response")!="R899_COMPILED_WORKER_RETURNED_ACTUAL_LOCAL_HTTP_RESPONSE"||HubClient.S(data,"previousJobId")!=(parent??"")||Convert.ToInt32(data["contextTurns"])!=i+1)throw new InvalidOperationException("Native conversation lineage failed.");
+                        parent=id;
+                    }
+                    return 0;
+                }
                 if(selfTest){
-                    hub.Status();var ops=hub.Operations();if(Array.IndexOf(ops,"HISTORICAL_V35_ATLAS_PREPARE")<0||Array.IndexOf(ops,"HISTORICAL_B043_RECONSTRUCT")<0||Array.IndexOf(ops,"LOCAL_CHAT")<0)throw new InvalidOperationException("Incomplete operation catalog.");
+                    hub.Status();var ops=hub.Operations();foreach(var op in ops)OperationInputs.Describe(op,"");
+                    if(ops.Length!=29)throw new InvalidOperationException("Native operation catalog census changed; update the input contracts.");if(Array.IndexOf(ops,"HISTORICAL_V35_ATLAS_PREPARE")<0||Array.IndexOf(ops,"HISTORICAL_B043_RECONSTRUCT")<0||Array.IndexOf(ops,"LOCAL_CHAT")<0)throw new InvalidOperationException("Incomplete operation catalog.");
                     var id=hub.Submit("SPHERE_TENSOR_STEP","{\"seeds\":[{\"cell\":0,\"lane\":0,\"mass\":4096}],\"steps\":4,\"cell_axis\":0,\"lane_axis\":1}");
                     Dictionary<string,object> job=null;
                     for(int i=0;i<100;i++){job=hub.Detail(id);var state=HubClient.S(job,"state");if(state=="COMPLETED"||state=="HELD"||state=="FAILED")break;Thread.Sleep(100);}
@@ -384,12 +630,15 @@ namespace OmegaDesktop {
                     var field=hub.LoadFrame(export);
                     if(field.Total!=4096||field.Active<2||field.Rows<field.Active||field.Mass[1729]<=0||!field.Components.ContainsKey(1729)||field.Components[1729].Count!=field.Lanes[1729])throw new InvalidOperationException("Native complete state load failed.");
                     using(var canvas=new FieldCanvas()){canvas.Size=new Size(620,620);canvas.ShowFrame(field);using(var bmp=new Bitmap(620,620)){canvas.DrawToBitmap(bmp,new Rectangle(0,0,620,620));int pixelX=50+(int)((1729%144+0.5)*520/144),pixelY=50+(int)((1729/144+0.5)*520/144);var observed=bmp.GetPixel(pixelX,pixelY);if(observed.G<100||observed.B<130||observed.ToArgb()==bmp.GetPixel(310,310).ToArgb())throw new InvalidOperationException("Native visual projection did not paint the verified occupied cell.");}}
+                    var originalGeometry=ShellGeometry.Load();if(originalGeometry.Points.Length!=20736||originalGeometry.From.Length!=360)throw new InvalidOperationException("Canonical shell geometry census failed.");
+                    using(var shellCanvas=new FieldCanvas()){shellCanvas.Size=new Size(620,620);shellCanvas.ShowFrame(field);shellCanvas.ToggleShell();using(var bmp=new Bitmap(620,620)){shellCanvas.DrawToBitmap(bmp,new Rectangle(0,0,620,620));int observed=0;for(int y=100;y<520;y+=2)for(int x=100;x<520;x+=2){var p=bmp.GetPixel(x,y);if(p.G>100&&p.B>130)observed++;}if(observed==0)throw new InvalidOperationException("Native canonical shell field not rendered.");}}
                     hub.History("");using(var form=new Workspace(hub,root)){form.CreateControl();if(form.Controls.Count!=1)throw new InvalidOperationException("Native workspace construction failed.");}
                     return 0;
                 }
                 using(var form=new Workspace(hub,root))Application.Run(form);return 0;
             } catch(Exception ex) {
-                if(!selfTest)MessageBox.Show(ex.Message,"OMEGA startup held",MessageBoxButtons.OK,MessageBoxIcon.Error);
+                if(!selfTest&&!modelTest)MessageBox.Show(ex.Message,"OMEGA startup held",MessageBoxButtons.OK,MessageBoxIcon.Error);
+                else Console.Error.WriteLine("Native self-test held: "+ex.GetType().Name+" / "+ex.Message);
                 return 1;
             }
         }

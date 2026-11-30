@@ -37,7 +37,7 @@ const age=(n:any)=>{const t=Number(n)||0;if(!t)return'—';const s=Math.max(0,Ma
 const safeRoot=(value:string)=>{const s=value.trim().replace(/\\/g,'/');return Boolean(s)&&(s==='.'||(!s.startsWith('/')&&!/^[A-Za-z]:/.test(s)&&!s.split('/').includes('..')&&!s.includes('\0')))};
 const short=(v:any,n=24)=>{const s=String(v||'');return s.length>n?`${s.slice(0,n)}…`:s||'—'};
 
-export default function HybridCommandDeckR237({showOperationalWorkspace=true}:{showOperationalWorkspace?:boolean}={}){
+export default function HybridCommandDeckR237({showOperationalWorkspace=true,onObjectiveJobQueued}:{showOperationalWorkspace?:boolean;onObjectiveJobQueued?:(job:{jobId:string;deviceId:string;action:string;projectPath:string})=>Promise<void>}={}){
  const[root,setRoot]=useState(()=>{try{return window.localStorage.getItem('omega:hybrid:projectRoot')||'.'}catch{return'.'}});
  const[busy,setBusy]=useState(''),[message,setMessage]=useState(''),[actionError,setActionError]=useState('');
  const{hybrid:live,onlineDevices,device,selectedDeviceJobs,missionEntries,currentMission,currentMissionJob:missionJob,observedAt,epoch,stale,error:snapshotError,refresh,selectDevice,targetForMission}=useHybridRuntimeSnapshotR238();
@@ -72,6 +72,7 @@ export default function HybridCommandDeckR237({showOperationalWorkspace=true}:{s
    if(!r.data?.job?.id)throw new Error('Worker returned no durable job identity; nothing is treated as queued.');
    if(r.data.job.targetDeviceId&&r.data.job.targetDeviceId!==device.id)throw new Error('Worker returned a job for a different device; execution is held.');
    setMessage(`Queued ${preset.label}: ${r.data.job.id} on ${device.name||device.id}. R239 envelope ${resourceEnvelope.tier} bounded the request to ${resourceEnvelope.effectiveCpuWorkers} advisory worker${resourceEnvelope.effectiveCpuWorkers===1?'':'s'}; the host must still claim and return first-hand proof.`);
+   if(onObjectiveJobQueued){try{await onObjectiveJobQueued({jobId:r.data.job.id,deviceId:device.id,action:preset.id,projectPath:root.trim()})}catch(e:any){setActionError('Job '+r.data.job.id+' was queued, but the project record could not be saved. Inspect Hybrid history before retrying: '+String(e?.message||e));}}
    await refresh();
   }catch(e:any){setActionError(e?.message||String(e))}finally{setBusy('')}
  };

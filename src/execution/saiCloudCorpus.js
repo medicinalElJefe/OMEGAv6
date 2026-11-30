@@ -1,3 +1,4 @@
+import {validateFusionR1075} from '../sourceModeMissionR1075.mjs';
 import {inspectionSHA,stableInspectionJSON} from './saiHostInspectionR209.js';
 import {validateDatasetR995,verifyUserTrainingR995,evaluateUserTrainingR995} from '../saiRelationalLearningR992.mjs';
 const HEX=/^[a-f0-9]{64}$/;
@@ -29,7 +30,7 @@ export async function sourceReader(assets){
   if(!Number.isInteger(i)||i<0||i>=144)throw Error('SAI_SOURCE_REGION_INVALID');
   if(!cached.has(i)){const pending=(async()=>{const expected=m.regions[i],part=await readAsset(assets,expected.file,524288),v=part.value;
    if(part.sha256!==expected.sha256||part.bytes!==expected.bytes||v?.schema!=='OMEGA_SAI_PROJECTED_REGION_V1'||v.region!==i||!Array.isArray(v.rows)||v.rows.length!==144)throw Error('SAI_SOURCE_REGION_DIGEST_MISMATCH');
-   v.rows.forEach((row,j)=>validateRow(row,i*144+j));return v.rows;})();cached.set(i,pending);
+   v.rows.forEach((row,j)=>{validateRow(row,i*144+j);if(m.modeFusionSchema==='OMEGA_RELEASE_MODE_FUSION_R1075')validateFusionR1075(row.modeFusion,i*144+j)});return v.rows;})();cached.set(i,pending);
    pending.catch(()=>{if(cached.get(i)===pending)cached.delete(i)});
   }
   return cached.get(i);

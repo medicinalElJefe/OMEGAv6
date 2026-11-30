@@ -18,6 +18,7 @@ import './omega7.css';
 import {WorkflowSurfaceR538} from './WorkflowSurfaceR538';
 import {OmegaUserJourneyR536} from './userJourneyR536';
 
+const ObjectiveWorkspace=lazy(()=>import('./ObjectiveWorkspace'));
 const CapabilitySurfaceR478=lazy(()=>import('../src/CapabilitySurfaceR478'));
 const OmegaHomeR71=lazy(()=>import('../src/OmegaHomeR71'));
 const OperationalTruthR495=lazy(()=>import('./OperationalTruthR495'));
@@ -200,6 +201,7 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
       </div>
      </section>}
 
+     {state.domain==='HOME'&&<Suspense fallback={<p role='status'>Opening your projects…</p>}><ObjectiveWorkspace onNavigate={open}/></Suspense>}
      {state.domain==='HOME'&&<nav className='o7-r1018-launch-actions o7-r1019-launch-strip' data-r1017-execution-entry='SAI_LAB' aria-label='Quick launch workspace'><button type='button' onClick={()=>setLibraryOpen(true)}><b>All tools</b><span>{OMEGA7_CAPABILITIES.length}</span></button><button type='button' onClick={()=>open('SAI Lab')}><b>Open SAI Lab</b><span>Cloud execution</span></button><button type='button' onClick={()=>open('Atlas')}><b>State Atlas</b><span>Explore</span></button><button type='button' onClick={()=>open('Hybrid Link')}><b>Hybrid Link</b><span>Device</span></button><button type='button' onClick={()=>open('Evidence & Proof')}><b>Evidence</b><span>Proof</span></button></nav>}
      {state.domain==='HOME'&&<section className='o7-home-visual o7-home-established' data-r510-visual-restoration='CURRENT_R71_CANONICAL_HOME'>
       <Suspense fallback={<div className='o7-home-stage-loading'>Materializing current OMEGA visual system…</div>}>

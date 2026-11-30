@@ -12,6 +12,9 @@ PORT = 11434
 MODEL = "omega-ci-fixture:latest"
 PROMPT = "R899_EXECUTION_PROOF_PROMPT"
 RESPONSE = "R899_COMPILED_WORKER_RETURNED_ACTUAL_LOCAL_HTTP_RESPONSE"
+FIRST_CHAT = "User:\nNative conversation turn 0\nAssistant:\n"
+SECOND_CHAT = "User:\nNative conversation turn 0\nAssistant:\n" + RESPONSE + "\n\nUser:\nNative conversation turn 1\nAssistant:\n"
+EXACT_PROMPTS = {PROMPT, FIRST_CHAT, SECOND_CHAT}
 
 
 class Fixture(BaseHTTPRequestHandler):
@@ -38,7 +41,7 @@ class Fixture(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(size))
         except (ValueError, UnicodeError):
             return self._send(400, {"error": "fixture JSON"})
-        if (body.get("model") != MODEL or body.get("prompt") != PROMPT or
+        if (body.get("model") != MODEL or body.get("prompt") not in EXACT_PROMPTS or
                 body.get("stream") is not False or body.get("options", {}).get("num_predict") != 32):
             return self._send(422, {"error": "fixture exact model/prompt/bounds mismatch"})
         self._send(200, {
