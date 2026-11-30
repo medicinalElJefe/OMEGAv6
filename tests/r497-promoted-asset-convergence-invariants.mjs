@@ -40,3 +40,7 @@ console.log('R497 PROMOTED ASSET CONVERGENCE PASS · exact root entry refs + SHA
 
 for(const marker of ['deferredRefs','OmegaWorkstationFullV2-','CONTENT_TYPE_MISMATCH','AbortSignal.timeout(15000)','expectedAssets.size'])assert.ok(proof.includes(marker),'Deferred asset gate lost '+marker);
 const app=fs.readFileSync('src/App.tsx','utf8');assert.ok(app.includes('reloadLegacySurface')&&app.includes('sessionStorage.removeItem(RETRY_KEY)')&&app.includes('onClick={this.props.onRetry}'),'Surface retry must discard rejected lazy import graph');
+
+assert.ok(proof.includes('const missing=entryRefs.filter(ref=>!rootSet.has(ref))'),'Deferred assets must not be required in root HTML');
+assert.ok(proof.includes('const queue=[...expectedAssets]'),'Every emitted executable/style chunk must still be fetched');
+await import('./r1072-promoted-assets-runtime.mjs');

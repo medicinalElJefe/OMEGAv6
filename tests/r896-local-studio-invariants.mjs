@@ -251,3 +251,5 @@ assert.ok(nativeLauncherR1070.includes('Start-OMEGA-Integrated.ps1')&&nativeLaun
 for(const marker of ['OmegaDesktopR1070.cs','OMEGA-Desktop.exe','native_operator_desktop_embedded','omega_v35_prepare_r956.py','omega_v35_atlas_r954.py','omega_b043_reconstruct_r947.py','Compiled adapter byte drift'])assert.ok(workflow.includes(marker),'Native package gap '+marker);
 
 for(const marker of ['FieldCanvas','FieldFrame.Parse','/api/hub/artifacts/csv/','fullStateSha256','SPHERE_TENSOR_EXPORT','SPHERE_TENSOR_CONTINUE','SPHERE_TENSOR_RENDER','OnMouseWheel','DrawToBitmap','native-field-proof.csv'])assert.ok(nativeDesktopR1070.includes(marker),'Canvas-first native execution contract missing '+marker);
+
+for(const marker of ['Atlas → field','SPHERE_V35_TENSOR_EXPORT','HISTORICAL_V35_ATLAS_PREPARE','HISTORICAL_V35_ATLAS_QUERY','chosenRows','seedComposition','OpenLanes','Components[1729].Count','row ID − 1'])assert.ok(nativeDesktopR1070.includes(marker),'R1072 source-bound native composition lost '+marker);

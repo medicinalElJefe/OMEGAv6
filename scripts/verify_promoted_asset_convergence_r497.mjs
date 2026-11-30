@@ -25,16 +25,18 @@ const allRefs=[...new Set([...entryRefs,...deferredRefs])];
 const expectedAssets=new Map(allRefs.map(ref=>[ref,sha(readFileSync(join('dist',ref.replace(/^\//,''))))]));
 const headers={'cache-control':'no-cache','pragma':'no-cache','accept-encoding':'identity'};
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-let last={attempt:0,rootRefs:[],missing:[...expectedAssets.keys()],hashMismatches:[],rootStatus:0};
+let last={attempt:0,rootRefs:[],missing:[...entryRefs],hashMismatches:[],rootStatus:0};
 
 for(let attempt=1;attempt<=attempts;attempt++){
  try{
-  const rootResponse=await fetch(`${base}/?r497=${Date.now()}-${attempt}`,{headers});
+  const rootResponse=await fetch(`${base}/?r497=${Date.now()}-${attempt}`,{headers,signal:AbortSignal.timeout(15000)});
   const rootText=await rootResponse.text();
   const rootRefs=[...rootText.matchAll(/(?:src|href)=["']([^"']+)["']/g)]
    .map(m=>m[1]).filter(ref=>normalize(ref).startsWith('/assets/')).map(normalize);
   const rootSet=new Set(rootRefs);
-  const missing=[...expectedAssets.keys()].filter(ref=>!rootSet.has(ref));
+  // Only the entry imports belong to the HTML. Deferred imports are verified
+  // independently by downloading EVERY emitted JS/CSS asset below.
+  const missing=entryRefs.filter(ref=>!rootSet.has(ref));
   const hashMismatches=[];
   if(rootResponse.ok&&!missing.length){
    const queue=[...expectedAssets];
