@@ -112,6 +112,26 @@ try{
  console.log('Relational mission fixture: read-only, stale edit invalidation, explicit write and checkpoint verification PASS; not host acceptance.');
 
  console.log('R884 Hybrid Link local hub available, token memory-only, default unconnected and no PC acceptance PASS');
+ // Reproduce the reported legacy failure using the real production chunk.
+ // Isolate expected browser errors from the 44 normal navigation proofs.
+ const retryContext=await browser.newContext({viewport:{width:1440,height:900}});
+ try{
+  const retryPage=await retryContext.newPage();
+  let blocked=0;
+  const pattern=/\/assets\/OmegaWorkstationFullV2-[^/?]+\.js(?:\?.*)?$/;
+  await retryPage.route(pattern,async route=>{blocked++;await route.abort('failed')});
+  await retryPage.goto(base+'/?omega6=1',{waitUntil:'domcontentloaded',timeout:45000});
+  await retryPage.getByLabel('Open Hybrid Link',{exact:true}).click({timeout:30000});
+  const error=retryPage.locator('.r319-bounded-surface-error');
+  await error.waitFor({state:'visible',timeout:30000});
+  if(!blocked)throw Error('Hybrid recovery fixture did not intercept deferred workstation');
+  await retryPage.unroute(pattern);
+  await Promise.all([retryPage.waitForURL(url=>url.searchParams.has('omega-retry'),{timeout:30000}),error.getByRole('button',{name:'Retry surface'}).click()]);
+  await retryPage.locator('.omega-workstation-v2[data-panel="Hybrid Link"]').waitFor({state:'visible',timeout:45000});
+  if(await error.count())throw Error('Hybrid retry retained rejected module graph');
+  if(await retryPage.evaluate(()=>sessionStorage.getItem('omega.legacy.surface.retry'))!==null)throw Error('Hybrid retry marker was not consumed');
+  console.log('R884 legacy Hybrid Link forced chunk failure and fresh-document route recovery PASS');
+ }finally{await retryContext.close()}
 }finally{
  await context.close();
  await browser.close();
