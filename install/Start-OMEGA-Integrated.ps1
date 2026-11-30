@@ -4,7 +4,8 @@
 param(
     [string]$ApprovedRoot,
     [switch]$NoBrowser,
-    [switch]$SelfTest
+    [switch]$SelfTest,
+    [switch]$NativeDesktop
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -75,6 +76,15 @@ try {
     if (-not $accepted) { throw 'Authenticated local worker never reached the expected bounded Hub schema' }
     Write-Host 'Local Hub authenticated on 127.0.0.1:8765. No native GPU or paired-PC claim.'
     Write-Host 'Select Local / Edge Hub in OMEGA7 and load your private token file.'
+    if ($NativeDesktop -or $SelfTest) {
+        $desktop = Join-Path $package 'OMEGA-Desktop.exe'
+        if (-not (Test-Path -LiteralPath $desktop -PathType Leaf)) { throw 'Native desktop executable missing' }
+        $desktopArgs = @(('"' + $root + '"'))
+        if ($SelfTest) { $desktopArgs += '--self-test' }
+        $nativeProcess = Start-Process -FilePath $desktop -ArgumentList $desktopArgs -PassThru -Wait
+        if ($nativeProcess.ExitCode -ne 0) { throw ('Native desktop exited with code ' + $nativeProcess.ExitCode) }
+        if ($SelfTest) { Write-Host 'R1070 native desktop authenticated catalog, actual tensor job, receipt and UI construction PASS.' }
+    }
     if ($SelfTest) {
         $readyFile = Join-Path (Join-Path $root '.omega') ('omega-r898-integrated-' + [guid]::NewGuid().ToString('N') + '.txt')
         $args = @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass',
@@ -97,7 +107,7 @@ try {
             throw 'Integrated Hub was not ready alongside the UI'
         }
         Write-Host 'R898 INTEGRATED WIN PASS: compiled Hub + authenticated localhost + OMEGA7 real HTTP, governed boundary retained.'
-    } else {
+    } elseif (-not $NativeDesktop) {
         # Foreground UI keeps the integrated launcher attached to one lifecycle.
         & $server -NoBrowser:$NoBrowser
     }

@@ -1659,6 +1659,7 @@ def serve(hub,token,port):
                     return self._send({"ok":True,**hub.job_summary_page_r1067(query.get("cursor",[None])[0])})
                 except ValueError as exc:
                     return self._send({"ok":False,"state":"HISTORY_QUERY_HELD","reason":str(exc)},400)
+            if path=="/api/hub/catalog":return self._send({"ok":True,"schema":"OMEGA_LOCAL_OPERATION_CATALOG_R1070","operations":sorted(OPS),"scope":"LOCAL_LOOPBACK_ONLY","physicalPcAccepted":False})
             if path=="/api/hub/jobs":return self._send({"ok":True,"jobs":hub.list()})
             if path.startswith("/api/hub/jobs/"):
                 obj=hub.get(path.rsplit("/",1)[-1]);return self._send({"ok":bool(obj),"job":obj},200 if obj else 404)

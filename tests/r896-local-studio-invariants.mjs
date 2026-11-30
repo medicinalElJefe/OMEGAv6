@@ -242,3 +242,14 @@ for(const e of wire989){
 assert.ok(Object.isFrozen(wire989));
 for(const marker of ['for(const edge of dodecaShellEdgesR989())','wirePositions','gl.drawArrays(gl.LINES,0,wirePositions.length/3)','data-shell=','meshEdgeCount:mode','R988_FORMAL_SHELL_PROJECTION','makeXlsx(points,geometrySource)'])assert.ok(studio.includes(marker),'R989 renderer or export topology binding missing '+marker);
 console.log('R989 PASS: 360 shell edges share exact OBJ coordinates, 1,728 immutable unit samples, renderer integration markers.');
+
+// R1070 native operator surface uses the same bounded R881 operation and job authority.
+const nativeDesktopR1070=readFileSync('install/OmegaDesktopR1070.cs','utf8');
+const nativeLauncherR1070=readFileSync('install/OPEN-OMEGA-DESKTOP.cmd','utf8');
+for(const marker of ['System.Windows.Forms','http://127.0.0.1:8765','AllowAutoRedirect = false','X-Omega-Local-Token','/api/hub/catalog','/api/hub/job-history','/api/hub/jobs/','SPHERE_TENSOR_STEP','Explicit operation confirmation','Task.Run','--self-test'])assert.ok(nativeDesktopR1070.includes(marker),'Native desktop contract missing '+marker);
+assert.ok(nativeLauncherR1070.includes('Start-OMEGA-Integrated.ps1')&&nativeLauncherR1070.includes('-NativeDesktop'),'Native launcher must reuse supervised worker');
+for(const marker of ['OmegaDesktopR1070.cs','OMEGA-Desktop.exe','native_operator_desktop_embedded','omega_v35_prepare_r956.py','omega_v35_atlas_r954.py','omega_b043_reconstruct_r947.py','Compiled adapter byte drift'])assert.ok(workflow.includes(marker),'Native package gap '+marker);
+
+for(const marker of ['FieldCanvas','FieldFrame.Parse','/api/hub/artifacts/csv/','fullStateSha256','SPHERE_TENSOR_EXPORT','SPHERE_TENSOR_CONTINUE','SPHERE_TENSOR_RENDER','OnMouseWheel','DrawToBitmap','native-field-proof.csv'])assert.ok(nativeDesktopR1070.includes(marker),'Canvas-first native execution contract missing '+marker);
+
+for(const marker of ['Atlas → field','SPHERE_V35_TENSOR_EXPORT','HISTORICAL_V35_ATLAS_PREPARE','HISTORICAL_V35_ATLAS_QUERY','chosenRows','seedComposition','OpenLanes','Components[1729].Count','row ID − 1'])assert.ok(nativeDesktopR1070.includes(marker),'R1072 source-bound native composition lost '+marker);
