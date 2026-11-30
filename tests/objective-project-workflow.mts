@@ -32,3 +32,11 @@ console.log('Objective project PASS: real existing source analysis, source reten
 const returned={...project,state:'RETURNED',outputs:[output],revision:project.revision+1};
 const successor=await deriveObjective(returned,'INVESTIGATE','Investigate the source of this artwork');
 assert.equal(successor.parent.id,returned.id);assert.equal(successor.parent.sha256,(await byteReceiptR881(JSON.stringify(returned))).sha256);assert.deepEqual(successor.sources,returned.sources);assert.equal(successor.address,returned.address);assert.notEqual(successor.id,returned.id);
+
+const {parseSourceCsv,summarizeTable,sourceTableAnalysis}=await import('../src7/objectiveSourceIntake.mjs');
+assert.deepEqual(parseSourceCsv('a,b\r\n"1","two,\nlines"\r\n3,"quote ""here"""'),[['a','b'],['1','two,\nlines'],['3','quote "here"']]);
+assert.throws(()=>parseSourceCsv('a\n"unterminated'),/Unclosed/);
+const stats=summarizeTable('measurements',parseSourceCsv('amount,label\n1,a\n2,b\n3,c\n,d'));
+assert.equal(stats.dataRows,4);assert.equal(stats.columns[0].mean,2);assert.equal(stats.columns[0].sampleStdDev,1);assert.equal(stats.columns[0].blankCount,1);assert.equal(stats.columns[1].nonNumericCount,4);
+assert.equal(sourceTableAnalysis({name:'data.csv',text:'x\n1\n2'})[0].columns[0].mean,1.5);
+console.log('Exact CSV quoting, numeric/blank counts and stable descriptive statistics PASS.');

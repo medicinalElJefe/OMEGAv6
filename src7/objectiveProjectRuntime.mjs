@@ -4,6 +4,7 @@ import {byteReceiptR881,validateStudioProjectR977,encodeStudioProjectR977,dodeca
 import {executeCreationWorkflowR1045,verifyCreationBundleR1045} from '../src/system/creationWorkflowR1045.mjs';
 import {isLandscapeR1055,landscapeSamplesR1055} from '../src/system/landscapeRepresentationR1055.mjs';
 import {zipSync,unzipSync} from 'fflate';
+import {makeOfficeSource,verifyOfficeSource,sourceLines,sourceTableAnalysis} from './objectiveSourceIntake.mjs';
 export const OBJECTIVE_PREFIX='omega7.objective.';
 export const OBJECTIVE_EVENT='omega7-objective-changed';
 export const INTENTS=['CREATE','INVESTIGATE','UNDERSTAND','AUTOMATE','BUILD'];
@@ -44,7 +45,7 @@ export async function decodeObjective(raw){
  const envelope=JSON.parse(raw);
  if(typeof envelope.content!=='string'||envelope.content.length>limit||!hex(envelope.sha256)||(await byteReceiptR881(envelope.content)).sha256!==envelope.sha256)throw Error('Project integrity check failed.');
  const p=shape(JSON.parse(envelope.content));
- for(const source of p.sources)if((await byteReceiptR881(source.text)).sha256!==source.sha256)throw Error('Retained source bytes changed.');
+ for(const source of p.sources){if(source.format==='xlsx'||source.format==='docx')await verifyOfficeSource(source);else if((await byteReceiptR881(source.text)).sha256!==source.sha256)throw Error('Retained source bytes changed.');}
  return p;
 }
 export async function saveObjective(storage,p,previous=null){
@@ -61,8 +62,15 @@ export async function readObjectives(storage){
  return {projects:projects.sort((a,b)=>b.createdAt.localeCompare(a.createdAt)),issues};
 }
 export async function addObjectiveSource(project,file){
- if(project.state!=='READY'||project.sources.length>=4||file.size<1||file.size>65536||!/\.(txt|csv|json|md)$/i.test(file.name))throw Error('Select up to four UTF-8 text, CSV, JSON or Markdown files, 64 KiB each.');
- const bytes=new Uint8Array(await file.arrayBuffer()),text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);
+ if(project.state!=='READY'||project.sources.length>=4||file.size<1||file.size>65536||!/\.(txt|csv|json|md|xlsx|docx)$/i.test(file.name))throw Error('Select up to four text, CSV, JSON, Markdown, XLSX or DOCX files, 64 KiB each.');
+ const bytes=new Uint8Array(await file.arrayBuffer());
+ const format=file.name.toLowerCase().split('.').at(-1);
+ if(format==='xlsx'||format==='docx'){
+  const source=await makeOfficeSource(file,bytes,format);
+  if(project.sources.some(s=>s.sha256===source.sha256))throw Error('Source already retained.');
+  return {...project,revision:project.revision+1,sources:[...project.sources,source]};
+ }
+ const text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);
  if(text.includes('\0')||new TextEncoder().encode(text).length!==bytes.length)throw Error('Source must be valid UTF-8 text.');
  const sha256=(await byteReceiptR881(bytes)).sha256;
  if(project.sources.some(s=>s.sha256===sha256))throw Error('Source already retained.');
@@ -71,14 +79,14 @@ export async function addObjectiveSource(project,file){
 export function sourceExcerpts(project){
  const terms=[...new Set(project.objective.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu)||[])].filter(x=>!['this','that','with','from','please','create','make','using','analyze','compare','investigate'].includes(x)).slice(0,24);
  return project.sources.map(s=>{
-  const lines=s.text.split(/\r?\n/),matches=[];
-  for(let i=0;i<lines.length;i++){const lower=lines[i].toLowerCase(),hits=terms.filter(t=>lower.includes(t));if(hits.length)matches.push({line:i+1,text:lines[i].slice(0,500),matchedTerms:hits});}
+  const lines=sourceLines(s),matches=[];
+  for(const line of lines){const lower=line.text.toLowerCase(),hits=terms.filter(t=>lower.includes(t));if(hits.length)matches.push({line:line.line,location:line.location,text:line.text.slice(0,500),matchedTerms:hits});}
   matches.sort((a,b)=>b.matchedTerms.length-a.matchedTerms.length||a.line-b.line);
-  return {name:s.name,sha256:s.sha256,lineCount:lines.length,matchingLineCount:matches.length,excerpts:matches.slice(0,8),authority:'EXACT_LOCAL_TEXT_EXCERPTS_NOT_SEMANTIC_FINDINGS'};
+  return {name:s.name,sha256:s.sha256,lineCount:lines.length,matchingLineCount:matches.length,excerpts:matches.slice(0,8),coverage:s.coverage??null,tables:sourceTableAnalysis(s),authority:'EXACT_LOCAL_TEXT_EXCERPTS_NOT_SEMANTIC_FINDINGS'};
  });
 }
 export async function createObjectiveBundle(project,record,geometry,renderSvg,retain,storage,onStep=()=>{}){
- const scene=validateStudioProjectR977({project:'objective-'+project.id,title:project.objective.slice(0,160),prompt:project.objective,mode:project.mode,rotation:22,color:'#5fcecb',spiral:project.spiral,materialPhase:0,address:project.address,assets:project.sources.map(s=>({name:s.name,sha256:s.sha256,byteSize:new TextEncoder().encode(s.text).length,source:'USER_SELECTED_FILE',proofTier:'OBS'}))});
+ const scene=validateStudioProjectR977({project:'objective-'+project.id,title:project.objective.slice(0,160),prompt:project.objective,mode:project.mode,rotation:22,color:'#5fcecb',spiral:project.spiral,materialPhase:0,address:project.address,assets:project.sources.map(s=>({name:s.name,sha256:s.sha256,byteSize:s.byteSize??new TextEncoder().encode(s.text).length,source:'USER_SELECTED_FILE',proofTier:'OBS'}))});
  const points=isLandscapeR1055(scene.mode)?landscapeSamplesR1055(scene.rotation,scene.landscape):Array.from({length:20736},(_,i)=>scene.mode==='dodecahedron'?dodecaShellPointR988(i):geometry(i));
  const result=await executeCreationWorkflowR1045({scene,record,points,renderSvg,onStep,yieldControl:()=>new Promise(r=>setTimeout(r,0))});
  const bytes=zipSync(result.files,{level:1});await verifyCreationBundleR1045(unzipSync(bytes),result.manifest);
@@ -90,7 +98,7 @@ export async function createObjectiveBundle(project,record,geometry,renderSvg,re
 }
 export function makeObjectiveReport(project,record,fusion,summary,traversal){
  if(record.address!==project.address||fusion.address!==project.address||fusion.channelCount!==241||summary.rows.length!==20)throw Error('Source report identity held.');
- return {schema:'OMEGA_OBJECTIVE_SOURCE_REPORT_V1',objective:project.objective,address:project.address,sourceState:record.stateId,inputs:sourceExcerpts(project),metrics:record.metrics,sourceContracts:summary.rows,mode188:summary.mode188Drive,modeFusion:{consensus:fusion.consensus,operator:fusion.operator,provenance:fusion.provenance,channels:fusion.channels},traversal,limitations:['Corpus metrics are packaged source projections, not independent empirical observations.','Imported text excerpts use literal keyword matching; they are not automatically incorporated into corpus numerical channels.','This is a structured source investigation, not a general-purpose answer to the objective.'],canonicalMutation:false};
+ return {schema:'OMEGA_OBJECTIVE_SOURCE_REPORT_V1',objective:project.objective,address:project.address,sourceState:record.stateId,inputs:sourceExcerpts(project),metrics:record.metrics,sourceContracts:summary.rows,mode188:summary.mode188Drive,modeFusion:{consensus:fusion.consensus,operator:fusion.operator,provenance:fusion.provenance,channels:fusion.channels},traversal,limitations:['Corpus metrics are packaged source projections, not independent empirical observations.','Imported text excerpts use literal keyword matching; descriptive table statistics use the first retained record as header and cached workbook values, not formula recalculation. Imported values are not automatically incorporated into corpus numerical channels.','This is a structured source investigation, not a general-purpose answer to the objective.'],canonicalMutation:false};
 }
 
 export async function deriveObjective(project,kind,objective){
@@ -98,4 +106,11 @@ export async function deriveObjective(project,kind,objective){
  if(project.state!=='RETURNED'||!INTENTS.includes(kind))throw Error('Completed source project required.');
  const parentSha256=(await byteReceiptR881(JSON.stringify(project))).sha256;
  return {...createObjective(objective,kind,project.address),sources:structuredClone(project.sources),parent:{id:project.id,sha256:parentSha256,revision:project.revision}};
+}
+
+export function investigationWorkbookRows(report){
+ if(report?.schema!=='OMEGA_OBJECTIVE_SOURCE_REPORT_V1'||!Array.isArray(report.inputs))throw Error('Source investigation required.');
+ const rows=[['Original file','SHA-256','Sheet / table','Rows analyzed','Partial extraction','Column','Header','Numeric count','Blank count','Non-numeric count','Minimum','Maximum','Mean','Sample standard deviation','Overflow','Authority']];
+ for(const file of report.inputs)for(const table of file.tables??[])for(const col of table.columns)rows.push([file.name,file.sha256,table.name,table.dataRows,Boolean(table.truncated),col.column,col.label,col.numericCount,col.blankCount,col.nonNumericCount,col.min??'',col.max??'',col.mean??'',col.sampleStdDev??'',col.numericalOverflow,table.authority]);
+ return rows;
 }
