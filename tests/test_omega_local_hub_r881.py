@@ -290,6 +290,61 @@ class LocalHubTests(unittest.TestCase):
                                 hubmod.safe_under,**expected)
         self.assertFalse(prepared.exists())
 
+    def test_v61135_original_chunked_atlas_same_hub_query_and_refusal(self):
+        import hashlib,json,sqlite3,importlib.util
+        from unittest.mock import patch
+        module=hubmod.load_v35_atlas_prepare_r956()
+        digest=lambda b:hashlib.sha256(b).hexdigest()
+        base=self.root/"recovered"/"OMEGA_COMPLETE_SYSTEM"
+        folder=base/module.V61_CHUNK_DIR
+        folder.mkdir(parents=True)
+        dbpath=self.root/"data"/"v61_fixture.sqlite"
+        with closing(sqlite3.connect(dbpath)) as db, db:
+            db.execute("CREATE TABLE rows(row_id INTEGER PRIMARY KEY,source_file TEXT,sheet TEXT,row_number INTEGER,row_json TEXT,row_text TEXT,domain TEXT,root TEXT,function TEXT,gate TEXT)")
+            db.execute('CREATE VIRTUAL TABLE rows_fts USING fts5(row_text,source_file,sheet,domain,root,function,gate,content="rows",content_rowid="row_id")')
+            db.execute("INSERT INTO rows VALUES(1,'original.xlsx','Chart1',2,'{}','water shift','water','OUTVERSE','flow','STAY')")
+            db.execute("INSERT INTO rows_fts(rows_fts) VALUES('rebuild')")
+        original=dbpath.read_bytes()
+        chunks=[]
+        for i in range(4):
+            data=original[i*len(original)//4:(i+1)*len(original)//4]
+            path=folder/f"chunk{i+1:03d}.bin";path.write_bytes(data)
+            chunks.append({"index":i+1,"path":path.relative_to(base).as_posix(),"size_bytes":len(data),"sha256":digest(data)})
+        manifest=base/"delivery_runtime"/module.V61_MANIFEST_NAME
+        raw=json.dumps({"version":"30.0","files":[{"target":"atlas/"+module.DB_NAME,"size_bytes":len(original),"sha256":digest(original),"chunks":chunks}]}).encode()
+        manifest.write_bytes(raw)
+        args={"source":manifest.relative_to(self.root).as_posix(),"destination":"data/v61/"+module.DB_NAME}
+        pins={"manifest_sha":digest(raw),"db_sha":digest(original),"db_bytes":len(original),"db_rows":1}
+        # Production entry point rejects any non-original manifest.
+        with self.assertRaisesRegex(ValueError,"V61_ATLAS_MANIFEST_SHA256_HELD"):
+            module.prepare_v35_atlas_r956(self.root,args,hubmod.safe_under)
+        with patch.object(module,"V61_MANIFEST_SHA",pins["manifest_sha"]), patch.object(module,"DB_SHA",pins["db_sha"]), patch.object(module,"DB_BYTES",pins["db_bytes"]), patch.object(module,"DB_ROWS",1), patch.object(hubmod,"load_v35_atlas_prepare_r956",return_value=module):
+            queued=self.hub.enqueue("HISTORICAL_V35_ATLAS_PREPARE",args)
+            completed=self.hub.run_one()
+            self.assertEqual(completed["id"],queued["id"])
+            self.assertEqual(completed["state"],"COMPLETED",completed.get("error"))
+            result=completed["result"]
+            self.assertEqual(result["sourceDistribution"],"V61_13_5_ORIGINAL_CHUNKED_ATLAS")
+            self.assertEqual(result["schema"],module.SCHEMA)
+            self.assertEqual(result["verifiedChunkCount"],4)
+            self.assertFalse(result["originalCodeExecuted"])
+            self.assertEqual(result["canonicalWrites"],0)
+        dest=self.root/args["destination"]
+        self.assertEqual(dest.read_bytes(),original)
+        atlas=hubmod.load_v35_atlas_query_r954()
+        result=atlas._query_v35_index(self.root,{"source":args["destination"],"term":"water","cursor":0,"limit":1},hubmod.safe_under,expected_sha256=digest(original),expected_bytes=len(original),expected_rows=1)
+        self.assertEqual(result["records"][0]["rowId"],1)
+        with self.assertRaisesRegex(ValueError,"R956_DESTINATION_ALREADY_EXISTS_HELD"):
+            module._prepare_v61_chunked_atlas(self.root,args,hubmod.safe_under,**pins)
+        dest.unlink()
+        chunk=folder/"chunk004.bin";chunk.write_bytes(b"X"+chunk.read_bytes()[1:])
+        with self.assertRaisesRegex(ValueError,"V61_ATLAS_CHUNK_SHA256_HELD"):
+            module._prepare_v61_chunked_atlas(self.root,args,hubmod.safe_under,**pins)
+        self.assertFalse(dest.exists())
+        self.assertFalse(list(dest.parent.glob("._v61_atlas_*")))
+        with self.assertRaisesRegex(ValueError,"PARENT_TRAVERSAL_HELD"):
+            module._prepare_v61_chunked_atlas(self.root,{**args,"destination":"../"+module.DB_NAME},hubmod.safe_under,**pins)
+
     def test_r959_invalid_atlas_queries_reject_before_source_io(self):
         import importlib.util
         spec=importlib.util.spec_from_file_location("omega_v35_atlas_r954",MODULE.parent/"omega_v35_atlas_r954.py")

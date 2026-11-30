@@ -163,7 +163,7 @@
     {
       "id": "V61",
       "state": "OPEN",
-      "description": "R1028 records 19/20 V61.3 outer parts and 19/24 inner bins; Part 01 remains unlocated in the current verified backup index, not proven globally absent.",
+      "description": "R1028 records 19/20 V61.3 outer parts and 19/24 inner bins; Part 01 remains unlocated in the current verified backup index, not proven globally absent. V61.13.5 complete source and scoped original CPU execution recovered separately; missing older part is not replaced by later bytes.",
       "route": "Archive Operators"
     },
     {
@@ -226,7 +226,7 @@
     "REQUIRE_FRESH_DEVICE_AND_PROVIDER_RECEIPTS",
     "NO_UNVERIFIED_HISTORICAL_COVERAGE_CLAIM"
   ],
-  "latestGovernedWork": "Consolidation acceptance pass on R1068 candidate: independently read and hash-reconcile the entire 6,281,845-byte Drive backup index against its status document; all 300 proof-group file counts and original byte totals match (6,577 originals, 35,159,022,888 bytes, 70 unresolved). This is full index reconciliation, not fresh byte reads of all originals. Extend inherited R1045 and R1059 tests to exercise actual packaged source modes into retained editable creation and actual cloud output into original Hub history, source-pinned lineage, verified artifact reopen and source-drift recovery. No runtime, formula or authority expansion. All prior negative tests remain. Original V77 recovery: fetched all 28 Drive ZIP copies, 24 unique bins and four byte-identical duplicates, checked all 225 ZIP members against CRC and 224 assembly entries against SHA-256, 20 runtime-critical entries, reconstructed four original source streams from 96 fragments. Original runtime, source integration and EGL compile/link tests passed in isolated Linux. All 24 archived operator modules exactly match their registry bundle, 3,456 bounded fixture evaluations and pair coherence matched. Current successor parity still held; evidence exposed in existing V77 inventory.",
+  "latestGovernedWork": "Consolidation acceptance pass on R1068 candidate: independently read and hash-reconcile the entire 6,281,845-byte Drive backup index against its status document; all 300 proof-group file counts and original byte totals match (6,577 originals, 35,159,022,888 bytes, 70 unresolved). This is full index reconciliation, not fresh byte reads of all originals. Extend inherited R1045 and R1059 tests to exercise actual packaged source modes into retained editable creation and actual cloud output into original Hub history, source-pinned lineage, verified artifact reopen and source-drift recovery. No runtime, formula or authority expansion. All prior negative tests remain. Original V77 recovery: fetched all 28 Drive ZIP copies, 24 unique bins and four byte-identical duplicates, checked all 225 ZIP members against CRC and 224 assembly entries against SHA-256, 20 runtime-critical entries, reconstructed four original source streams from 96 fragments. Original runtime, source integration and EGL compile/link tests passed in isolated Linux. All 24 archived operator modules exactly match their registry bundle, 3,456 bounded fixture evaluations and pair coherence matched. Current successor parity still held; evidence exposed in existing V77 inventory. V61.13.5 complete source recovery: all 24 user-supplied ZIPs, 37 fragments, 20 payloads and 690 original files independently verified; original static manifest 497/497, original large-file reassembly reproduces exact V35 SQLite. Ten targeted original tests and 92 original governed transactions passed; 137 registered commands, nine modes, six pigments, six scales, source query and restore. Existing R956 preparation accepts this same pinned source through four chunks; current successor parity and native device remain held. Full older V61.3 Part 01 not replaced or claimed recovered.",
   "independentArchiveWitnessLedger": "audit/omega-historical-byte-witnesses-r944.json",
   "independentArchiveByteWitnesses": 79,
   "gateReceipts": [
@@ -970,5 +970,6 @@
     "workload": "stable-diffusion-v1-5 512x512 20 steps seed188",
     "reportedOutput": "step1_proof.png",
     "exactCurrentBuildAcceptance": false
-  }
+  },
+  "originalV61135SourceConservation": "audit/omega-v61135-original-source-conservation.json"
 }
