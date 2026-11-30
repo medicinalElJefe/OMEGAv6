@@ -4,6 +4,7 @@ import {OBJECTIVE_PREFIX,OBJECTIVE_EVENT,INTENTS,interpretObjective,createObject
 import {HybridRuntimeSnapshotProviderR238,useHybridRuntimeSnapshotR238} from '../src/HybridRuntimeSnapshotR238';
 import HybridCommandDeckR237 from '../src/HybridCommandDeckR237';
 import {executeCombinedObjective,sourceStatisticsSvg} from './objectiveCombinedWorkflow.mjs';
+import {recoverObjectiveCreation,withObjectiveExecutionLock} from './objectiveRecovery.mjs';
 import './objectiveWorkspace.css';
 const labels:Record<string,string>={CREATE:'Create a composition',INVESTIGATE:'Investigate sources',UNDERSTAND:'Understand sources',AUTOMATE:'Schedule local work',BUILD:'Build and test software'};
 const downloads=(name:string,blob:Blob)=>{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
@@ -32,11 +33,11 @@ export default function ObjectiveWorkspace({onNavigate}:{onNavigate:(route:strin
  const open=async(id:string)=>act(async()=>{const value=localStorage.getItem(OBJECTIVE_PREFIX+id),p=await decodeObjective(value);raw.current=value;setProject(p);setToken('');setPath('.');setDelay(0)});
  const start=()=>void act(async()=>{const plan=interpretObjective(draft);await persist(createObjective(draft,choice||plan.kind,addr()),null);setDraft('');setChoice('')});
  const recordOutput=async(p:any,output:any,state='RETURNED')=>persist({...p,revision:p.revision+1,state,outputs:[...p.outputs,output],error:null});
- const combined=()=>void act(async()=>{
+ const combined=(resume=false)=>void act(async()=>{
   const controller=new AbortController();cancel.current=controller;
   try{
-   await executeCombinedObjective(project,{
-    persist,signal:controller.signal,onStep:(s:string)=>setStep(s==='INVESTIGATE'?'Investigating sources':'Creating verified production files'),
+   await withObjectiveExecutionLock(project.id,()=>executeCombinedObjective(project,{
+    persist,resume,signal:controller.signal,onStep:(s:string)=>setStep(s==='INVESTIGATE'?'Investigating sources':'Creating verified production files'),
     investigate:async(p:any,signal:AbortSignal)=>{
      const {initCorpusPack,corpusState}=await import('../src/corpusRuntime');await initCorpusPack();if(signal.aborted)throw Error('OBJECTIVE_CANCELLED');
      const {compileAllModesTruthFusionR151}=await import('../src/allModesTruthFusionR151');
@@ -47,13 +48,14 @@ export default function ObjectiveWorkspace({onNavigate}:{onNavigate:(route:strin
     create:async(p:any,signal:AbortSignal)=>{
      const {initCorpusPack,corpusState}=await import('../src/corpusRuntime');await initCorpusPack();
      const {pointFromAddress,svgSource}=await import('./workspaces/CreationDesignStudioR881');
-     const {retainCreationZipR1049}=await import('../src/creationBundleStoreR1049.mjs');
-     return createObjectiveBundle(p,corpusState(p.address),pointFromAddress,svgSource,retainCreationZipR1049,localStorage,(s:string)=>setStep('Creating '+s.toLowerCase()),signal);
+     const {retainCreationZipR1049,readCreationBundleR1049,listCreationBundlesR1049}=await import('../src/creationBundleStoreR1049.mjs');
+     const record=corpusState(p.address),recovered=await recoverObjectiveCreation(p,record,{read:readCreationBundleR1049,list:listCreationBundlesR1049,storage:localStorage});
+     return recovered??createObjectiveBundle(p,record,pointFromAddress,svgSource,retainCreationZipR1049,localStorage,(s:string)=>setStep('Creating '+s.toLowerCase()),signal);
     }
-   });
+   }));
   }finally{cancel.current=null}
  });
- const run=()=>void act(async()=>{
+ const run=()=>void act(async()=>withObjectiveExecutionLock(project.id,async()=>{
   if(!project||project.state!=='READY'||project.outputs.length)throw Error('Open a ready objective. Interrupted work is not automatically replayed.');
   const active=await persist({...project,state:'RUNNING',revision:project.revision+1});
   try{
@@ -82,7 +84,7 @@ export default function ObjectiveWorkspace({onNavigate}:{onNavigate:(route:strin
     await recordOutput(active,{kind:'REPORT',report});
    }
   }catch(e){await persist({...active,revision:active.revision+1,state:active.kind==='AUTOMATE'?'REVIEW_REQUIRED':'HELD',error:message(e)});throw e}
- });
+ }));
  const inspectLocal=()=>void act(async()=>{
   const output=project?.outputs.find((x:any)=>x.kind==='LOCAL_JOB');if(!output)throw Error('No queued local job.');
   const {requestHub}=await import('./workspaces/OmegaLocalHubPanelR884');const response=await requestHub(token,'/api/hub/jobs/'+output.jobId),job=response.job as any;
@@ -119,7 +121,7 @@ export default function ObjectiveWorkspace({onNavigate}:{onNavigate:(route:strin
   if(returned.result&&JSON.stringify(returned.result).length>120000)throw Error('Cloud result exceeds project bound; inspect durable SAI history.');
   await persist({...p,revision:p.revision+1,outputs:p.outputs.map((x:any)=>x.kind==='SAI_RUN'&&x.id===expected.id?{...expected,state:returned.state,...(returned.result?{result:returned.result}:{})}:x)});
  });
- const createInProject=()=>void act(async()=>{
+ const createInProject=()=>void act(async()=>withObjectiveExecutionLock(project.id,async()=>{
   if(project.state!=='RETURNED'||!project.outputs.some((x:any)=>x.kind==='REPORT')||project.outputs.some((x:any)=>x.kind==='CREATION'))throw Error('A completed investigation without an existing composition is required.');
   const active=await persist({...project,state:'RUNNING',revision:project.revision+1,error:null});
   try{
@@ -129,7 +131,15 @@ export default function ObjectiveWorkspace({onNavigate}:{onNavigate:(route:strin
    const output=await createObjectiveBundle(active,corpusState(active.address),pointFromAddress,svgSource,retainCreationZipR1049,localStorage,(s:string)=>{if(mounted.current)setStep('Producing '+s.toLowerCase())});
    await recordOutput(active,output);
   }catch(e){await persist({...active,state:'REVIEW_REQUIRED',revision:active.revision+1,error:message(e)});throw e}
- });
+ }));
+ const recoverSingle=()=>void act(async()=>withObjectiveExecutionLock(project.id,async()=>{
+  if(project.plan||!['RUNNING','REVIEW_REQUIRED','HELD'].includes(project.state)||!['CREATE','INVESTIGATE','UNDERSTAND'].includes(project.kind)||project.outputs.some((x:any)=>x.kind==='CREATION'))throw Error('No interrupted composition to recover.');
+  const {initCorpusPack,corpusState}=await import('../src/corpusRuntime');await initCorpusPack();
+  const {readCreationBundleR1049,listCreationBundlesR1049}=await import('../src/creationBundleStoreR1049.mjs');
+  const recovered=await recoverObjectiveCreation(project,corpusState(project.address),{read:readCreationBundleR1049,list:listCreationBundlesR1049,storage:localStorage});
+  if(!recovered)throw Error('No committed composition found. Existing sources and results remain intact. Continue as a new project rather than repeat an uncertain write.');
+  await recordOutput(project,recovered);
+ }));
  const exportStatistics=(report:any)=>void act(async()=>{
   const {writeXlsxLite}=await import('../src/xlsxLiteR153');const rows=investigationWorkbookRows(report);
   if(rows.length<=1)throw Error('No tabular analysis returned.');
@@ -155,7 +165,7 @@ export default function ObjectiveWorkspace({onNavigate}:{onNavigate:(route:strin
   {project.kind==='AUTOMATE'&&['READY','QUEUED','REVIEW_REQUIRED'].includes(project.state)&&<div className='o7-objective-plan'><label>Private local Hub token<input type='password' autoComplete='off' value={token} onChange={e=>setToken(e.target.value)}/></label><small>Token stays in memory and is sent only to the authenticated loopback service.</small>{project.state==='READY'?<><label>Approved relative directory or CSV<input value={path} onChange={e=>setPath(e.target.value)}/></label><label>Delay in seconds<input type='number' min={0} max={604800} value={delay} onChange={e=>setDelay(Math.max(0,Math.min(604800,Math.floor(Number(e.target.value)||0))))}/></label></>:project.state==='QUEUED'?<button disabled={busy} onClick={inspectLocal}>Retrieve exact local return</button>:<button onClick={()=>onNavigate('Hybrid Link')}>Inspect worker history</button>}</div>}
   {project.kind==='BUILD'&&<HybridRuntimeSnapshotProviderR238>{project.state==='READY'?<HybridCommandDeckR237 showOperationalWorkspace={false} onObjectiveJobQueued={buildQueued}/>:project.outputs.filter((x:any)=>x.kind==='HOST_JOB').map((x:any)=><BuildReturn key={x.jobId} output={x}/>)}</HybridRuntimeSnapshotProviderR238>}
   {project.state==='READY'&&project.kind!=='BUILD'&&<button className='o7-objective-primary' disabled={busy} onClick={run}>Execute this approach <ArrowRight size={16}/></button>}
-  {project.state==='READY'&&['CREATE','INVESTIGATE','UNDERSTAND'].includes(project.kind)&&<button disabled={busy} onClick={combined}>Investigate and create in one workflow</button>}{busy&&cancel.current&&<button onClick={()=>cancel.current?.abort()}>Cancel remaining work</button>}{project.plan&&<div className='o7-objective-plan'><h3>Project workflow</h3>{project.plan.steps.map((s:any)=><p key={s.id}>{s.id==='INVESTIGATE'?'Source investigation':'Production composition'} · {s.state.toLowerCase()}</p>)}</div>}{step&&<p role='status'>{step}…</p>}{project.error&&<p role='alert'>{project.error}</p>}
+  {project.state==='READY'&&['CREATE','INVESTIGATE','UNDERSTAND'].includes(project.kind)&&<button disabled={busy} onClick={()=>combined()}>Investigate and create in one workflow</button>}{!busy&&project.plan&&['RUNNING','REVIEW_REQUIRED'].includes(project.state)&&<button onClick={()=>combined(true)}>Resume unfinished workflow</button>}{!busy&&!project.plan&&['RUNNING','REVIEW_REQUIRED','HELD'].includes(project.state)&&['CREATE','INVESTIGATE','UNDERSTAND'].includes(project.kind)&&!project.outputs.some((x:any)=>x.kind==='CREATION')&&<button onClick={recoverSingle}>Recover committed composition</button>}{busy&&cancel.current&&<button onClick={()=>cancel.current?.abort()}>Cancel remaining work</button>}{project.plan&&<div className='o7-objective-plan'><h3>Project workflow</h3>{project.plan.steps.map((s:any)=><p key={s.id}>{s.id==='INVESTIGATE'?'Source investigation':'Production composition'} · {s.state.toLowerCase()}</p>)}</div>}{step&&<p role='status'>{step}…</p>}{project.error&&<p role='alert'>{project.error}</p>}
   {project.outputs.map((x:any,i:number)=>x.kind==='CREATION'?<div key={i} className='o7-objective-output'><h3>Composition produced</h3><CreationPreview bundleId={x.bundleId}/><p>{x.artifactCount} verified artifacts: SVG, coordinate data, editable project and related audio.</p><button disabled={busy} onClick={()=>creationDownload(x.bundleId)}><Download size={15}/> Download production bundle</button><button disabled={busy} onClick={()=>creationOpen(x.bundleId)}>Open editable composition</button><small>{x.sourceUse}</small></div>:x.kind==='REPORT'?<div key={i} className='o7-objective-output'><h3>Source investigation returned</h3><p>Mode 188: {x.report.mode188.decision} · {x.report.sourceContracts.length} source contracts · {x.report.modeFusion.channels.length} total mode and lens readings.</p><p>Canonical traversal: {x.report.traversal.path.length} states. Source agreement: {(x.report.modeFusion.consensus.agreement*100).toFixed(1)}% (internal coherence, not independent evidence).</p>{x.report.inputs.map((f:any)=><details key={f.sha256}><summary>{f.name} · {f.matchingLineCount} literal matches</summary>{f.excerpts.map((e:any,i:number)=><p key={i}>{e.location||'Line '+e.line}: {e.text}</p>)}{f.coverage&&<p>{f.coverage.truncated?'Partial extraction. ':''}{f.coverage.formulaAuthority||f.coverage.scope}</p>}{f.tables?.map((t:any)=><div key={t.name}><h4>{t.name} — {t.dataRows} data rows analyzed</h4><div style={{overflowX:'auto'}}><table><thead><tr><th>Column</th><th>Numeric</th><th>Blank</th><th>Mean</th><th>Minimum</th><th>Maximum</th></tr></thead><tbody>{t.columns.map((c:any)=><tr key={c.column}><td>{c.label||'Column '+c.column}</td><td>{c.numericCount}</td><td>{c.blankCount}</td><td>{c.mean??'—'}</td><td>{c.min??'—'}</td><td>{c.max??'—'}</td></tr>)}</tbody></table></div></div>)}</details>)}<button onClick={()=>downloads('omega-source-investigation.json',new Blob([JSON.stringify(x.report,null,2)],{type:'application/json'}))}>Download source investigation</button><button onClick={()=>onNavigate('Atlas')}>Explore the Atlas</button>{x.report.inputs.some((f:any)=>f.tables?.length>0)&&<><button disabled={busy} onClick={()=>exportStatistics(x.report)}>Download analysis workbook</button>{x.report.inputs.some((f:any)=>f.tables?.some((t:any)=>t.columns.some((c:any)=>c.numericCount>0&&!c.numericalOverflow&&Number.isFinite(c.mean))))&&<button disabled={busy} onClick={()=>void act(async()=>{downloads('omega-source-measurements.svg',new Blob([sourceStatisticsSvg(x.report)],{type:'image/svg+xml'}))})}>Download source measurement visualization</button>}</>}{project.state==='RETURNED'&&!project.outputs.some((v:any)=>v.kind==='CREATION')&&<button disabled={busy} onClick={createInProject}>Create composition in this project</button>}<button disabled={busy||project.state!=='RETURNED'} onClick={derive}>Continue as a separate design</button>{project.state==='RETURNED'&&!project.outputs.some((v:any)=>v.kind==='SAI_RUN')&&<button disabled={busy} onClick={authorizeSai}>Ask SAI to synthesize this objective</button>}<small>{x.report.limitations.join(' ')}</small></div>:x.kind==='SAI_RUN'?<div key={i} className='o7-objective-output'><h3>Source-bound SAI synthesis</h3><p>{x.result?String(x.result.payload?.text||'No text returned. Inspect the saved result.'):x.state==='AUTHORIZED'?'Source authorization retained. Execute to obtain a synthesis.':'Inspect the exact durable run before continuing.'}</p>{x.state==='AUTHORIZED'&&<button disabled={busy} onClick={()=>runSai(x,true)}>Execute authorized synthesis</button>}<button disabled={busy} onClick={()=>runSai(x,false)}>Inspect saved result</button>{x.result&&<button onClick={()=>downloads('omega-sai-synthesis.json',new Blob([JSON.stringify(x.result,null,2)],{type:'application/json'}))}>Download verified execution return</button>}<small>Model synthesis over packaged source, not independent empirical truth. Imported files were not sent.</small></div>:x.kind==='LOCAL_JOB'?<div key={i} className='o7-objective-output'><h3>{x.operation==='CSV_STATS'?'Local CSV inspection':'Local file inventory'}</h3><p>{x.returnedState||'Queued'} · {x.path}</p><small>{x.jobId}</small>{x.result&&<button onClick={()=>downloads('omega-local-return.json',new Blob([JSON.stringify(x,null,2)],{type:'application/json'}))}>Download local return</button>}{x.error&&<p>{x.error}</p>}</div>:null)}
   <button disabled={busy} onClick={()=>downloads('omega-project-'+project.id+'.json',new Blob([raw.current||''],{type:'application/json'}))}>Export project record</button>
   </>}

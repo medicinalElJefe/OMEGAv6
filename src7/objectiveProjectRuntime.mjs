@@ -87,17 +87,20 @@ export function sourceExcerpts(project){
   return {name:s.name,sha256:s.sha256,lineCount:lines.length,matchingLineCount:matches.length,excerpts:matches.slice(0,8),coverage:s.coverage??null,tables:sourceTableAnalysis(s),authority:'EXACT_LOCAL_TEXT_EXCERPTS_NOT_SEMANTIC_FINDINGS'};
  });
 }
+export function objectiveScene(project){return validateStudioProjectR977({project:'objective-'+project.id,title:project.objective.slice(0,160),prompt:project.objective,mode:project.mode,rotation:22,color:'#5fcecb',spiral:project.spiral,materialPhase:0,address:project.address,assets:project.sources.map(s=>({name:s.name,sha256:s.sha256,byteSize:s.byteSize??new TextEncoder().encode(s.text).length,source:'USER_SELECTED_FILE',proofTier:'OBS'}))});}
+export function objectiveCreationOutput(scene,receipt){return {kind:'CREATION',bundleId:receipt.id,sha256:receipt.sha256,bytes:receipt.bytes,artifactCount:receipt.artifactCount,project:scene.project,authority:'VERIFIED_FORMAL_CREATION_NOT_ARBITRARY_TEXT_TO_IMAGE',sourceUse:'Imported files retained as references, not interpreted as scene geometry.'};}
 export async function createObjectiveBundle(project,record,geometry,renderSvg,retain,storage,onStep=()=>{},signal=undefined){
- const scene=validateStudioProjectR977({project:'objective-'+project.id,title:project.objective.slice(0,160),prompt:project.objective,mode:project.mode,rotation:22,color:'#5fcecb',spiral:project.spiral,materialPhase:0,address:project.address,assets:project.sources.map(s=>({name:s.name,sha256:s.sha256,byteSize:s.byteSize??new TextEncoder().encode(s.text).length,source:'USER_SELECTED_FILE',proofTier:'OBS'}))});
+ const scene=objectiveScene(project);
  const points=isLandscapeR1055(scene.mode)?landscapeSamplesR1055(scene.rotation,scene.landscape):Array.from({length:20736},(_,i)=>scene.mode==='dodecahedron'?dodecaShellPointR988(i):geometry(i));
  const result=await executeCreationWorkflowR1045({scene,record,points,renderSvg,onStep,signal,yieldControl:()=>new Promise(r=>setTimeout(r,0))});
  const bytes=zipSync(result.files,{level:1});await verifyCreationBundleR1045(unzipSync(bytes),result.manifest);
  if(signal?.aborted)throw Error('CREATION_WORKFLOW_CANCELLED');
  const packet=await encodeStudioProjectR977(scene),key=STUDIO_PROJECT_PREFIX_R1025+scene.project;
- if(storage.getItem(key)!==null)throw Error('Existing editable project must be reopened; not overwritten.');
- storage.setItem(key,packet);
- let receipt;try{receipt=await retain(bytes,signal)}catch(e){if(storage.getItem(key)===packet)storage.removeItem(key);throw e}
- return {kind:'CREATION',bundleId:receipt.id,sha256:receipt.sha256,bytes:receipt.bytes,artifactCount:result.manifest.artifacts.length,project:scene.project,authority:'VERIFIED_FORMAL_CREATION_NOT_ARBITRARY_TEXT_TO_IMAGE',sourceUse:'Imported files retained as references, not interpreted as scene geometry.'};
+ const prior=storage.getItem(key);
+ if(prior!==null&&prior!==packet)throw Error('Existing editable project changed; not overwritten.');
+ if(prior===null)storage.setItem(key,packet);
+ let receipt;try{receipt=await retain(bytes,signal,{id:project.id})}catch(e){if(prior===null&&storage.getItem(key)===packet)storage.removeItem(key);throw e}
+ return objectiveCreationOutput(scene,{...receipt,artifactCount:result.manifest.artifacts.length});
 }
 export function makeObjectiveReport(project,record,fusion,summary,traversal){
  if(record.address!==project.address||fusion.address!==project.address||fusion.channelCount!==241||summary.rows.length!==20)throw Error('Source report identity held.');

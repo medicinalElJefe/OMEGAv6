@@ -24,12 +24,14 @@ export async function validateCombinedObjective(project){
  }
  return p;
 }
-export async function executeCombinedObjective(project,{persist,investigate,create,signal,onStep=()=>{}}){
- if(project.state!=='READY'||project.outputs.length||project.plan)throw Error('Combined execution requires a fresh ready project.');
+export async function executeCombinedObjective(project,{persist,investigate,create,signal,onStep=()=>{},resume=false}){
+ if(resume){if(!['RUNNING','REVIEW_REQUIRED'].includes(project.state)||!project.plan)throw Error('No interrupted combined objective to resume.');await validateCombinedObjective(project);}
+ else if(project.state!=='READY'||project.outputs.length||project.plan)throw Error('Combined execution requires a fresh ready project.');
  if(typeof persist!=='function'||typeof investigate!=='function'||typeof create!=='function')throw Error('Established execution adapters required.');
- let current=await persist({...project,state:'RUNNING',revision:project.revision+1,plan:await compileCombinedObjective(project)});
+ let current=await persist({...project,state:'RUNNING',revision:project.revision+1,error:null,plan:resume?project.plan:await compileCombinedObjective(project)});
  const update=(id,state,outputSha256=null)=>({...current.plan,steps:current.plan.steps.map(s=>s.id===id?{...s,state,outputSha256}:s)});
  for(const id of steps){
+  if(current.plan.steps.find(s=>s.id===id).state==='RETURNED')continue;
   try{
    if(signal?.aborted)throw Error('OBJECTIVE_CANCELLED');
    await validateCombinedObjective(current);
