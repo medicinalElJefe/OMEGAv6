@@ -11,8 +11,8 @@ const colName=(n:number)=>{let s='',x=n+1;while(x>0){const r=(x-1)%26;s=String.f
 const direct=(node:Element,tag:string)=>Array.from(node.children).find(x=>x.localName===tag)||null;
 const valueText=(node:Element,tag:string)=>direct(node,tag)?.textContent||'';
 
-export function readXlsxLite(buffer:ArrayBuffer,maxRows=1000,maxCols=128,sheetName?:string):XlsxLiteResult{
- const files=unzipSync(new Uint8Array(buffer));
+export function readXlsxLite(buffer:ArrayBuffer,maxRows=1000,maxCols=128,sheetName?:string,checkedFiles?:Record<string,Uint8Array>):XlsxLiteResult{
+ const files=checkedFiles??unzipSync(new Uint8Array(buffer));
  const workbook=xml(text(files,'xl/workbook.xml')),rels=xml(text(files,'xl/_rels/workbook.xml.rels'));
  const relMap=new Map(Array.from(rels.getElementsByTagName('*')).filter(x=>x.localName==='Relationship').map(x=>[x.getAttribute('Id')||'',x.getAttribute('Target')||'']));
  const sheets=Array.from(workbook.getElementsByTagName('*')).filter(x=>x.localName==='sheet');

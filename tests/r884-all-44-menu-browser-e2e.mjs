@@ -30,6 +30,34 @@ try{
  await objective.getByRole('heading',{name:'Composition produced'}).waitFor({timeout:30000});
  await objective.getByAltText('Verified procedural composition').waitFor({timeout:30000});
  console.log('Objective workflow: actual verified composition and audio bundle, download, reload and retained project recovery PASS.');
+ await objective.getByRole('button',{name:'All projects'}).click();
+ await objective.getByLabel('Project objective').fill('Investigate water measurements');
+ await objective.getByLabel('Objective approach').selectOption('INVESTIGATE');
+ await objective.getByRole('button',{name:'Start project'}).click();
+ const {zipSync,strToU8}=await import('fflate');
+ const workbook=zipSync({
+ 'xl/workbook.xml':strToU8('<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Water" sheetId="1" r:id="rId1"/></sheets></workbook>'),
+ 'xl/_rels/workbook.xml.rels':strToU8('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'),
+ 'xl/worksheets/sheet1.xml':strToU8('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>water</t></is></c></row><row r="4"><c r="A4"><v>2</v></c></row><row r="8"><c r="A8"><f>2+2</f><v>4</v></c></row></sheetData></worksheet>')
+ });
+ const document=zipSync({'word/document.xml':strToU8('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>water observed locally</w:t></w:r></w:p></w:body></w:document>')});
+ const upload=objective.locator('input[type=file]');
+ await upload.setInputFiles({name:'measurements.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(workbook)});
+ await objective.getByText('measurements.xlsx · retained locally').waitFor();
+ await upload.setInputFiles({name:'research.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(document)});
+ await objective.getByText('research.docx · retained locally').waitFor();
+ await objective.getByRole('button',{name:'Execute this approach'}).click();
+ await objective.getByRole('heading',{name:'Source investigation returned'}).waitFor({timeout:90000});
+ await objective.locator('summary').filter({hasText:'measurements.xlsx'}).click();
+ await objective.getByRole('heading',{name:'Water — 2 data rows analyzed'}).waitFor();
+ await objective.locator('summary').filter({hasText:'research.docx'}).click();
+ await objective.getByText('Paragraph 1: water observed locally').waitFor();
+ const [analysis]=await Promise.all([page.waitForEvent('download'),objective.getByRole('button',{name:'Download analysis workbook'}).click()]);
+ if(!analysis.suggestedFilename().endsWith('.xlsx'))throw Error('Analysis workbook missing.');
+ await objective.getByRole('button',{name:'Create composition in this project'}).click();
+ await objective.getByRole('heading',{name:'Composition produced'}).waitFor({timeout:90000});
+ await objective.getByRole('heading',{name:'Source investigation returned'}).waitFor();
+ console.log('Objective source workflow: actual workbook + document extraction, source row identity, numeric analysis export, retained investigation and same-project creation PASS.');
  for(let i=0;i<routes.length;i++){
   const route=routes[i];
   await page.locator('.o7-search-trigger').click();

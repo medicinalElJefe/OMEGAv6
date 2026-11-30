@@ -32,3 +32,24 @@ console.log('Objective project PASS: real existing source analysis, source reten
 const returned={...project,state:'RETURNED',outputs:[output],revision:project.revision+1};
 const successor=await deriveObjective(returned,'INVESTIGATE','Investigate the source of this artwork');
 assert.equal(successor.parent.id,returned.id);assert.equal(successor.parent.sha256,(await byteReceiptR881(JSON.stringify(returned))).sha256);assert.deepEqual(successor.sources,returned.sources);assert.equal(successor.address,returned.address);assert.notEqual(successor.id,returned.id);
+
+const {parseSourceCsv,summarizeTable,sourceTableAnalysis}=await import('../src7/objectiveSourceIntake.mjs');
+assert.deepEqual(parseSourceCsv('a,b\r\n"1","two,\nlines"\r\n3,"quote ""here"""'),[['a','b'],['1','two,\nlines'],['3','quote "here"']]);
+assert.throws(()=>parseSourceCsv('a\n"unterminated'),/Unclosed/);
+const stats=summarizeTable('measurements',parseSourceCsv('amount,label\n1,a\n2,b\n3,c\n,d'));
+assert.equal(stats.dataRows,4);assert.equal(stats.columns[0].mean,2);assert.equal(stats.columns[0].sampleStdDev,1);assert.equal(stats.columns[0].blankCount,1);assert.equal(stats.columns[1].nonNumericCount,4);
+assert.equal(sourceTableAnalysis({name:'data.csv',text:'x\n1\n2'})[0].columns[0].mean,1.5);
+console.log('Exact CSV quoting, numeric/blank counts and stable descriptive statistics PASS.');
+
+const {executeCombinedObjective,validateCombinedObjective,sourceStatisticsSvg}=await import('../src7/objectiveCombinedWorkflow.mjs');
+const fresh=createObjective('Investigate and create','INVESTIGATE',37);
+let current=fresh,order:string[]=[];
+const combined=await executeCombinedObjective(fresh,{persist:async(p:any)=>{current=p;return p},investigate:async()=>{order.push('report');return {kind:'REPORT',report}},create:async()=>{order.push('create');return output}});
+assert.deepEqual(order,['report','create']);assert.equal(combined.state,'RETURNED');assert.equal(combined.outputs.length,2);await validateCombinedObjective(combined);
+const broken=structuredClone(combined);broken.outputs[0].report.address=0;await assert.rejects(validateCombinedObjective(broken),/digest mismatch/);
+const cancelled=new AbortController();
+const partial=await executeCombinedObjective(createObjective('Investigate then create','INVESTIGATE',37),{persist:async(p:any)=>p,signal:cancelled.signal,investigate:async()=>{cancelled.abort();return {kind:'REPORT',report}},create:async()=>{throw Error('Cancelled stage must not execute')}});
+assert.equal(partial.state,'REVIEW_REQUIRED');assert.equal(partial.outputs.length,1);assert.equal(partial.plan.steps[1].state,'CANCELLED');await validateCombinedObjective(partial);
+const svg=sourceStatisticsSvg({...report,inputs:[{name:'data.csv',sha256:'a'.repeat(64),tables:[stats]}]});
+assert.ok(svg.includes('mean 2'));assert.ok(svg.includes('Source measurement ranges'));
+console.log('Combined objective plan: real stage dependency, retained completion, digest refusal, cancellation and numerical SVG PASS.');
