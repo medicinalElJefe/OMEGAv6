@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Globalization;
+using System.Security.Cryptography;
 using System.IO;
 using System.Net;
 using System.Text;
@@ -96,6 +99,20 @@ namespace OmegaDesktop {
             if (S(job,"id") != id) throw new InvalidOperationException("Job identity mismatch.");
             return job;
         }
+        internal FieldFrame LoadFrame(string id) {
+            var job=Detail(id);
+            var req=(HttpWebRequest)WebRequest.Create("http://127.0.0.1:8765/api/hub/artifacts/csv/"+id);
+            req.Proxy=null;req.AllowAutoRedirect=false;req.Timeout=15000;req.ReadWriteTimeout=15000;
+            req.Headers["X-Omega-Local-Token"]=token;req.Accept="text/csv";
+            using(var response=(HttpWebResponse)req.GetResponse()){
+                if(response.StatusCode!=HttpStatusCode.OK||!response.ContentType.StartsWith("text/csv",StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Verified CSV retrieval refused.");
+                using(var stream=response.GetResponseStream())using(var data=new MemoryStream()){
+                    byte[] buffer=new byte[8192];int n;
+                    while((n=stream.Read(buffer,0,buffer.Length))!=0){if(data.Length+n>8388608)throw new InvalidOperationException("Verified CSV transport bound.");data.Write(buffer,0,n);}
+                    return FieldFrame.Parse(data.ToArray(),job,response.Headers["X-Omega-Artifact-Sha256"]);
+                }
+            }
+        }
         internal string Submit(string op, string args) {
             var job = Obj(Request("/api/hub/jobs",new Dictionary<string,object>{{"operation",op},{"args",Decode(args)}})["job"]);
             string id = S(job,"id");
@@ -103,111 +120,156 @@ namespace OmegaDesktop {
             return id;
         }
     }
+
+    // Native display model: the complete original verified CSV, not a 32-row preview.
+    internal sealed class FieldFrame {
+        internal readonly long[] Mass = new long[20736];
+        internal readonly int[] Lanes = new int[20736];
+        internal string Id, Sha, Path, StateSha;
+        internal long Total, Max;
+        internal int Rows, Active;
+        internal static string Hash(byte[] bytes) {
+            using(var hash=SHA256.Create())return BitConverter.ToString(hash.ComputeHash(bytes)).Replace("-","").ToLowerInvariant();
+        }
+        internal static FieldFrame Parse(byte[] bytes, Dictionary<string,object> job, string advertised) {
+            var result=HubClient.Obj(job["result"]);var artifact=HubClient.Obj(result["artifact"]);var tensor=HubClient.Obj(result["tensor"]);
+            var frame=new FieldFrame { Id=HubClient.S(job,"id"),Sha=HubClient.S(artifact,"sha256"),Path=HubClient.S(artifact,"path"),StateSha=HubClient.S(tensor,"fullStateSha256") };
+            if(HubClient.S(job,"state")!="COMPLETED"||!HubClient.Hex(frame.Sha,64)||!HubClient.Hex(frame.StateSha,64)||advertised!=frame.Sha||Hash(bytes)!=frame.Sha||bytes.LongLength!=Convert.ToInt64(artifact["byteSize"])||bytes.Length>8388608)throw new InvalidOperationException("Original CSV byte proof held.");
+            if(Convert.ToInt32(tensor["cellCount"])!=20736||Convert.ToInt32(tensor["lanesPerCell"])!=20736||!(bool)tensor["conservationExact"]||frame.StateSha!=HubClient.S(result,"canonicalFullStateSha256"))throw new InvalidOperationException("Checkpoint dimensions or conservation held.");
+            string text=new UTF8Encoding(false,true).GetString(bytes);if(!text.StartsWith("cell,lane,mass\n",StringComparison.Ordinal)||!text.EndsWith("\n",StringComparison.Ordinal))throw new InvalidOperationException("CSV framing held.");
+            var state=new StringBuilder();long prior=-1;var lines=text.Split('\n');
+            for(int i=1;i<lines.Length-1;i++){
+                var p=lines[i].Split(',');int c,l;long m;
+                if(p.Length!=3||!Int32.TryParse(p[0],NumberStyles.None,CultureInfo.InvariantCulture,out c)||!Int32.TryParse(p[1],NumberStyles.None,CultureInfo.InvariantCulture,out l)||!Int64.TryParse(p[2],NumberStyles.None,CultureInfo.InvariantCulture,out m)||c<0||c>=20736||l<0||l>=20736||m<=0||m>1000000000000000L||p[0]!=c.ToString(CultureInfo.InvariantCulture)||p[1]!=l.ToString(CultureInfo.InvariantCulture)||p[2]!=m.ToString(CultureInfo.InvariantCulture)||(long)c*20736+l<=prior)throw new InvalidOperationException("Noncanonical checkpoint row held.");
+                prior=(long)c*20736+l;
+                checked { frame.Total+=m;frame.Mass[c]+=m;frame.Lanes[c]++;frame.Rows++; }
+                if(frame.Rows>100000||frame.Total>1000000000000000L)throw new InvalidOperationException("Checkpoint bounds held.");
+                state.Append(p[0]).Append(':').Append(p[1]).Append(':').Append(p[2]).Append('\n');
+            }
+            if(frame.Rows!=Convert.ToInt32(result["exportedRows"])||frame.Rows!=Convert.ToInt32(tensor["activeComponents"])||frame.Total!=Convert.ToInt64(tensor["totalMassAfter"])||frame.Total!=Convert.ToInt64(tensor["totalMassBefore"])||Hash(Encoding.ASCII.GetBytes(state.ToString()))!=frame.StateSha)throw new InvalidOperationException("Full state digest or mass mismatch.");
+            foreach(long m in frame.Mass)if(m>0){frame.Active++;frame.Max=Math.Max(frame.Max,m);}
+            if(frame.Active==0)throw new InvalidOperationException("Empty verified checkpoint.");
+            return frame;
+        }
+    }
+    internal sealed class FieldCanvas : Control {
+        private FieldFrame frame;
+        private Bitmap grid;
+        private float zoom=1; private PointF offset; private Point drag; private bool dragging;
+        private int cell=-1;
+        internal event Action<int> CellPicked;
+        internal FieldCanvas() { DoubleBuffered=true; ResizeRedraw=true; BackColor=Color.FromArgb(8,16,24); Dock=DockStyle.Fill; TabStop=true; }
+        internal void ShowFrame(FieldFrame next) {
+            var image=new Bitmap(144,144);
+            for(int i=0;i<20736;i++){
+                long m=next.Mass[i];double a=m==0?0:Math.Log(1.0+m)/Math.Log(1.0+next.Max);
+                image.SetPixel(i%144,i/144,m==0?Color.FromArgb(16,30,43):Color.FromArgb((int)(35+205*a),(int)(110+140*a),(int)(140+105*a)));
+            }
+            if(grid!=null)grid.Dispose();grid=image;frame=next;cell=-1;ResetView();
+        }
+        internal void ResetView(){zoom=1;offset=PointF.Empty;Invalidate();}
+        private RectangleF FieldRect(){float size=Math.Max(1,Math.Min(Width-100,Height-100))*zoom;return new RectangleF((Width-size)/2+offset.X,(Height-size)/2+offset.Y,size,size);}
+        protected override void OnPaint(PaintEventArgs e){
+            base.OnPaint(e);var g=e.Graphics;g.Clear(BackColor);g.SmoothingMode=SmoothingMode.AntiAlias;
+            var rect=FieldRect();
+            if(grid!=null){
+                g.InterpolationMode=InterpolationMode.NearestNeighbor;g.PixelOffsetMode=PixelOffsetMode.Half;g.DrawImage(grid,rect);
+                using(var pen=new Pen(Color.FromArgb(46,92,106),1))for(int i=0;i<=12;i++){float p=i*rect.Width/12;g.DrawLine(pen,rect.X+p,rect.Y,rect.X+p,rect.Bottom);g.DrawLine(pen,rect.X,rect.Y+p,rect.Right,rect.Y+p);}
+                if(cell>=0)using(var pen=new Pen(Color.Gold,2)){float w=rect.Width/144;g.DrawRectangle(pen,rect.X+cell%144*w,rect.Y+cell/144*w,w,w);}
+            }else{
+                // Empty workspace deliberately has no invented mass or computation.
+                using(var pen=new Pen(Color.FromArgb(28,54,69),1)){for(int i=0;i<=12;i++){float p=i*rect.Width/12;g.DrawLine(pen,rect.X+p,rect.Y,rect.X+p,rect.Bottom);g.DrawLine(pen,rect.X,rect.Y+p,rect.Right,rect.Y+p);}}
+                using(var font=new Font("Segoe UI",18,FontStyle.Regular))using(var brush=new SolidBrush(Color.FromArgb(162,190,207)))using(var fmt=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center})g.DrawString("Create or open a verified field",font,brush,new RectangleF(0,0,Width,Height),fmt);
+            }
+            using(var brush=new SolidBrush(Color.FromArgb(160,192,205)))using(var font=new Font("Segoe UI",10)){
+                g.DrawString("12⁴  /  144 × 144  /  Cell-mass projection",font,brush,18,14);
+                g.DrawString("Wheel: zoom   •   Right drag: pan   •   Click: inspect address",font,brush,18,Height-28);
+            }
+        }
+        protected override void OnMouseWheel(MouseEventArgs e){float old=zoom;zoom=Math.Max(0.5f,Math.Min(32f,zoom*(e.Delta>0?1.25f:0.8f)));float ratio=zoom/old;offset=new PointF(e.X-Width/2f-(e.X-Width/2f-offset.X)*ratio,e.Y-Height/2f-(e.Y-Height/2f-offset.Y)*ratio);Invalidate();}
+        protected override void OnMouseDown(MouseEventArgs e){Focus();if(e.Button==MouseButtons.Right){drag=e.Location;dragging=true;Capture=true;return;}if(e.Button!=MouseButtons.Left||frame==null)return;var r=FieldRect();if(!r.Contains(e.Location))return;int x=(int)((e.X-r.X)*144/r.Width),y=(int)((e.Y-r.Y)*144/r.Height);if(x<0||x>=144||y<0||y>=144)return;cell=y*144+x;Invalidate();if(CellPicked!=null)CellPicked(cell);}
+        protected override void OnMouseMove(MouseEventArgs e){if(dragging){offset=new PointF(offset.X+e.X-drag.X,offset.Y+e.Y-drag.Y);drag=e.Location;Invalidate();}}
+        protected override void OnMouseUp(MouseEventArgs e){dragging=false;Capture=false;}
+        protected override void Dispose(bool disposing){if(disposing&&grid!=null)grid.Dispose();base.Dispose(disposing);}
+    }
     internal sealed class Workspace : Form {
         private readonly HubClient hub;
-        private readonly string root;
-        private readonly Color background = Color.FromArgb(13,22,32), panel = Color.FromArgb(23,37,49), ink = Color.FromArgb(233,242,249), muted = Color.FromArgb(153,180,195), accent = Color.FromArgb(55,166,165);
-        private readonly Label status = new Label();
-        private readonly ComboBox operations = new ComboBox();
-        private readonly TextBox arguments = new TextBox(), lookup = new TextBox(), detail = new TextBox();
-        private readonly ListView history = new ListView();
-        private readonly Button refresh = new Button(), submit = new Button(), next = new Button(), inspect = new Button();
-        private string cursor = "", selected = "";
+        private readonly FieldCanvas canvas=new FieldCanvas();
+        private readonly Label status=new Label(), metrics=new Label(), address=new Label();
+        private readonly NumericUpDown seed=new NumericUpDown(), lane=new NumericUpDown(), mass=new NumericUpDown(), steps=new NumericUpDown();
+        private readonly ToolStrip commands=new ToolStrip();
+        private readonly Color background=Color.FromArgb(13,22,32), ink=Color.FromArgb(233,242,249), accent=Color.FromArgb(85,205,190);
+        private FieldFrame current;
         private bool busy;
         internal Workspace(HubClient client,string approvedRoot) {
-            hub = client; root = approvedRoot;
-            Text = "OMEGA | Native compute workspace"; MinimumSize = new Size(1000,690); Size = new Size(1350,850);
-            StartPosition = FormStartPosition.CenterScreen; BackColor = background; ForeColor = ink; Font = new Font("Segoe UI",10);
-            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new Padding(22), BackColor = background };
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute,112)); layout.RowStyles.Add(new RowStyle(SizeType.Percent,100)); layout.RowStyles.Add(new RowStyle(SizeType.Absolute,38));
-            var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
-            header.RowStyles.Add(new RowStyle(SizeType.Absolute,38)); header.RowStyles.Add(new RowStyle(SizeType.Absolute,29)); header.RowStyles.Add(new RowStyle(SizeType.Absolute,35));
-            header.Controls.Add(LabelText("OMEGA  /  LOCAL COMPUTE",21,ink),0,0);
-            header.Controls.Add(LabelText("Native operator workspace  •  " + root,11,muted),0,1);
-            status.Text = "Connecting to authenticated local Hub…"; status.Dock = DockStyle.Fill; status.ForeColor = accent; header.Controls.Add(status,0,2);
-            layout.Controls.Add(header,0,0);
-            var panes = new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=2, RowCount=1 };
-            panes.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,37)); panes.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,63));
-            var left = new TableLayoutPanel { Dock=DockStyle.Fill, BackColor=panel, Padding=new Padding(16), ColumnCount=1, RowCount=6, Margin=new Padding(0,0,10,0) };
-            left.RowStyles.Add(new RowStyle(SizeType.Absolute,42)); left.RowStyles.Add(new RowStyle(SizeType.Absolute,38)); left.RowStyles.Add(new RowStyle(SizeType.Absolute,58));
-            left.RowStyles.Add(new RowStyle(SizeType.Percent,100)); left.RowStyles.Add(new RowStyle(SizeType.Absolute,46)); left.RowStyles.Add(new RowStyle(SizeType.Absolute,54));
-            left.Controls.Add(LabelText("COMPUTE / ACTIONS",13,ink),0,0);
-            operations.Dock=DockStyle.Fill; operations.DropDownStyle=ComboBoxStyle.DropDownList; operations.BackColor=background; operations.ForeColor=ink; operations.MaxDropDownItems=20; operations.SelectedIndexChanged += delegate { SetTemplate(); };
-            left.Controls.Add(operations,0,1);
-            var hint=LabelText("Edit the operation's JSON arguments. Paths are relative to the approved root. Server validation remains authoritative.",10,muted); left.Controls.Add(hint,0,2);
-            StyleText(arguments,true); left.Controls.Add(arguments,0,3);
-            StyleButton(submit,"Queue verified operation",true); submit.Click += async delegate { await Queue(); }; left.Controls.Add(submit,0,4);
-            left.Controls.Add(LabelText("No automatic execution. Held operations remain held. Network and GPU proof are separate.",10,muted),0,5);
-            panes.Controls.Add(left,0,0);
-            var right = new TableLayoutPanel { Dock=DockStyle.Fill, BackColor=panel, Padding=new Padding(16), ColumnCount=1, RowCount=5, Margin=new Padding(10,0,0,0) };
-            right.RowStyles.Add(new RowStyle(SizeType.Absolute,42)); right.RowStyles.Add(new RowStyle(SizeType.Absolute,42)); right.RowStyles.Add(new RowStyle(SizeType.Percent,45)); right.RowStyles.Add(new RowStyle(SizeType.Absolute,42)); right.RowStyles.Add(new RowStyle(SizeType.Percent,55));
-            right.Controls.Add(LabelText("JOB HISTORY / EXACT RECEIPTS",13,ink),0,0);
-            var buttons = new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=2 };
-            buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50)); buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
-            StyleButton(refresh,"Refresh latest",false); refresh.Click += async delegate { await LoadPage(""); }; buttons.Controls.Add(refresh,0,0);
-            StyleButton(next,"Older jobs",false); next.Click += async delegate { if (cursor!="") await LoadPage(cursor); }; buttons.Controls.Add(next,1,0);
-            right.Controls.Add(buttons,0,1);
-            history.Dock=DockStyle.Fill; history.View=View.Details; history.FullRowSelect=true; history.MultiSelect=false; history.HideSelection=false; history.BackColor=background; history.ForeColor=ink; history.BorderStyle=BorderStyle.None;
-            history.Columns.Add("Operation",250); history.Columns.Add("State",105); history.Columns.Add("Job ID",245);
-            history.SelectedIndexChanged += async delegate { if(history.SelectedItems.Count==1 && !busy) { lookup.Text=(string)history.SelectedItems[0].Tag; await ShowDetail(lookup.Text); } };
-            right.Controls.Add(history,0,2);
-            var search = new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=2 };
-            search.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,72)); search.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,28));
-            StyleText(lookup,false); search.Controls.Add(lookup,0,0); StyleButton(inspect,"Inspect exact ID",false); inspect.Click += async delegate { await ShowDetail(lookup.Text.Trim()); }; search.Controls.Add(inspect,1,0); right.Controls.Add(search,0,3);
-            StyleText(detail,true); detail.ReadOnly=true; right.Controls.Add(detail,0,4);
-            panes.Controls.Add(right,1,0); layout.Controls.Add(panes,0,1);
-            layout.Controls.Add(LabelText("R881 durable ledger  /  Local loopback only  /  No physical-PC, Canon or GPU acceptance implied",10,muted),0,2);
-            Controls.Add(layout);
-            Shown += async delegate { await LoadPage(""); };
-            SetEnabled(false);
+            hub=client;Text="OMEGA  |  Field Studio";MinimumSize=new Size(1000,700);Size=new Size(1420,900);StartPosition=FormStartPosition.CenterScreen;BackColor=background;ForeColor=ink;Font=new Font("Segoe UI",10);
+            var root=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=5,BackColor=background};
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute,56));root.RowStyles.Add(new RowStyle(SizeType.Absolute,46));root.RowStyles.Add(new RowStyle(SizeType.Absolute,42));root.RowStyles.Add(new RowStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.Absolute,68));
+            var heading=new Label{Text="OMEGA    /    FIELD STUDIO",ForeColor=ink,Font=new Font("Segoe UI",20),Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,Padding=new Padding(20,0,0,0)};root.Controls.Add(heading,0,0);
+            commands.Dock=DockStyle.Fill;commands.GripStyle=ToolStripGripStyle.Hidden;commands.BackColor=Color.FromArgb(26,43,56);commands.ForeColor=ink;commands.Font=new Font("Segoe UI",11);commands.Padding=new Padding(12,0,12,0);
+            ActionButton("Create field",async()=>await Generate(false));
+            ActionButton("Continue",async()=>await Generate(true));
+            ActionButton("Open checkpoint",async()=>await OpenHistory());
+            ActionButton("Export verified SVG",async()=>await Render());
+            ActionButton("Fit view",()=>{canvas.ResetView();return Task.FromResult(0);});
+            commands.Items.Add(new ToolStripSeparator());ActionButton("All operations…",async()=>await Advanced());root.Controls.Add(commands,0,1);
+            var inputs=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=false,Padding=new Padding(15,4,0,0),BackColor=Color.FromArgb(19,31,42)};
+            Number(inputs,"Cell",seed,0,20735,0,88);Number(inputs,"Lane",lane,0,20735,0,88);Number(inputs,"Mass",mass,1,1000000000000000M,1048576,165);Number(inputs,"Steps",steps,1,8,4,65);
+            metrics.AutoSize=true;metrics.ForeColor=accent;metrics.Margin=new Padding(20,7,0,0);metrics.Text="No checkpoint loaded";inputs.Controls.Add(metrics);root.Controls.Add(inputs,0,2);
+            canvas.CellPicked+=delegate(int id){if(current==null)return;seed.Value=id;address.Text="Cell "+id+"  /  digits "+(id%12)+" · "+((id/12)%12)+" · "+((id/144)%12)+" · "+(id/1728)+"  /  mass "+current.Mass[id].ToString("N0")+"  /  "+current.Lanes[id]+" active lanes";};root.Controls.Add(canvas,0,3);
+            var footer=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=2,ColumnCount=1,Padding=new Padding(20,3,20,3)};footer.RowStyles.Add(new RowStyle(SizeType.Absolute,30));footer.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+            address.Dock=DockStyle.Fill;address.ForeColor=ink;address.Text="Approved project: "+approvedRoot;address.AutoEllipsis=true;footer.Controls.Add(address,0,0);
+            status.Dock=DockStyle.Fill;status.ForeColor=accent;status.Text="Authenticating local Hub…";status.AutoEllipsis=true;footer.Controls.Add(status,0,1);root.Controls.Add(footer,0,4);Controls.Add(root);
+            commands.Enabled=false;Shown+=async delegate{await Act(async delegate{await Task.Run(()=>hub.Status());status.Text="Local Hub authenticated • explicit operations only • no native GPU or Canon claim";});};
         }
-        private Label LabelText(string text,float size,Color color) { return new Label { Text=text,Font=new Font("Segoe UI",size),ForeColor=color,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,AutoEllipsis=true }; }
-        private void StyleButton(Button b,string text,bool primary) { b.Text=text; b.Dock=DockStyle.Fill; b.FlatStyle=FlatStyle.Flat; b.FlatAppearance.BorderSize=0; b.BackColor=primary?accent:Color.FromArgb(42,65,79); b.ForeColor=primary?background:ink; b.Cursor=Cursors.Hand; }
-        private void StyleText(TextBox t,bool multi) { t.Dock=DockStyle.Fill; t.BackColor=background; t.ForeColor=ink; t.BorderStyle=BorderStyle.FixedSingle; t.Font=new Font("Consolas",10); t.Multiline=multi; if(multi){t.ScrollBars=ScrollBars.Both;t.WordWrap=false;} }
-        private void SetEnabled(bool active) { refresh.Enabled=active; operations.Enabled=active; submit.Enabled=active && operations.Items.Count>0; inspect.Enabled=active; next.Enabled=active && cursor!=""; }
-        private void SetTemplate() {
-            string op=Convert.ToString(operations.SelectedItem);
-            if(op=="HASH_TREE") arguments.Text="{\"path\":\".\"}";
-            else if(op=="SPHERE_TENSOR_STEP") arguments.Text="{\"seeds\":[{\"cell\":0,\"lane\":0,\"mass\":4096}],\"steps\":4,\"cell_axis\":0,\"lane_axis\":1}";
-            else if(op=="SPHERE_TENSOR_EXPORT") arguments.Text="{\"seeds\":[{\"cell\":0,\"lane\":0,\"mass\":4096}],\"steps\":4,\"cell_axis\":0,\"lane_axis\":1,\"destination\":\"checkpoint.csv\"}";
-            else if(op=="SPHERE_TENSOR_VERIFY"||op=="SPHERE_TENSOR_AUDIT_LINEAGE") arguments.Text=hub.Encode(new Dictionary<string,object>{{"export_job_id",selected}});
-            else if(op=="SPHERE_TENSOR_RENDER") arguments.Text=hub.Encode(new Dictionary<string,object>{{"export_job_id",selected},{"destination","projection.svg"}});
-            else if(op=="SPHERE_TENSOR_CONTINUE") arguments.Text=hub.Encode(new Dictionary<string,object>{{"export_job_id",selected},{"destination","continued.csv"},{"steps",1},{"cell_axis",0},{"lane_axis",1}});
-            else if(op=="SPHERE_CUDA_PROJECTION_VERIFY") arguments.Text=hub.Encode(new Dictionary<string,object>{{"render_job_id",selected}});
-            else if(op=="HISTORICAL_V35_ATLAS_PREPARE") arguments.Text="{\"source\":\"OMEGA_COMPLETE_SYSTEM/delivery_runtime/LARGE_FILE_REASSEMBLY_MANIFEST.json\",\"destination\":\"data/v35/psc_finished_atlas.sqlite\"}";
-            else if(op=="HISTORICAL_V35_CENSUS") arguments.Text="{\"source\":\"data/v35/psc_finished_atlas.sqlite\"}";
-            else if(op=="HISTORICAL_V35_ATLAS_QUERY") arguments.Text="{\"source\":\"data/v35/psc_finished_atlas.sqlite\",\"term\":\"water\",\"domain\":\"\",\"gate\":\"\",\"cursor\":0,\"limit\":10}";
-            else if(op=="CSV_STATS"||op=="VERIFY_LEDGER_SET"||op=="VERIFY_LEDGER_SPLIT"||op=="HISTORICAL_ZIP_AUDIT") arguments.Text="{\"source\":\"\"}";
-            else if(op=="COPY_ARTIFACT") arguments.Text="{\"source\":\"\",\"destination\":\"\"}";
-            else if(op=="LOCAL_INFER"||op=="LOCAL_CHAT") arguments.Text="{\"model\":\"\",\"prompt\":\"\",\"num_predict\":256}";
-            else arguments.Text="{}";
+        private void ActionButton(string name,Func<Task> action){var item=new ToolStripButton(name){ForeColor=ink,DisplayStyle=ToolStripItemDisplayStyle.Text,Margin=new Padding(4,3,4,3),Padding=new Padding(8,0,8,0)};item.Click+=async delegate{if(!busy)await action();};commands.Items.Add(item);}
+        private void Number(FlowLayoutPanel host,string name,NumericUpDown n,decimal min,decimal max,decimal value,int width){host.Controls.Add(new Label{Text=name,ForeColor=ink,AutoSize=true,Margin=new Padding(5,8,4,0)});n.Minimum=min;n.Maximum=max;n.Value=value;n.Width=width;n.BackColor=background;n.ForeColor=ink;n.Margin=new Padding(0,2,10,0);host.Controls.Add(n);}
+        private async Task Act(Func<Task> action){if(busy)return;busy=true;commands.Enabled=false;try{await action();}catch(Exception ex){if(!IsDisposed)status.Text="HELD / "+ex.Message;}finally{busy=false;if(!IsDisposed)commands.Enabled=true;}}
+        private async Task<Dictionary<string,object>> WaitJob(string id){
+            for(int i=0;i<240;i++){var job=await Task.Run(()=>hub.Detail(id));string state=HubClient.S(job,"state");if(state=="COMPLETED")return job;if(state=="HELD"||state=="FAILED"||state=="CANCELLED")throw new InvalidOperationException(id+" / "+state+" / "+HubClient.S(job,"error"));if(IsDisposed)throw new InvalidOperationException("Window closed; inspect existing job.");status.Text=state+" / "+id;await Task.Delay(500);}
+            throw new InvalidOperationException("Job still pending: "+id+". Open history; do not resubmit automatically.");
         }
-        private async Task Act(Func<Task> task) {
-            if(busy)return; busy=true; SetEnabled(false); status.Text="Local request in progress…";
-            try{await task();}catch(Exception e){status.Text="HELD  /  "+e.Message;}
-            finally {busy=false; if(!IsDisposed)SetEnabled(true);}
+        private void Present(FieldFrame frame){if(IsDisposed)return;current=frame;canvas.ShowFrame(frame);metrics.Text=frame.Active.ToString("N0")+" cells  •  "+frame.Rows.ToString("N0")+" components  •  "+frame.Total.ToString("N0")+" mass";address.Text="Checkpoint "+frame.Id+"  /  "+frame.Path;status.Text="Full CSV SHA-256 and state SHA-256 matched • exact mass conservation • CPU display";}
+        private async Task Generate(bool continuation){
+            if(continuation&&current==null){status.Text="Open or create a verified checkpoint first.";return;}
+            int count=(int)steps.Value;long weight=(long)mass.Value;
+            if(!continuation&&weight%(long)Math.Pow(4,count)!=0){status.Text="Seed mass must be divisible by 4^steps.";return;}
+            string dest="omega-field-"+Guid.NewGuid().ToString("N")+".csv";
+            string op=continuation?"SPHERE_TENSOR_CONTINUE":"SPHERE_TENSOR_EXPORT";
+            var args=new Dictionary<string,object>{{"destination",dest},{"steps",count},{"cell_axis",0},{"lane_axis",1}};
+            if(continuation)args["export_job_id"]=current.Id;else args["seeds"]=new[]{new Dictionary<string,object>{{"cell",(int)seed.Value},{"lane",(int)lane.Value},{"mass",weight}}};
+            if(MessageBox.Show(this,"Create a new verified checkpoint in the approved project?\n"+dest,"Explicit operation confirmation",MessageBoxButtons.OKCancel,MessageBoxIcon.Question)!=DialogResult.OK)return;
+            await Act(async delegate{string id=await Task.Run(()=>hub.Submit(op,hub.Encode(args)));await WaitJob(id);Present(await Task.Run(()=>hub.LoadFrame(id)));});
         }
-        private async Task LoadPage(string page) {
-            await Act(async delegate {
-                var snapshot=await Task.Run(()=>Tuple.Create(hub.Status(),hub.Operations(),hub.History(page)));
-                if(IsDisposed)return;
-                if(operations.Items.Count==0){operations.Items.AddRange(snapshot.Item2);operations.SelectedItem="HASH_TREE";}
-                var rows=(object[])snapshot.Item3["jobs"];
-                history.BeginUpdate();try{history.Items.Clear();foreach(var raw in rows){var job=HubClient.Obj(raw);var id=HubClient.S(job,"id");if(!HubClient.Hex(id,32))throw new InvalidOperationException("Invalid history identity.");var item=new ListViewItem(HubClient.S(job,"operation"));item.SubItems.Add(HubClient.S(job,"state"));item.SubItems.Add(id);item.Tag=id;if(HubClient.S(job,"state")=="HELD"||HubClient.S(job,"state")=="FAILED")item.ForeColor=Color.FromArgb(255,174,130);history.Items.Add(item);}}finally{history.EndUpdate();}
-                cursor=HubClient.S(snapshot.Item3,"nextCursor");status.Text="AUTHENTICATED LOCAL HUB  /  "+HubClient.S(snapshot.Item1,"jobs")+" durable jobs  /  "+snapshot.Item2.Length+" operations";
-                if(selected!=""){var job=await Task.Run(()=>hub.Detail(selected)); if(!IsDisposed)detail.Text=hub.Encode(job);}
+        private async Task Render(){
+            if(current==null){status.Text="Open a checkpoint first.";return;}string dest="omega-projection-"+Guid.NewGuid().ToString("N")+".svg";
+            string source=current.Id;
+            await Act(async delegate{var id=await Task.Run(()=>hub.Submit("SPHERE_TENSOR_RENDER",hub.Encode(new Dictionary<string,object>{{"export_job_id",source},{"destination",dest}})));var job=await WaitJob(id);var artifact=HubClient.Obj(HubClient.Obj(job["result"])["artifact"]);status.Text="Verified SVG created / "+HubClient.S(artifact,"path")+" / "+HubClient.S(artifact,"sha256");});
+        }
+        private async Task OpenHistory(){
+            await Act(async delegate{
+                string cursor="";using(var dlg=new Form{Text="Open checkpoint / durable job history",Width=960,Height=580,StartPosition=FormStartPosition.CenterParent,BackColor=background,ForeColor=ink,Font=Font}){
+                    var list=new ListView{Dock=DockStyle.Fill,View=View.Details,FullRowSelect=true,MultiSelect=false,BackColor=background,ForeColor=ink};list.Columns.Add("Operation",250);list.Columns.Add("State",110);list.Columns.Add("Exact job ID",300);
+                    var bar=new FlowLayoutPanel{Dock=DockStyle.Top,Height=45};var older=new Button{Text="Older",AutoSize=true};var latest=new Button{Text="Latest",AutoSize=true};var open=new Button{Text="Open verified checkpoint",AutoSize=true};var inspect=new Button{Text="Inspect receipt",AutoSize=true};var id=new TextBox{Width=285};bar.Controls.AddRange(new Control[]{latest,older,id,open,inspect});dlg.Controls.Add(list);dlg.Controls.Add(bar);
+                    Func<string,Task> load=async page=>{older.Enabled=latest.Enabled=false;try{var data=await Task.Run(()=>hub.History(page));if(dlg.IsDisposed)return;list.Items.Clear();foreach(var raw in (object[])data["jobs"]){var row=HubClient.Obj(raw);var item=new ListViewItem(HubClient.S(row,"operation"));item.SubItems.Add(HubClient.S(row,"state"));item.SubItems.Add(HubClient.S(row,"id"));list.Items.Add(item);}cursor=HubClient.S(data,"nextCursor");}catch(Exception ex){if(!dlg.IsDisposed)MessageBox.Show(dlg,ex.Message);}finally{if(!dlg.IsDisposed){older.Enabled=cursor!="";latest.Enabled=true;}}};
+                    list.SelectedIndexChanged+=delegate{if(list.SelectedItems.Count==1)id.Text=list.SelectedItems[0].SubItems[2].Text;};older.Click+=async delegate{await load(cursor);};latest.Click+=async delegate{await load("");};open.Click+=delegate{if(HubClient.Hex(id.Text,32)){dlg.DialogResult=DialogResult.OK;dlg.Close();}};
+                    inspect.Click+=async delegate{try{var job=await Task.Run(()=>hub.Detail(id.Text));if(!dlg.IsDisposed)ShowText(dlg,"Exact durable job receipt",hub.Encode(job));}catch(Exception ex){if(!dlg.IsDisposed)MessageBox.Show(dlg,ex.Message);}};
+                    dlg.Shown+=async delegate{await load("");};if(dlg.ShowDialog(this)==DialogResult.OK){string chosen=id.Text;Present(await Task.Run(()=>hub.LoadFrame(chosen)));}
+                }
             });
         }
-        private async Task ShowDetail(string id) {
-            await Act(async delegate { var job=await Task.Run(()=>hub.Detail(id));if(IsDisposed)return;selected=id;lookup.Text=id;detail.Text=hub.Encode(job);status.Text="EXACT JOB  /  "+HubClient.S(job,"state")+"  /  "+id; });
-        }
-        private async Task Queue() {
-            string op=Convert.ToString(operations.SelectedItem),args=arguments.Text;
-            if(String.IsNullOrWhiteSpace(op))return;
-            try{hub.Decode(args);}catch(Exception){status.Text="HELD  /  arguments must be a JSON object.";return;}
-            if(MessageBox.Show(this,"Submit "+op+" to the existing approved-root Hub?","Explicit operation confirmation",MessageBoxButtons.OKCancel,MessageBoxIcon.Question)!=DialogResult.OK)return;
-            await Act(async delegate{string id=await Task.Run(()=>hub.Submit(op,args));if(IsDisposed)return;selected=id;lookup.Text=id;detail.Text=hub.Encode(await Task.Run(()=>hub.Detail(id)));status.Text="QUEUED  /  "+id+"  /  Refresh to inspect returned proof.";});
-            if(!IsDisposed)await LoadPage("");
+        private static void ShowText(IWin32Window owner,string title,string content){using(var form=new Form{Text=title,Width=850,Height=550,StartPosition=FormStartPosition.CenterParent}){form.Controls.Add(new TextBox{Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Both,WordWrap=false,Dock=DockStyle.Fill,Text=content,Font=new Font("Consolas",10)});form.ShowDialog(owner);}}
+        private async Task Advanced(){
+            await Act(async delegate{
+                var catalog=await Task.Run(()=>hub.Operations());string op=null,args=null;
+                using(var form=new Form{Text="Governed operation catalog",Width=760,Height=490,StartPosition=FormStartPosition.CenterParent,BackColor=background,ForeColor=ink,Font=Font}){
+                    var combo=new ComboBox{Dock=DockStyle.Top,DropDownStyle=ComboBoxStyle.DropDownList};combo.Items.AddRange(catalog);combo.SelectedIndex=0;
+                    var input=new TextBox{Dock=DockStyle.Fill,Multiline=true,ScrollBars=ScrollBars.Both,Text="{}",Font=new Font("Consolas",11)};
+                    var button=new Button{Dock=DockStyle.Bottom,Height=45,Text="Review and submit"};button.Click+=delegate{try{hub.Decode(input.Text);op=Convert.ToString(combo.SelectedItem);args=input.Text;if(MessageBox.Show(form,"Submit "+op+" to the approved-root Hub?","Explicit operation confirmation",MessageBoxButtons.OKCancel)==DialogResult.OK)form.DialogResult=DialogResult.OK;}catch(Exception ex){MessageBox.Show(form,ex.Message);}};
+                    form.Controls.Add(input);form.Controls.Add(combo);form.Controls.Add(button);if(form.ShowDialog(this)!=DialogResult.OK)return;
+                }
+                string id=await Task.Run(()=>hub.Submit(op,args));var result=await WaitJob(id);ShowText(this,"Returned job / "+id,hub.Encode(result));status.Text="Completed "+op+" / "+id;
+            });
         }
     }
     internal static class Program {
@@ -225,6 +287,11 @@ namespace OmegaDesktop {
                     if(job==null||HubClient.S(job,"state")!="COMPLETED"||!HubClient.Hex(HubClient.S(job,"result_sha256"),64))throw new InvalidOperationException("Native desktop tensor return failed.");
                     var result=HubClient.Obj(job["result"]);
                     if(HubClient.S(result,"schema")!="OMEGA_IMPLICIT_CELL_LANE_TENSOR_R902"||Convert.ToInt64(result["totalMassBefore"])!=4096||Convert.ToInt64(result["totalMassAfter"])!=4096||!HubClient.False(result,"gpuComputeProven"))throw new InvalidOperationException("Tensor conservation or authority mismatch.");
+                    string export=hub.Submit("SPHERE_TENSOR_EXPORT","{\"seeds\":[{\"cell\":1729,\"lane\":9,\"mass\":4096}],\"steps\":4,\"cell_axis\":0,\"lane_axis\":1,\"destination\":\"native-field-proof.csv\"}");
+                    for(int i=0;i<100;i++){job=hub.Detail(export);if(HubClient.S(job,"state")=="COMPLETED")break;if(HubClient.S(job,"state")=="HELD"||HubClient.S(job,"state")=="FAILED")throw new InvalidOperationException("Native export refused.");Thread.Sleep(100);}
+                    var field=hub.LoadFrame(export);
+                    if(field.Total!=4096||field.Active<2||field.Rows<field.Active||field.Mass[1729]<=0)throw new InvalidOperationException("Native complete state load failed.");
+                    using(var canvas=new FieldCanvas()){canvas.Size=new Size(620,620);canvas.ShowFrame(field);using(var bmp=new Bitmap(620,620)){canvas.DrawToBitmap(bmp,new Rectangle(0,0,620,620));if(bmp.GetPixel(50,50).ToArgb()==bmp.GetPixel(310,310).ToArgb()&&field.Active==0)throw new InvalidOperationException("Native visual projection held.");}}
                     hub.History("");using(var form=new Workspace(hub,root)){form.CreateControl();if(form.Controls.Count!=1)throw new InvalidOperationException("Native workspace construction failed.");}
                     return 0;
                 }
