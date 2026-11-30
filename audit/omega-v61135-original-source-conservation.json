@@ -1,0 +1,43 @@
+{
+  "schema": "OMEGA_V61135_ORIGINAL_SOURCE_CONSERVATION",
+  "release": "OMEGA v61.13.5 Collision-Free Safe Delivery",
+  "deliveryManifestSha256": "293c05c86dab5ef18645b8b482e59585717a6a9bc0bc386cfe37d104ebec6f08",
+  "verifiedDeliveryParts": 24,
+  "verifiedFragments": 37,
+  "verifiedPayloads": 20,
+  "payloadBytes": 1883436026,
+  "extractedUniqueFiles": 690,
+  "extractedBytes": 2180598614,
+  "duplicateEntries": 0,
+  "staticManifestFiles": 497,
+  "staticManifestMismatches": 0,
+  "largeFileReassembly": {
+    "manifestSha256": "bb533da948daf9818f1b681b57b9a5d7f7fb0188e961ac038a95328b61bbce3b",
+    "chunks": 4,
+    "sqliteSha256": "24a03b232ebd35d755fe2f7152e04067c9e5755d0593dcc525a727480601fb38",
+    "sqliteBytes": 383766528,
+    "rows": 149679,
+    "integrity": "ok",
+    "exactV35AtlasIdentity": true
+  },
+  "originalRuntime": {
+    "environment": "ISOLATED_LINUX_CPU_NOT_USER_DEVICE",
+    "pytestTargetedPassed": 10,
+    "pytestTargetedFailed": 0,
+    "initialMissingAssemblyFailures": 2,
+    "initialFailureResolvedByOriginalLargeFileReassembly": true,
+    "commandRegistryCount": 137,
+    "executedTransactions": 92,
+    "distinctGeometryModes": 9,
+    "distinctPigmentProfiles": 6,
+    "distinctScales": 6,
+    "sourceQueryRows": 24,
+    "restoredGeometryAndPigmentExact": true,
+    "receiptChainSha256": "2472ddb7fbae6003660b38d901ff672bdd92b6c6d1e2874c2afac1c4004604a1",
+    "fullHeadlessAndNativeGuiNotExecuted": true
+  },
+  "currentRuntimeParityProven": false,
+  "physicalPcAccepted": false,
+  "nativeGpuProven": false,
+  "productionCertified": false
+}

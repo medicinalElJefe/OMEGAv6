@@ -37,3 +37,6 @@ assert.equal(pkg.scripts['test:r497'],'node tests/r497-promoted-asset-convergenc
 assert.ok(pkg.scripts.check.includes('npm run test:r496 && npm run test:r497'),'R497 must remain release-blocking after R496');
 
 console.log('R497 PROMOTED ASSET CONVERGENCE PASS · exact root entry refs + SHA-256 bytes converge before promoted R491/R489 browser proof · bounded edge wait · no version-override asset claim · R496 staged boundary preserved');
+
+for(const marker of ['deferredRefs','OmegaWorkstationFullV2-','CONTENT_TYPE_MISMATCH','AbortSignal.timeout(15000)','expectedAssets.size'])assert.ok(proof.includes(marker),'Deferred asset gate lost '+marker);
+const app=fs.readFileSync('src/App.tsx','utf8');assert.ok(app.includes('reloadLegacySurface')&&app.includes('sessionStorage.removeItem(RETRY_KEY)')&&app.includes('onClick={this.props.onRetry}'),'Surface retry must discard rejected lazy import graph');

@@ -40,3 +40,8 @@ for(const marker of ['_census_v35_r1068','GROUP BY','R1068_CENSUS_MARGINAL_DRIFT
 assert.match(hub,/READ_ONLY_REPLAY = .*"HISTORICAL_V35_CENSUS"/);
 assert.ok(ui.includes('data-r1068-atlas-census')&&ui.includes('Inspect rows'));
 assert.ok(tests.includes('queued_census')&&tests.includes('completed_census'));
+
+const prepare=readFileSync('tools/omega_v35_prepare_r956.py','utf8');
+for(const marker of ['bb533da948daf9818f1b681b57b9a5d7f7fb0188e961ac038a95328b61bbce3b','V61_ATLAS_CHUNK_SHA256_HELD','_prepare_v61_chunked_atlas','V61_13_5_ORIGINAL_CHUNKED_ATLAS'])assert.ok(prepare.includes(marker));
+assert.ok(ui.includes('Use recovered V61.13.5 source'));
+assert.ok(tests.includes('test_v61135_original_chunked_atlas_same_hub_query_and_refusal'));
