@@ -65,3 +65,24 @@ export async function bindModeBranchR1075(reader,m,b){
  if(!reader||reader.manifestSha256!==m.sourceManifestSha256)throw Error('MODE_CONTEXT_SOURCE_MANIFEST_CHANGED');
  await Promise.all(b.cells.map(async c=>{c.modeContext=await sourceModeContextR1075(reader,c.lane)}));
 }
+
+export function foldModeReturnsR1076(prior,rows){
+ const acc=prior?structuredClone(prior):{schema:'OMEGA_MODE_RECONVERGENCE_R1076',returned:0,sourceReadings:0,canonReadings:0,contracts:{EXECUTED_EXACT:0,SOURCE_PACKET:0,DERIVED_RUNTIME:0,GATED_MISSING_INPUTS:0},driveGates:{STAY:0,TURN:0,ESCALATE:0},gateDisagreement:0,operatorDisagreement:0,confidenceSum:0,agreementSum:0,canonicalMutation:false};
+ for(const row of rows){
+  if(!row.ok)continue;
+  const returned=replayModeContextR1075(JSON.parse(row.resultJson).modeReturn,row.lane);
+  acc.returned++;acc.sourceReadings+=179;acc.canonReadings+=62;
+  for(const key of Object.keys(acc.contracts))acc.contracts[key]+=returned.sourceContracts[key];
+  acc.driveGates[returned.traversal.driveDecision]++;
+  if(!returned.traversal.gateAgreement)acc.gateDisagreement++;
+  if(returned.traversal.canonicalOperator!==returned.traversal.advisoryOperator)acc.operatorDisagreement++;
+  acc.confidenceSum+=returned.source.modeFusion.consensus.confidence;
+  acc.agreementSum+=returned.source.modeFusion.consensus.agreement;
+ }
+ return acc;
+}
+export function summarizeModeReturnsR1076(acc,expected,completed){
+ const a=acc??foldModeReturnsR1076(null,[]);
+ if(a.returned!==completed||a.sourceReadings!==a.returned*179||a.canonReadings!==a.returned*62||Object.values(a.contracts).reduce((x,y)=>x+y,0)!==20*a.returned||Object.values(a.driveGates).reduce((x,y)=>x+y,0)!==a.returned||a.returned>expected)throw Error('MODE_RECONVERGENCE_ACCOUNTING_HELD');
+ return {...a,expected,unreturned:expected-a.returned,complete:a.returned===expected,meanConfidence:a.returned?a.confidenceSum/a.returned:null,meanAgreement:a.returned?a.agreementSum/a.returned:null,authority:'RELEASE_PROJECTED_CONTEXT_COVERAGE_NOT_INDEPENDENT_TRUTH'};
+}

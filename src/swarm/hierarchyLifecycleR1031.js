@@ -1,4 +1,4 @@
-import {replayModeContextR1075} from '../sourceModeMissionR1075.mjs';
+import {replayModeContextR1075,foldModeReturnsR1076} from '../sourceModeMissionR1075.mjs';
 import {replayCoupledFieldR1050,packCoupledTransferR1050,packAtlasOutputR1051} from '../atlasCoupledFieldR1050.mjs';
 import {replaySphereLaneR1040} from '../sphereLaneExecutionR1040.mjs';
 import {correlateFieldR999} from '../saiRelationalLearningR992.mjs';
@@ -98,6 +98,7 @@ export function accountHierarchyBranchR1031(m,b,verified){
  if(receipt)m.branchReceipts.push({...receipt,organ:b.organ});
  const rows=verified?.rows||b.cells.map(c=>({cellId:c.id,index:c.index,lane:c.lane,executor:c.executor,ok:false,status:502,receiptSha:null,summary:'Branch return unavailable or identity/digest invalid; outcome not admitted'}));
  if(Array.isArray(m.laneReturnArchive))m.laneReturnArchive.push(...rows.map(x=>{const projected=x.ok&&m.sphereInput==='PROJECTED_SCAR'&&x.executor==='DETERMINISTIC'?JSON.parse(x.resultJson).sourceSpherePhase:null;return {lane:x.lane,cellId:x.cellId,index:x.index,executor:x.executor,ok:x.ok,status:x.status,receiptSha:x.receiptSha??null,...(projected?{projectedAfter:projected.after}: {})}})); 
+ if(m.modeContext)m.modeReconvergence=foldModeReturnsR1076(m.modeReconvergence,rows);
  m.recentCellReturns=[...rows.map(x=>({cellId:x.cellId,index:x.index,lane:x.lane,executor:x.executor,ok:x.ok,status:x.status,receiptSha:x.receiptSha,summary:String(x.summary||'').slice(0,900)})).reverse(),...(m.recentCellReturns||[])].slice(0,36);
  m.providerContributions=[...m.providerContributions,...(verified?.contributions||[])].slice(0,24);
 }
@@ -200,6 +201,7 @@ export async function loadContinuationBranchR1042(owner,m,b,parent,coupling=null
   if(parent.continuationOf&&p.source.parentMissionId!==parent.continuationOf)throw Error('CONTINUATION_PARENT_LINEAGE_INVALID');
   if(coupling&&coupling.input[cell.lane]!==p.after)throw Error('COUPLED_PARENT_PROJECTION_MISMATCH');
   cell.sourcePhase=continuationSeedR1042(p,cell.lane,parent.id,entry.receiptSha,m.continuationDepth,coupling);
+  if(m.modeContext){const returned=replayModeContextR1075(result.modeReturn,cell.lane);if(returned.source.manifestSha256!==m.sourceManifestSha256)throw Error('CONTINUATION_MODE_SOURCE_MISMATCH');cell.modeContext=returned.source;}
  }
 }
 
