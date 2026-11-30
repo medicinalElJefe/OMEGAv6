@@ -74,8 +74,9 @@ try {
         throw ('Compiled local inference/receipt mismatch: '+$final.state+' '+$final.error)
     }
     $desktop=Join-Path $package 'OMEGA-Desktop.exe'
-    $native=Start-Process -FilePath $desktop -ArgumentList @(('"'+$root+'"'),'--model-self-test') -PassThru -Wait
-    if($native.ExitCode -ne 0){throw 'Native R916 linked local conversation against compiled Hub failed'}
+    $nativeError=Join-Path $root 'native-error.txt'
+    $native=Start-Process -FilePath $desktop -ArgumentList @(('"'+$root+'"'),'--model-self-test') -PassThru -Wait -RedirectStandardError $nativeError
+    if($native.ExitCode -ne 0){$diagnostic=Get-Content -LiteralPath $nativeError -Raw;throw ('Native R916 linked local conversation against compiled Hub failed: '+$diagnostic)}
     Write-Host 'R1074 native linked local conversation fixture and durable lineage PASS.'
     Write-Host 'R899 WINDOWS EXE LOCAL INFERENCE PASS: authenticated installed-model discovery, exact fake local HTTP generation, completed durable SHA-256 receipt. No trained model/GPU claim.'
 } finally {

@@ -610,7 +610,7 @@ namespace OmegaDesktop {
                         var request=new Dictionary<string,object>{{"model",model},{"prompt","Native conversation turn "+i},{"num_predict",32}};if(parent!=null)request["previous_job_id"]=parent;
                         string id=hub.Submit("LOCAL_CHAT",hub.Encode(request));Dictionary<string,object> job=null;
                         for(int poll=0;poll<150;poll++){job=hub.Detail(id);var state=HubClient.S(job,"state");if(state=="COMPLETED"||state=="HELD"||state=="FAILED")break;Thread.Sleep(100);}
-                        if(job==null||HubClient.S(job,"state")!="COMPLETED"||!HubClient.Hex(HubClient.S(job,"result_sha256"),64))throw new InvalidOperationException("Native conversation execution failed.");
+                        if(job==null||HubClient.S(job,"state")!="COMPLETED"||!HubClient.Hex(HubClient.S(job,"result_sha256"),64))throw new InvalidOperationException("Native conversation execution failed: "+(job==null?"no receipt":HubClient.S(job,"state")+" / "+HubClient.S(job,"error")));
                         var data=HubClient.Obj(job["result"]);if(HubClient.S(data,"schema")!="OMEGA_LOCAL_CHAT_R916"||HubClient.S(data,"response")!="R899_COMPILED_WORKER_RETURNED_ACTUAL_LOCAL_HTTP_RESPONSE"||HubClient.S(data,"previousJobId")!=(parent??"")||Convert.ToInt32(data["contextTurns"])!=i+1)throw new InvalidOperationException("Native conversation lineage failed.");
                         parent=id;
                     }
@@ -638,6 +638,7 @@ namespace OmegaDesktop {
                 using(var form=new Workspace(hub,root))Application.Run(form);return 0;
             } catch(Exception ex) {
                 if(!selfTest&&!modelTest)MessageBox.Show(ex.Message,"OMEGA startup held",MessageBoxButtons.OK,MessageBoxIcon.Error);
+                else Console.Error.WriteLine("Native self-test held: "+ex.GetType().Name+" / "+ex.Message);
                 return 1;
             }
         }

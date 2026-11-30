@@ -57,7 +57,7 @@ export async function validHierarchyCellR1031(data,task){
  const r=data?.receipt,result=data?.result;
  if(!Object.hasOwn(RESULT_KIND_R1048,task.executor)||result?.kind!==RESULT_KIND_R1048[task.executor])return false;
  if(task.modeContext||result.modeReturn!==undefined){try{replayModeContextR1075(result.modeReturn,task.lane,task.modeContext)}catch{return false}}
- if(task.requireModeContext===true&&!task.modeContext)return false;
+ if(task.requireModeContext===true&&(!task.modeContext||!result.modeReturn))return false;
  if(task.executor==='DETERMINISTIC'){
   if(result.lane!==task.lane||typeof result.summary!=='string'||!result.metrics||typeof result.metrics!=='object'||Array.isArray(result.metrics))return false;
   if(task.requireSpherePhase||result.spherePhase!==undefined){try{replaySphereLaneR1040(result.spherePhase,task.lane)}catch{return false}}
@@ -160,6 +160,7 @@ export async function readHierarchyResultR1038(storage,m,params){
  if(!row)return {status:404,data:{ok:false,code:'RESULT_BYTES_NOT_RETAINED_LEGACY_RETURN'}};
  let result;try{result=JSON.parse(row.resultJson)}catch{return {status:409,data:{ok:false,code:'RESULT_BYTES_INVALID'}}}
  const index=Math.floor(lane/12),expectedCellId=capabilityProfile(decodeCell(index)).cellId;
+ if(m.modeContext&&(!result?.modeReturn||result.modeReturn.source?.manifestSha256!==m.sourceManifestSha256))return {status:409,data:{ok:false,code:'RESULT_MODE_CONTEXT_MISSING_OR_DRIFT'}};
  if(row.index!==index||row.cellId!==expectedCellId||(entry.cellId!==undefined&&entry.cellId!==expectedCellId)||(entry.index!==undefined&&entry.index!==index)||(entry.executor!==undefined&&entry.executor!==row.executor)||row.receipt?.resultSha256!==entry.receiptSha||await resultDigestR1012(row.resultJson)!==entry.receiptSha||!await validHierarchyCellR1031({ok:true,result,receipt:row.receipt},{missionId:m.id,taskId:m.id+':'+index,index,lane,cellId:expectedCellId,executor:row.executor}))return {status:409,data:{ok:false,code:'RESULT_BYTES_INTEGRITY_MISMATCH'}};
  if(m.sphereInput==='PROJECTED_SCAR'&&row.executor==='DETERMINISTIC'){try{const p=replaySourceSphereLaneR1041(result.sourceSpherePhase,lane);if(p.source.manifestSha256!==m.sourceManifestSha256||(p.source.generation??0)!==(m.continuationDepth??0)||(m.coupledFieldSha256&&p.source.coupledFieldSha256!==m.coupledFieldSha256))throw Error('SOURCE_MANIFEST_MISMATCH')}catch{return {status:409,data:{ok:false,code:'SOURCE_PHASE_REPLAY_FAILED'}}}}
  return {status:200,data:{ok:true,schema:'OMEGA_HIERARCHY_RESULT_R1038',missionId:m.id,...row,authority:'HASH_VERIFIED_EXECUTION_RETURN_NOT_CANON',canonicalMutation:false}};
