@@ -1,3 +1,4 @@
+import {replayModeContextR1075} from '../sourceModeMissionR1075.mjs';
 import {replayCoupledFieldR1050,packCoupledTransferR1050,packAtlasOutputR1051} from '../atlasCoupledFieldR1050.mjs';
 import {replaySphereLaneR1040} from '../sphereLaneExecutionR1040.mjs';
 import {correlateFieldR999} from '../saiRelationalLearningR992.mjs';
@@ -55,6 +56,8 @@ export function recoverHierarchyBatchR1031(m){
 export async function validHierarchyCellR1031(data,task){
  const r=data?.receipt,result=data?.result;
  if(!Object.hasOwn(RESULT_KIND_R1048,task.executor)||result?.kind!==RESULT_KIND_R1048[task.executor])return false;
+ if(task.modeContext||result.modeReturn!==undefined){try{replayModeContextR1075(result.modeReturn,task.lane,task.modeContext)}catch{return false}}
+ if(task.requireModeContext===true&&!task.modeContext)return false;
  if(task.executor==='DETERMINISTIC'){
   if(result.lane!==task.lane||typeof result.summary!=='string'||!result.metrics||typeof result.metrics!=='object'||Array.isArray(result.metrics))return false;
   if(task.requireSpherePhase||result.spherePhase!==undefined){try{replaySphereLaneR1040(result.spherePhase,task.lane)}catch{return false}}
@@ -74,7 +77,7 @@ export async function validateHierarchyBranchR1031(m,b,data){
   if(!row.ok){verifiedRows.push({...row,receiptSha:null,receipt:null,resultJson:null,summary:'Cell return failed; no payload admitted'});continue}
   if(!hex(row.receiptSha)||typeof row.resultJson!=='string'||new TextEncoder().encode(row.resultJson).length>65536||row.receipt?.resultSha256!==row.receiptSha)return null;
   let result;try{result=JSON.parse(row.resultJson)}catch{return null}
-  const task={taskId:m.id+':'+cell.index,missionId:m.id,cellId:cell.id,index:cell.index,lane:cell.lane,executor:cell.executor,sourcePhase:cell.sourcePhase,requireSpherePhase:cell.executor==='DETERMINISTIC'};
+  const task={taskId:m.id+':'+cell.index,missionId:m.id,cellId:cell.id,index:cell.index,lane:cell.lane,executor:cell.executor,sourcePhase:cell.sourcePhase,modeContext:cell.modeContext,requireModeContext:!!m.modeContext,requireSpherePhase:cell.executor==='DETERMINISTIC'};
   if(!await validHierarchyCellR1031({ok:true,result,receipt:row.receipt},task)||await resultDigestR1012(row.resultJson)!==row.receiptSha)return null;
   const summary=String(result.summary||result.truthBoundary||'').trim();
   verifiedRows.push({...row,summary:summary.slice(0,900)});
@@ -178,7 +181,7 @@ export function prepareContinuationHierarchyR1042(prior){
  }
  const queue=[...map.values()].sort((a,b)=>a.domain-b.domain||a.phase-b.phase),now=Date.now(),isOrganism=prior.schema==='OMEGA_ORGANISM_MISSION_R123';
  if(!isOrganism&&prior.schema!=='OMEGA_AUTONOMIC_MISSION_R125')throw Error('PARENT_RUNTIME_INVALID');
- const m={schema:prior.schema,runtimeRevision:prior.runtimeRevision,id:(isOrganism?'organism_':'auto_')+crypto.randomUUID(),status:'QUEUED',intent:prior.intent,laneSlot:prior.laneSlot??null,sphereInput:'PROJECTED_SCAR',sourceManifestSha256:prior.sourceManifestSha256,continuationOf:prior.id,continuationParentRoot:prior.merkleRoot,continuationDepth:(prior.continuationDepth??0)+1,laneReturnArchive:[],createdAt:now,deadlineAt:now+1800000,totalCells:prior.totalCells,totalBranches:queue.length,completedCells:0,failedCells:0,completedBranches:0,failedBranches:0,queue,activeBranches:0,branchConcurrency:prior.branchConcurrency,maxDeterministicRetries:prior.maxDeterministicRetries,evidence:prior.evidence,budgets:{providerTotal:0,providerCells:0,reconvergence:0,genesis:0,optical:0},providerContributions:[],branchReceipts:[],proofState:'QUEUED_NOT_ADMITTED',canonicalMutation:false,...(isOrganism?{mode:prior.mode,seed:prior.seed,authority:prior.authority,organ:{target:Array.from({length:12},(_,d)=>queue.filter(b=>b.domain===d).length),completed:Array(12).fill(0),failed:Array(12).fill(0)}}:{projection:prior.projection,decision:prior.decision,metrics:prior.metrics,scope:prior.scope,detached:prior.detached,buildCapsule:null})};
+ const m={schema:prior.schema,runtimeRevision:prior.runtimeRevision,id:(isOrganism?'organism_':'auto_')+crypto.randomUUID(),status:'QUEUED',intent:prior.intent,laneSlot:prior.laneSlot??null,sphereInput:'PROJECTED_SCAR',sourceManifestSha256:prior.sourceManifestSha256,...(prior.modeContext?{modeContext:prior.modeContext}:{}),continuationOf:prior.id,continuationParentRoot:prior.merkleRoot,continuationDepth:(prior.continuationDepth??0)+1,laneReturnArchive:[],createdAt:now,deadlineAt:now+1800000,totalCells:prior.totalCells,totalBranches:queue.length,completedCells:0,failedCells:0,completedBranches:0,failedBranches:0,queue,activeBranches:0,branchConcurrency:prior.branchConcurrency,maxDeterministicRetries:prior.maxDeterministicRetries,evidence:prior.evidence,budgets:{providerTotal:0,providerCells:0,reconvergence:0,genesis:0,optical:0},providerContributions:[],branchReceipts:[],proofState:'QUEUED_NOT_ADMITTED',canonicalMutation:false,...(isOrganism?{mode:prior.mode,seed:prior.seed,authority:prior.authority,organ:{target:Array.from({length:12},(_,d)=>queue.filter(b=>b.domain===d).length),completed:Array(12).fill(0),failed:Array(12).fill(0)}}:{projection:prior.projection,decision:prior.decision,metrics:prior.metrics,scope:prior.scope,detached:prior.detached,buildCapsule:null})};
  return m;
 }
 export async function continueHierarchyR1042(owner,prior){const m=prepareContinuationHierarchyR1042(prior);await owner.save(m,true);return m}

@@ -1,6 +1,8 @@
 import {createHash} from 'node:crypto';
 import {initCorpusPack,corpusState,validateCorpusPack} from '../src/corpusRuntime';
 import {evaluateSourceBackedModes,sourceBackedModeSummary} from '../src/sourceBackedModeRuntimeR21';
+import {compileAllModesTruthFusionR151} from '../src/allModesTruthFusionR151';
+import {compactFusionR1075} from '../src/sourceModeMissionR1075.mjs';
 
 const hash=(value:string)=>createHash('sha256').update(value,'utf8').digest('hex');
 export function saiCorpusAssets(){
@@ -18,6 +20,7 @@ export function saiCorpusAssets(){
     const {d,p,r:regulation,l}=r.coordinates;
     const row={address,stateId:r.stateId,coordinates:[d,p,regulation,l],metrics:r.metrics,autoPing:r.autoPing,
      motion:r.math.normalizedMotionRelativity,
+     modeFusion:compactFusionR1075(compileAllModesTruthFusionR151(r)),
      modes:summary.rows.map(x=>[x.id,x.state,x.value,x.missing]),
      mode188:{sratio:summary.mode188Drive?.sratio??null,decision:summary.mode188Drive?.decision??null,packetGate:summary.mode188Drive?.packetGate??null}};
     if(Object.values(row.metrics).some(x=>typeof x==='number'&&!Number.isFinite(x))||!Number.isFinite(row.motion))throw Error('Nonfinite projected source data at '+address);
@@ -27,7 +30,7 @@ export function saiCorpusAssets(){
    if(bytes>524288)throw Error('SAI source region exceeded budget');
    this.emitFile({type:'asset',fileName:'omega-sai-source/'+file,source:content});regions.push({region,file,bytes,sha256:hash(content)});
   }
-  const manifest={schema:'OMEGA_SAI_PROJECTED_SOURCE_V1',stateCount:20736,regionCount:144,lanesPerRegion:144,catalogCount:179,modeContracts:catalog,sources:proof.sources,coreR2Min:proof.coreR2Min,medianR2:proof.medianR2,boundary:proof.boundary,regions};
+  const manifest={schema:'OMEGA_SAI_PROJECTED_SOURCE_V1',stateCount:20736,regionCount:144,lanesPerRegion:144,catalogCount:179,modeContracts:catalog,modeFusionSchema:'OMEGA_RELEASE_MODE_FUSION_R1075',sources:proof.sources,coreR2Min:proof.coreR2Min,medianR2:proof.medianR2,boundary:proof.boundary,regions};
   this.emitFile({type:'asset',fileName:'omega-sai-source/manifest.json',source:JSON.stringify(manifest)});
   console.log('SAI projected source assets: 20,736 addresses / 144 SHA-bound regions / '+catalog.length+' existing source-backed mode contracts; not original raw workbook rows.');
  }};
