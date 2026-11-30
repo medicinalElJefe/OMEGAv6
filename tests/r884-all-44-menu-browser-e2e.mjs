@@ -16,6 +16,20 @@ page.setDefaultTimeout(15000);
 try{
  await page.goto(base+'/?omega7=1',{waitUntil:'domcontentloaded',timeout:45000});
  await page.locator('.o7-app[data-omega7="true"]').waitFor({state:'visible',timeout:30000});
+ // Real product-level objective → retained artifact → restart → reopen.
+ const objective=page.getByRole('region',{name:'OMEGA objective workspace'});
+ await objective.getByLabel('Project objective').fill('Create spiral dodecahedron artwork');
+ await objective.getByRole('button',{name:'Start project'}).click();
+ await objective.getByRole('button',{name:'Execute this approach'}).click();
+ await objective.getByRole('heading',{name:'Composition produced'}).waitFor({timeout:90000});
+ await objective.getByAltText('Verified procedural composition').waitFor({timeout:30000});
+ const [artifact]=await Promise.all([page.waitForEvent('download'),objective.getByRole('button',{name:'Download production bundle'}).click()]);
+ if(!artifact.suggestedFilename().endsWith('.zip'))throw Error('Objective production artifact missing');
+ await page.reload({waitUntil:'domcontentloaded'});
+ await objective.getByRole('button',{name:/Create spiral dodecahedron artwork/}).click();
+ await objective.getByRole('heading',{name:'Composition produced'}).waitFor({timeout:30000});
+ await objective.getByAltText('Verified procedural composition').waitFor({timeout:30000});
+ console.log('Objective workflow: actual verified composition and audio bundle, download, reload and retained project recovery PASS.');
  for(let i=0;i<routes.length;i++){
   const route=routes[i];
   await page.locator('.o7-search-trigger').click();

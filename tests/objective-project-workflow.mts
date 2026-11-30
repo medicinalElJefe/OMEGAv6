@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {interpretObjective,createObjective,encodeObjective,decodeObjective,saveObjective,readObjectives,addObjectiveSource,sourceExcerpts,createObjectiveBundle,makeObjectiveReport,OBJECTIVE_PREFIX} from '../src7/objectiveProjectRuntime.mjs';
+import {interpretObjective,createObjective,encodeObjective,decodeObjective,saveObjective,readObjectives,addObjectiveSource,sourceExcerpts,createObjectiveBundle,makeObjectiveReport,deriveObjective,OBJECTIVE_PREFIX} from '../src7/objectiveProjectRuntime.mjs';
 import {initCorpusPack,corpusState} from '../src/corpusRuntime';
 import {compileAllModesTruthFusionR151} from '../src/allModesTruthFusionR151';
 import {sourceBackedModeSummary,compileSourceTraversal} from '../src/sourceBackedModeRuntimeR21';
@@ -28,3 +28,7 @@ const output=await createObjectiveBundle(project,record,pointFromAddress,svgSour
 },storage);
 assert.equal(output.kind,'CREATION');assert.ok(output.artifactCount>=7);assert.ok(storage.getItem('omega.r881.project.'+output.project));
 console.log('Objective project PASS: real existing source analysis, source retention and digest refusal, verified geometry/audio production bundle, editable project preservation.');
+
+const returned={...project,state:'RETURNED',outputs:[output],revision:project.revision+1};
+const successor=await deriveObjective(returned,'INVESTIGATE','Investigate the source of this artwork');
+assert.equal(successor.parent.id,returned.id);assert.equal(successor.parent.sha256,(await byteReceiptR881(JSON.stringify(returned))).sha256);assert.deepEqual(successor.sources,returned.sources);assert.equal(successor.address,returned.address);assert.notEqual(successor.id,returned.id);

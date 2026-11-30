@@ -31,7 +31,7 @@ export function createObjective(text,kind,at,options={}){
 function shape(p){
  if(p?.schema!=='OMEGA_OBJECTIVE_PROJECT_V1'||!id(p.id)||!textBound(p.objective,1200)||!INTENTS.includes(p.kind)||!address(p.address)||!Number.isSafeInteger(p.revision)||p.revision<0||!['READY','RUNNING','RETURNED','HELD','QUEUED','REVIEW_REQUIRED'].includes(p.state)||p.canonicalMutation!==false||!Array.isArray(p.sources)||p.sources.length>4||!Array.isArray(p.outputs)||p.outputs.length>8)throw Error('Invalid objective project.');
  if(p.sources.some(x=>!textBound(x.name,256)||typeof x.text!=='string'||x.text.length>65536||!hex(x.sha256)))throw Error('Invalid retained source.');
- if(p.outputs.some(x=>!['CREATION','REPORT','LOCAL_JOB','HOST_JOB'].includes(x.kind)))throw Error('Invalid objective output.');
+ if(p.outputs.some(x=>!['CREATION','REPORT','LOCAL_JOB','HOST_JOB','SAI_RUN'].includes(x.kind)))throw Error('Invalid objective output.');
  return p;
 }
 export async function encodeObjective(p){
@@ -91,4 +91,11 @@ export async function createObjectiveBundle(project,record,geometry,renderSvg,re
 export function makeObjectiveReport(project,record,fusion,summary,traversal){
  if(record.address!==project.address||fusion.address!==project.address||fusion.channelCount!==241||summary.rows.length!==20)throw Error('Source report identity held.');
  return {schema:'OMEGA_OBJECTIVE_SOURCE_REPORT_V1',objective:project.objective,address:project.address,sourceState:record.stateId,inputs:sourceExcerpts(project),metrics:record.metrics,sourceContracts:summary.rows,mode188:summary.mode188Drive,modeFusion:{consensus:fusion.consensus,operator:fusion.operator,provenance:fusion.provenance,channels:fusion.channels},traversal,limitations:['Corpus metrics are packaged source projections, not independent empirical observations.','Imported text excerpts use literal keyword matching; they are not automatically incorporated into corpus numerical channels.','This is a structured source investigation, not a general-purpose answer to the objective.'],canonicalMutation:false};
+}
+
+export async function deriveObjective(project,kind,objective){
+ shape(project);
+ if(project.state!=='RETURNED'||!INTENTS.includes(kind))throw Error('Completed source project required.');
+ const parentSha256=(await byteReceiptR881(JSON.stringify(project))).sha256;
+ return {...createObjective(objective,kind,project.address),sources:structuredClone(project.sources),parent:{id:project.id,sha256:parentSha256,revision:project.revision}};
 }
