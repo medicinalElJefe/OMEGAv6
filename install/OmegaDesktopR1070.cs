@@ -156,11 +156,54 @@ namespace OmegaDesktop {
             return frame;
         }
     }
+
+    // Exact R988/R989 coordinates embedded from the canonical JS source at build time.
+    internal sealed class ShellGeometry {
+        internal struct V {
+            internal double X,Y,Z;
+            internal V(double x,double y,double z){X=x;Y=y;Z=z;}
+        }
+        internal readonly V[] Points=new V[20736], From=new V[360], To=new V[360];
+        internal double Radius;
+        internal static ShellGeometry Load(){
+            var output=new ShellGeometry();
+            using(var stream=typeof(ShellGeometry).Assembly.GetManifestResourceStream("OMEGA.R988.R989.csv")){
+                if(stream==null||stream.Length>4194304)throw new InvalidOperationException("Original shell geometry resource unavailable.");
+                using(var reader=new StreamReader(stream,new UTF8Encoding(false,true))){
+                    if(reader.ReadLine()!="OMEGA_R988_R989_NATIVE_GEOMETRY_V1")throw new InvalidOperationException("Shell geometry schema held.");
+                    for(int i=0;i<20736;i++){
+                        string line=reader.ReadLine();if(line==null)throw new InvalidOperationException("Shell address census incomplete.");
+                        var fields=line.Split(',');if(fields.Length!=5||fields[0]!="P"||fields[1]!=i.ToString(CultureInfo.InvariantCulture))throw new InvalidOperationException("Shell address order held.");
+                        V p=ReadV(fields,2);output.Points[i]=p;output.Radius=Math.Max(output.Radius,Math.Sqrt(p.X*p.X+p.Y*p.Y+p.Z*p.Z));
+                    }
+                    for(int i=0;i<360;i++){
+                        string line=reader.ReadLine();if(line==null)throw new InvalidOperationException("Shell edge census incomplete.");
+                        var fields=line.Split(',');if(fields.Length!=9||fields[0]!="E"||fields[1]!=(i/30+1).ToString(CultureInfo.InvariantCulture)||fields[2]!=(i%30).ToString(CultureInfo.InvariantCulture))throw new InvalidOperationException("Shell edge order held.");
+                        output.From[i]=ReadV(fields,3);output.To[i]=ReadV(fields,6);
+                        foreach(V p in new[]{output.From[i],output.To[i]})output.Radius=Math.Max(output.Radius,Math.Sqrt(p.X*p.X+p.Y*p.Y+p.Z*p.Z));
+                    }
+                    if(reader.ReadLine()!=null||output.Radius<=0)throw new InvalidOperationException("Shell geometry resource drift.");
+                }
+            }
+            return output;
+        }
+        private static V ReadV(string[] fields,int offset){
+            double[] n=new double[3];
+            for(int i=0;i<3;i++)if(!Double.TryParse(fields[offset+i],NumberStyles.Float,CultureInfo.InvariantCulture,out n[i])||Double.IsNaN(n[i])||Double.IsInfinity(n[i])||Math.Abs(n[i])>1000)throw new InvalidOperationException("Shell point numeric bound held.");
+            return new V(n[0],n[1],n[2]);
+        }
+    }
     internal sealed class FieldCanvas : Control {
         private FieldFrame frame;
         private Bitmap grid;
         private float zoom=1; private PointF offset; private Point drag; private bool dragging;
         private int cell=-1;
+        private ShellGeometry shell;
+        private bool shellView,rotating;
+        private double yaw=.52,pitch=.32;
+        private readonly PointF[] projected=new PointF[20736];
+        private readonly double[] depth=new double[20736];
+        private readonly int[] sortedAddresses=new int[20736];
         internal event Action<int> CellPicked;
         internal event Action<int> CellOpened;
         internal FieldCanvas() { DoubleBuffered=true; ResizeRedraw=true; BackColor=Color.FromArgb(8,16,24); Dock=DockStyle.Fill; TabStop=true; }
@@ -172,12 +215,41 @@ namespace OmegaDesktop {
             }
             if(grid!=null)grid.Dispose();grid=image;frame=next;cell=-1;ResetView();
         }
-        internal void ResetView(){zoom=1;offset=PointF.Empty;Invalidate();}
+        internal void ResetView(){zoom=1;offset=PointF.Empty;yaw=.52;pitch=.32;Invalidate();}
+        internal void ToggleShell(){if(shell==null)shell=ShellGeometry.Load();shellView=!shellView;ResetView();}
+        private PointF Project(ShellGeometry.V v, out double z){
+            double a=Math.Cos(yaw),b=Math.Sin(yaw),c=Math.Cos(pitch),d=Math.Sin(pitch);
+            double x=v.X*a+v.Z*b, q=-v.X*b+v.Z*a, y=v.Y*c-q*d;z=v.Y*d+q*c;
+            double scale=Math.Max(1,Math.Min(Width-100,Height-100))*.46*zoom/shell.Radius;
+            return new PointF((float)(Width*.5+offset.X+x*scale),(float)(Height*.5+offset.Y-y*scale));
+        }
+        private void PaintShell(Graphics g){
+            for(int i=0;i<20736;i++){projected[i]=Project(shell.Points[i],out depth[i]);sortedAddresses[i]=i;}
+            Array.Sort(depth,sortedAddresses);
+            // Every address participates in the same original geometry, empty or occupied.
+            using(var pen=new Pen(Color.FromArgb(44,103,120),1)){
+                for(int i=0;i<360;i++){double a,b;g.DrawLine(pen,Project(shell.From[i],out a),Project(shell.To[i],out b));}
+            }
+            using(var empty=new SolidBrush(Color.FromArgb(36,68,82))){
+                var brushes=new SolidBrush[32];
+                try{
+                    for(int i=0;i<32;i++)brushes[i]=new SolidBrush(Color.FromArgb(55+i*6,128+i*4,145+i*3));
+                    foreach(int id in sortedAddresses){
+                        var p=projected[id];long m=frame==null?0:frame.Mass[id];
+                        if(m==0){g.FillRectangle(empty,p.X,p.Y,1,1);continue;}
+                        double a=Math.Log(1.0+m)/Math.Log(1.0+frame.Max);
+                        float size=(float)(2.5+5*a);g.FillEllipse(brushes[Math.Min(31,(int)(a*31))],p.X-size/2,p.Y-size/2,size,size);
+                    }
+                }finally{foreach(var brush in brushes)if(brush!=null)brush.Dispose();}
+            }
+            if(cell>=0)using(var pen=new Pen(Color.Gold,2)){var p=projected[cell];g.DrawEllipse(pen,p.X-7,p.Y-7,14,14);}
+        }
         private RectangleF FieldRect(){float size=Math.Max(1,Math.Min(Width-100,Height-100))*zoom;return new RectangleF((Width-size)/2+offset.X,(Height-size)/2+offset.Y,size,size);}
         protected override void OnPaint(PaintEventArgs e){
             base.OnPaint(e);var g=e.Graphics;g.Clear(BackColor);g.SmoothingMode=SmoothingMode.AntiAlias;
             var rect=FieldRect();
-            if(grid!=null){
+            if(shellView){PaintShell(g);}
+            else if(grid!=null){
                 g.InterpolationMode=InterpolationMode.NearestNeighbor;g.PixelOffsetMode=PixelOffsetMode.Half;g.DrawImage(grid,rect);
                 using(var pen=new Pen(Color.FromArgb(46,92,106),1))for(int i=0;i<=12;i++){float p=i*rect.Width/12;g.DrawLine(pen,rect.X+p,rect.Y,rect.X+p,rect.Bottom);g.DrawLine(pen,rect.X,rect.Y+p,rect.Right,rect.Y+p);}
                 if(cell>=0)using(var pen=new Pen(Color.Gold,2)){float w=rect.Width/144;g.DrawRectangle(pen,rect.X+cell%144*w,rect.Y+cell/144*w,w,w);}
@@ -187,15 +259,15 @@ namespace OmegaDesktop {
                 using(var font=new Font("Segoe UI",18,FontStyle.Regular))using(var brush=new SolidBrush(Color.FromArgb(162,190,207)))using(var fmt=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center})g.DrawString("Create or open a verified field",font,brush,new RectangleF(0,0,Width,Height),fmt);
             }
             using(var brush=new SolidBrush(Color.FromArgb(160,192,205)))using(var font=new Font("Segoe UI",10)){
-                g.DrawString("12⁴  /  144 × 144  /  Cell-mass projection",font,brush,18,14);
-                g.DrawString("Wheel: zoom   •   Right drag: pan   •   Click: address   •   Double-click: all active lanes",font,brush,18,Height-28);
+                g.DrawString(shellView?"R988 / R989  •  12 shells  •  20,736 addresses  •  360 edges":"12⁴  /  144 × 144  /  Cell-mass projection",font,brush,18,14);
+                g.DrawString(shellView?"Wheel: zoom  •  Left drag: orbit  •  Right drag: pan  •  Click: address":"Wheel: zoom   •   Right drag: pan   •   Click: address   •   Double-click: all active lanes",font,brush,18,Height-28);
             }
         }
         protected override void OnMouseWheel(MouseEventArgs e){float old=zoom;zoom=Math.Max(0.5f,Math.Min(32f,zoom*(e.Delta>0?1.25f:0.8f)));float ratio=zoom/old;offset=new PointF(e.X-Width/2f-(e.X-Width/2f-offset.X)*ratio,e.Y-Height/2f-(e.Y-Height/2f-offset.Y)*ratio);Invalidate();}
-        protected override void OnMouseDown(MouseEventArgs e){Focus();if(e.Button==MouseButtons.Right){drag=e.Location;dragging=true;Capture=true;return;}if(e.Button!=MouseButtons.Left||frame==null)return;var r=FieldRect();if(!r.Contains(e.Location))return;int x=(int)((e.X-r.X)*144/r.Width),y=(int)((e.Y-r.Y)*144/r.Height);if(x<0||x>=144||y<0||y>=144)return;cell=y*144+x;Invalidate();if(CellPicked!=null)CellPicked(cell);}
+        protected override void OnMouseDown(MouseEventArgs e){Focus();if(e.Button==MouseButtons.Right){drag=e.Location;dragging=true;Capture=true;return;}if(e.Button!=MouseButtons.Left)return;if(shellView){drag=e.Location;rotating=true;Capture=true;return;}if(frame==null)return;var r=FieldRect();if(!r.Contains(e.Location))return;int x=(int)((e.X-r.X)*144/r.Width),y=(int)((e.Y-r.Y)*144/r.Height);if(x<0||x>=144||y<0||y>=144)return;cell=y*144+x;Invalidate();if(CellPicked!=null)CellPicked(cell);}
         protected override void OnMouseDoubleClick(MouseEventArgs e){base.OnMouseDoubleClick(e);if(e.Button==MouseButtons.Left&&cell>=0&&CellOpened!=null)CellOpened(cell);}
-        protected override void OnMouseMove(MouseEventArgs e){if(dragging){offset=new PointF(offset.X+e.X-drag.X,offset.Y+e.Y-drag.Y);drag=e.Location;Invalidate();}}
-        protected override void OnMouseUp(MouseEventArgs e){dragging=false;Capture=false;}
+        protected override void OnMouseMove(MouseEventArgs e){if(dragging){offset=new PointF(offset.X+e.X-drag.X,offset.Y+e.Y-drag.Y);drag=e.Location;Invalidate();}else if(rotating){yaw+=(e.X-drag.X)*.008;pitch+=(e.Y-drag.Y)*.008;drag=e.Location;Invalidate();}}
+        protected override void OnMouseUp(MouseEventArgs e){if(rotating&&e.Button==MouseButtons.Left&&frame!=null){int nearest=-1;double best=49;for(int j=sortedAddresses.Length-1;j>=0;j--){int id=sortedAddresses[j];double dx=projected[id].X-e.X,dy=projected[id].Y-e.Y,q=dx*dx+dy*dy;if(q<best){best=q;nearest=id;}}if(nearest>=0){cell=nearest;Invalidate();if(CellPicked!=null)CellPicked(cell);}}dragging=false;rotating=false;Capture=false;}
         protected override void Dispose(bool disposing){if(disposing&&grid!=null)grid.Dispose();base.Dispose(disposing);}
     }
     internal sealed class Workspace : Form {
@@ -222,6 +294,7 @@ namespace OmegaDesktop {
             ActionButton("Continue",async()=>await Generate(true));
             ActionButton("Open checkpoint",async()=>await OpenHistory());
             ActionButton("Export verified SVG",async()=>await Render());
+            ActionButton("12-shell / grid",()=>{try{canvas.ToggleShell();}catch(Exception ex){status.Text="HELD / "+ex.Message;}return Task.FromResult(0);});
             ActionButton("Fit view",()=>{canvas.ResetView();return Task.FromResult(0);});
             commands.Items.Add(new ToolStripSeparator());ActionButton("All operations…",async()=>await Advanced());root.Controls.Add(commands,0,1);
             var inputs=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=false,Padding=new Padding(15,4,0,0),BackColor=Color.FromArgb(19,31,42)};
@@ -384,6 +457,8 @@ namespace OmegaDesktop {
                     var field=hub.LoadFrame(export);
                     if(field.Total!=4096||field.Active<2||field.Rows<field.Active||field.Mass[1729]<=0||!field.Components.ContainsKey(1729)||field.Components[1729].Count!=field.Lanes[1729])throw new InvalidOperationException("Native complete state load failed.");
                     using(var canvas=new FieldCanvas()){canvas.Size=new Size(620,620);canvas.ShowFrame(field);using(var bmp=new Bitmap(620,620)){canvas.DrawToBitmap(bmp,new Rectangle(0,0,620,620));int pixelX=50+(int)((1729%144+0.5)*520/144),pixelY=50+(int)((1729/144+0.5)*520/144);var observed=bmp.GetPixel(pixelX,pixelY);if(observed.G<100||observed.B<130||observed.ToArgb()==bmp.GetPixel(310,310).ToArgb())throw new InvalidOperationException("Native visual projection did not paint the verified occupied cell.");}}
+                    var originalGeometry=ShellGeometry.Load();if(originalGeometry.Points.Length!=20736||originalGeometry.From.Length!=360)throw new InvalidOperationException("Canonical shell geometry census failed.");
+                    using(var shellCanvas=new FieldCanvas()){shellCanvas.Size=new Size(620,620);shellCanvas.ShowFrame(field);shellCanvas.ToggleShell();using(var bmp=new Bitmap(620,620)){shellCanvas.DrawToBitmap(bmp,new Rectangle(0,0,620,620));int observed=0;for(int y=100;y<520;y+=2)for(int x=100;x<520;x+=2){var p=bmp.GetPixel(x,y);if(p.G>100&&p.B>130)observed++;}if(observed==0)throw new InvalidOperationException("Native canonical shell field not rendered.");}}
                     hub.History("");using(var form=new Workspace(hub,root)){form.CreateControl();if(form.Controls.Count!=1)throw new InvalidOperationException("Native workspace construction failed.");}
                     return 0;
                 }

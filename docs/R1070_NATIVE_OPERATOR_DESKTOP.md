@@ -13,3 +13,7 @@ The native window now opens to an interactive GDI+ field canvas instead of a job
 ## R1072 source-bound composition and release repair
 
 The primary native canvas now supports explicit bounded multi-seed composition (up to 128 unique cell/lane seeds), double-click access to every active lane of a chosen verified cell, original V35/V61 source staging, 25-record paged source search with original row IDs, and selected-row export into the same verified field renderer through R1066. Atlas identity addressing is not a semantic coordinate claim. The R497 release gate now requires only entry assets in HTML, while independently fetching and hashing every emitted JS/CSS asset; real HTTP fixtures refuse missing entry, missing deferred chunk, altered bytes and incorrect MIME. No authority or native route-parity claims have been promoted.
+
+## R1073 original twelve-shell native geometry
+
+The same verified checkpoint can now be viewed as either the original 144×144 address grid or an interactive twelve-shell dodecahedron with 20,736 original R988 positions and all 360 R989 edges. The build calls the established JS geometry functions and embeds their exact output into the native executable. Orbit, pan, zoom and point inspection are native drawing operations; they do not alter state, mass, source coordinate identities, or ledger authority. Windows CI requires geometry census and actual occupied-shell rendering. This is a source-bound formal projection, not empirical geometry or a GPU execution assertion.
