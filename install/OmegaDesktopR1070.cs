@@ -36,8 +36,8 @@ namespace OmegaDesktop {
             object v; return d.TryGetValue(key, out v) && v is bool && !(bool)v;
         }
         internal static bool Hex(string id, int length) { return id != null && id.Length == length && Regex.IsMatch(id,"^[a-f0-9]+$"); }
-        internal string Encode(object value) { return json.Serialize(value); }
-        internal Dictionary<string,object> Decode(string value) { return Obj(json.DeserializeObject(value)); }
+        internal string Encode(object value) { lock(json)return json.Serialize(value); }
+        internal Dictionary<string,object> Decode(string value) { lock(json)return Obj(json.DeserializeObject(value)); }
         internal Dictionary<string,object> Request(string path, object body = null) {
             if (!path.StartsWith("/api/hub/",StringComparison.Ordinal) || path.Contains("..")) throw new InvalidOperationException("Invalid local route.");
             var req = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:8765" + path);
@@ -291,7 +291,7 @@ namespace OmegaDesktop {
                     for(int i=0;i<100;i++){job=hub.Detail(export);if(HubClient.S(job,"state")=="COMPLETED")break;if(HubClient.S(job,"state")=="HELD"||HubClient.S(job,"state")=="FAILED")throw new InvalidOperationException("Native export refused.");Thread.Sleep(100);}
                     var field=hub.LoadFrame(export);
                     if(field.Total!=4096||field.Active<2||field.Rows<field.Active||field.Mass[1729]<=0)throw new InvalidOperationException("Native complete state load failed.");
-                    using(var canvas=new FieldCanvas()){canvas.Size=new Size(620,620);canvas.ShowFrame(field);using(var bmp=new Bitmap(620,620)){canvas.DrawToBitmap(bmp,new Rectangle(0,0,620,620));if(bmp.GetPixel(50,50).ToArgb()==bmp.GetPixel(310,310).ToArgb()&&field.Active==0)throw new InvalidOperationException("Native visual projection held.");}}
+                    using(var canvas=new FieldCanvas()){canvas.Size=new Size(620,620);canvas.ShowFrame(field);using(var bmp=new Bitmap(620,620)){canvas.DrawToBitmap(bmp,new Rectangle(0,0,620,620));int pixelX=50+(int)((1729%144+0.5)*520/144),pixelY=50+(int)((1729/144+0.5)*520/144);var observed=bmp.GetPixel(pixelX,pixelY);if(observed.G<100||observed.B<130||observed.ToArgb()==bmp.GetPixel(310,310).ToArgb())throw new InvalidOperationException("Native visual projection did not paint the verified occupied cell.");}}
                     hub.History("");using(var form=new Workspace(hub,root)){form.CreateControl();if(form.Controls.Count!=1)throw new InvalidOperationException("Native workspace construction failed.");}
                     return 0;
                 }
