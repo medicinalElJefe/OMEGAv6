@@ -5,6 +5,7 @@ import {executeCreationWorkflowR1045,verifyCreationBundleR1045} from '../src/sys
 import {isLandscapeR1055,landscapeSamplesR1055} from '../src/system/landscapeRepresentationR1055.mjs';
 import {zipSync,unzipSync} from 'fflate';
 import {makeOfficeSource,verifyOfficeSource,sourceLines,sourceTableAnalysis} from './objectiveSourceIntake.mjs';
+import {validateCombinedObjective} from './objectiveCombinedWorkflow.mjs';
 export const OBJECTIVE_PREFIX='omega7.objective.';
 export const OBJECTIVE_EVENT='omega7-objective-changed';
 export const INTENTS=['CREATE','INVESTIGATE','UNDERSTAND','AUTOMATE','BUILD'];
@@ -46,6 +47,7 @@ export async function decodeObjective(raw){
  if(typeof envelope.content!=='string'||envelope.content.length>limit||!hex(envelope.sha256)||(await byteReceiptR881(envelope.content)).sha256!==envelope.sha256)throw Error('Project integrity check failed.');
  const p=shape(JSON.parse(envelope.content));
  for(const source of p.sources){if(source.format==='xlsx'||source.format==='docx')await verifyOfficeSource(source);else if((await byteReceiptR881(source.text)).sha256!==source.sha256)throw Error('Retained source bytes changed.');}
+ if(p.plan)await validateCombinedObjective(p);
  return p;
 }
 export async function saveObjective(storage,p,previous=null){
@@ -85,15 +87,16 @@ export function sourceExcerpts(project){
   return {name:s.name,sha256:s.sha256,lineCount:lines.length,matchingLineCount:matches.length,excerpts:matches.slice(0,8),coverage:s.coverage??null,tables:sourceTableAnalysis(s),authority:'EXACT_LOCAL_TEXT_EXCERPTS_NOT_SEMANTIC_FINDINGS'};
  });
 }
-export async function createObjectiveBundle(project,record,geometry,renderSvg,retain,storage,onStep=()=>{}){
+export async function createObjectiveBundle(project,record,geometry,renderSvg,retain,storage,onStep=()=>{},signal=undefined){
  const scene=validateStudioProjectR977({project:'objective-'+project.id,title:project.objective.slice(0,160),prompt:project.objective,mode:project.mode,rotation:22,color:'#5fcecb',spiral:project.spiral,materialPhase:0,address:project.address,assets:project.sources.map(s=>({name:s.name,sha256:s.sha256,byteSize:s.byteSize??new TextEncoder().encode(s.text).length,source:'USER_SELECTED_FILE',proofTier:'OBS'}))});
  const points=isLandscapeR1055(scene.mode)?landscapeSamplesR1055(scene.rotation,scene.landscape):Array.from({length:20736},(_,i)=>scene.mode==='dodecahedron'?dodecaShellPointR988(i):geometry(i));
- const result=await executeCreationWorkflowR1045({scene,record,points,renderSvg,onStep,yieldControl:()=>new Promise(r=>setTimeout(r,0))});
+ const result=await executeCreationWorkflowR1045({scene,record,points,renderSvg,onStep,signal,yieldControl:()=>new Promise(r=>setTimeout(r,0))});
  const bytes=zipSync(result.files,{level:1});await verifyCreationBundleR1045(unzipSync(bytes),result.manifest);
+ if(signal?.aborted)throw Error('CREATION_WORKFLOW_CANCELLED');
  const packet=await encodeStudioProjectR977(scene),key=STUDIO_PROJECT_PREFIX_R1025+scene.project;
  if(storage.getItem(key)!==null)throw Error('Existing editable project must be reopened; not overwritten.');
  storage.setItem(key,packet);
- let receipt;try{receipt=await retain(bytes)}catch(e){if(storage.getItem(key)===packet)storage.removeItem(key);throw e}
+ let receipt;try{receipt=await retain(bytes,signal)}catch(e){if(storage.getItem(key)===packet)storage.removeItem(key);throw e}
  return {kind:'CREATION',bundleId:receipt.id,sha256:receipt.sha256,bytes:receipt.bytes,artifactCount:result.manifest.artifacts.length,project:scene.project,authority:'VERIFIED_FORMAL_CREATION_NOT_ARBITRARY_TEXT_TO_IMAGE',sourceUse:'Imported files retained as references, not interpreted as scene geometry.'};
 }
 export function makeObjectiveReport(project,record,fusion,summary,traversal){

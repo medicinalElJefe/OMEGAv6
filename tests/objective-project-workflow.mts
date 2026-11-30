@@ -40,3 +40,16 @@ const stats=summarizeTable('measurements',parseSourceCsv('amount,label\n1,a\n2,b
 assert.equal(stats.dataRows,4);assert.equal(stats.columns[0].mean,2);assert.equal(stats.columns[0].sampleStdDev,1);assert.equal(stats.columns[0].blankCount,1);assert.equal(stats.columns[1].nonNumericCount,4);
 assert.equal(sourceTableAnalysis({name:'data.csv',text:'x\n1\n2'})[0].columns[0].mean,1.5);
 console.log('Exact CSV quoting, numeric/blank counts and stable descriptive statistics PASS.');
+
+const {executeCombinedObjective,validateCombinedObjective,sourceStatisticsSvg}=await import('../src7/objectiveCombinedWorkflow.mjs');
+const fresh=createObjective('Investigate and create','INVESTIGATE',37);
+let current=fresh,order:string[]=[];
+const combined=await executeCombinedObjective(fresh,{persist:async(p:any)=>{current=p;return p},investigate:async()=>{order.push('report');return {kind:'REPORT',report}},create:async()=>{order.push('create');return output}});
+assert.deepEqual(order,['report','create']);assert.equal(combined.state,'RETURNED');assert.equal(combined.outputs.length,2);await validateCombinedObjective(combined);
+const broken=structuredClone(combined);broken.outputs[0].report.address=0;await assert.rejects(validateCombinedObjective(broken),/digest mismatch/);
+const cancelled=new AbortController();
+const partial=await executeCombinedObjective(createObjective('Investigate then create','INVESTIGATE',37),{persist:async(p:any)=>p,signal:cancelled.signal,investigate:async()=>{cancelled.abort();return {kind:'REPORT',report}},create:async()=>{throw Error('Cancelled stage must not execute')}});
+assert.equal(partial.state,'REVIEW_REQUIRED');assert.equal(partial.outputs.length,1);assert.equal(partial.plan.steps[1].state,'CANCELLED');await validateCombinedObjective(partial);
+const svg=sourceStatisticsSvg({...report,inputs:[{name:'data.csv',sha256:'a'.repeat(64),tables:[stats]}]});
+assert.ok(svg.includes('mean 2'));assert.ok(svg.includes('Source measurement ranges'));
+console.log('Combined objective plan: real stage dependency, retained completion, digest refusal, cancellation and numerical SVG PASS.');
