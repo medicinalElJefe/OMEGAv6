@@ -49,3 +49,16 @@ const plan=planAutonomicMissionR125(req),last=plan.branches.at(-1),weightReceipt
 const weightedPlan=await planWeightedAutonomicMissionR1079({...req,structuralDynamicPriority:{ledger:weightReceipt,gain:1000000}});
 assert.deepEqual(weightedPlan.cells,plan.cells);assert.deepEqual(weightedPlan.budgets,plan.budgets);assert.equal(weightedPlan.branches[0].key,last.key);assert.equal(weightedPlan.totalCells,plan.totalCells);
 console.log('Exact Cartesian inverse, forged state refusal and R125 actual admitted-branch scheduling policy PASS. Ranking may improve or worsen results depending on independent relevance.');
+
+const {replayStructuralDynamicFrame,structuralDynamicFrameReceipt}=await import('../src/system/structuralDynamicFrame.mjs');
+const {renderStructuralDynamicIntrinsicR656}=await import('../src/continuity/intrinsicSvgR656.js');
+const options={origin:37,depth:4,step:73,count:144,view:'DODECAHEDRON'};
+const intrinsic=renderStructuralDynamicIntrinsicR656(options),expectedFrame=structuralDynamicFrame(options);
+assert.deepEqual(intrinsic.projection.frame,expectedFrame);assert.equal(intrinsic.svg,structuralDynamicSvg(expectedFrame));assert.equal(intrinsic.renderSha256.length,64);
+const frameProof=await structuralDynamicFrameReceipt(expectedFrame);assert.equal(frameProof.frameSha256.length,64);assert.equal(frameProof.svgSha256.length,64);
+const forgedFrame=structuredClone(expectedFrame);forgedFrame.samples[0].address='0<script>';assert.throws(()=>replayStructuralDynamicFrame(forgedFrame),/FRAME_REPLAY/);
+// Coordinate change: translation of origin commutes with translations.
+// Prefix resolution change is structural and is NOT a modular homomorphism.
+for(let n=1;n<=8;n++){const x='0',offset=37;assert.equal(translate(translate(x,37,13,n),offset,1,n),translate(translate(x,offset,1,n),37,13,n));}
+const fine=translate(143,37,1,2),coarse=decode12(fine,2)[0];assert.notEqual(String(coarse),translate(11,37,1,1));
+console.log('Intrinsic R655/R656 shared frame and SVG replay, exact frame evidence, coordinate commutation and structural resolution negative control PASS.');

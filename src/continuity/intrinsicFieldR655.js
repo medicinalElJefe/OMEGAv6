@@ -15,3 +15,7 @@ export function projectContinuityFieldR655(input,{width=512,height=512,columns=1
  const manifest={schema:'OMEGA_INTRINSIC_FIELD_PROJECTION_R655',truthClass:'LOCAL_COMPUTED_STATE_PROJECTION',geometry:'ADDRESS_GRID_NOT_PHYSICAL_SPACE',width,height,columns,rows,mode:proven.output.receipt.mode,cells,sourceProof:proven.proof};
  return {...manifest,projectionSha256:sha256R654(manifest)};
 }
+
+// Shared formal address projection; original continuity state remains unchanged.
+import {structuralDynamicFrame} from '../system/structuralDynamicFrame.mjs';
+export function projectStructuralDynamicFieldR655(options={}){const frame=structuralDynamicFrame(options);return {schema:'OMEGA_SDR_INTRINSIC_FIELD_V1',frame,projectionSha256:sha256R654(frame),canonicalMutation:false,truthClass:'FORMAL_ADDRESS_PROJECTION_NOT_PHYSICAL_SPACE'};}
