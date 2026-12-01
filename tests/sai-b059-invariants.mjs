@@ -248,3 +248,5 @@ assert.equal(flockContext1005.context.canonicalMutation,false);
 const forgedField1005=JSON.parse(JSON.stringify(transfer1003.field));forgedField1005.result.values[0]+=.1;
 await assert.rejects(()=>attachSaiCloudR1005(base1005,forgedField1005,true,digest1003),/replay mismatch/);
 console.log('R1005 PASS: opt-in bounded SAI context for existing cloud dispatch, no local allocation or Canon mutation.');
+
+await import('./r1085-continuity-invariants.mjs');

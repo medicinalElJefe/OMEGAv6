@@ -150,3 +150,5 @@ assert.equal(reconcileSelfBuildRecoveryR1084(pendingState,partial).recoveryR1084
 const invalidPending=structuredClone(pendingState);invalidPending.receipts[0].tests={};
 assert.equal(reconcileSelfBuildRecoveryR1084(invalidPending,partial,proof).recoveryR1084.state,'HELD_SOURCE_RECOVERY');
 assert.equal(reconcileSelfBuildRecoveryR1084(pendingState,partial,{...proof,event:'pull_request'}).recoveryR1084.state,'HELD_SOURCE_RECOVERY');
+
+await import('./r1085-exact-source-invariants.mjs');

@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {appendLedgerR1085,verifyLedgerR1085,decodeLedgerR1085,SAI_LEDGER_KEY_R1085} from '../src/saiLedgerContinuityR1085.mjs';
+const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
+const read=()=>decodeLedgerR1085(storage.getItem(SAI_LEDGER_KEY_R1085));
+for(let i=0;i<510;i++)appendLedgerR1085(storage,'TEST',{i,optional:undefined},'2026-01-01T00:00:00.000Z');
+assert.equal(read().length,510);assert.equal(verifyLedgerR1085(read()).passed,true);
+assert.equal(read()[0].payload.i,0);assert.equal(read()[509].payload.i,509);
+const prior=storage.getItem(SAI_LEDGER_KEY_R1085);
+assert.throws(()=>appendLedgerR1085(storage,'TEST',{},undefined,100),/CAPACITY/);assert.equal(storage.getItem(SAI_LEDGER_KEY_R1085),prior);
+const truncated=read().slice(10);assert.equal(verifyLedgerR1085(truncated).reason,'MISSING_OR_ALTERED_PREFIX');storage.setItem(SAI_LEDGER_KEY_R1085,JSON.stringify(truncated));
+const before=storage.getItem(SAI_LEDGER_KEY_R1085);assert.throws(()=>appendLedgerR1085(storage,'TEST',{}),/MISSING_OR_ALTERED_PREFIX/);assert.equal(storage.getItem(SAI_LEDGER_KEY_R1085),before);
+storage.setItem(SAI_LEDGER_KEY_R1085,'not json');assert.throws(()=>appendLedgerR1085(storage,'TEST',{}));assert.equal(storage.getItem(SAI_LEDGER_KEY_R1085),'not json');
+storage.setItem(SAI_LEDGER_KEY_R1085,prior);const altered=read();altered[100].payload.i=700;assert.equal(verifyLedgerR1085(altered).reason,'HASH_MISMATCH');
+console.log('R1085 retained all 510 receipts, verified complete chain and refused capacity/truncation/corruption without overwriting evidence.');

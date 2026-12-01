@@ -1,3 +1,4 @@
+import {SAI_LEDGER_KEY_R1085,decodeLedgerR1085,appendLedgerR1085,verifyLedgerR1085} from './saiLedgerContinuityR1085.mjs';
 import {corpusState} from './corpusRuntime';
 
 export const SAI_B059_RELEASE='OMEGA SAI B059';
@@ -64,13 +65,17 @@ export function compileSaiImprovementProposal(record:any,modeSummary?:{appliedCo
 
 export function buildSaiTraversal(address:number,steps=SAI_B059_TRAVERSAL_STEPS){let cursor=Math.max(0,Math.min(20735,Math.floor(address))),out:number[]=[];for(let i=0;i<Math.max(1,Math.min(188,steps));i++){const r=corpusState(cursor);out.push(r.stateId);const next=Number(r?.autoPing?.dataNext);cursor=Number.isFinite(next)?Math.max(0,Math.min(20735,Math.floor(next))):((cursor+1)%20736)}return out;}
 
-function canonical(value:any):string{if(value===null||typeof value!=='object')return JSON.stringify(value);if(Array.isArray(value))return`[${value.map(canonical).join(',')}]`;return`{${Object.keys(value).sort().map(k=>`${JSON.stringify(k)}:${canonical(value[k])}`).join(',')}}`}
 const enc=new TextEncoder();
 export async function sha256Hex(text:string){const digest=await crypto.subtle.digest('SHA-256',enc.encode(text));return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join('');}
 export type SaiLedgerEntry={timestamp_utc:string;event:string;previous_hash:string;payload:any;entry_hash:string};
-const LEDGER_KEY='omega.sai.b059.scarLedger.v1';
-export function readSaiLedger():SaiLedgerEntry[]{try{const v=JSON.parse(localStorage.getItem(LEDGER_KEY)||'[]');return Array.isArray(v)?v:[]}catch{return[]}}
-export async function appendSaiLedger(event:string,payload:any){const rows=readSaiLedger(),previous=rows.at(-1)?.entry_hash||'0'.repeat(64),body={timestamp_utc:new Date().toISOString(),event,previous_hash:previous,payload},entry_hash=await sha256Hex(previous+canonical(body));const row:SaiLedgerEntry={...body,entry_hash};localStorage.setItem(LEDGER_KEY,JSON.stringify([...rows,row].slice(-500)));return row;}
-export async function verifySaiLedger(rows:SaiLedgerEntry[]){let previous='0'.repeat(64),count=0;for(const row of rows){const body={timestamp_utc:row.timestamp_utc,event:row.event,previous_hash:row.previous_hash,payload:row.payload};const expected=await sha256Hex(previous+canonical(body));if(row.previous_hash!==previous||row.entry_hash!==expected)return{passed:false,entries:count,failure_at:count+1,head:previous};previous=row.entry_hash;count++}return{passed:true,entries:count,head:previous}}
+export function readSaiLedger():SaiLedgerEntry[]{try{return decodeLedgerR1085(localStorage.getItem(SAI_LEDGER_KEY_R1085))}catch{return[]}}
+export function readSaiLedgerRaw(){return localStorage.getItem(SAI_LEDGER_KEY_R1085)}
+export async function appendSaiLedger(event:string,payload:any):Promise<SaiLedgerEntry>{
+ // All new writers serialize across tabs. No unsafe fallback when locks are absent.
+ if(!navigator.locks)throw Error('SAI_LEDGER_EXCLUSIVE_LOCK_REQUIRED');
+ return navigator.locks.request(SAI_LEDGER_KEY_R1085,()=>appendLedgerR1085(localStorage,event,payload));
+}
+export async function verifySaiLedger(rows:SaiLedgerEntry[]){return verifyLedgerR1085(rows)}
+export async function verifyStoredSaiLedger(){try{return verifyLedgerR1085(decodeLedgerR1085(readSaiLedgerRaw()))}catch{return{passed:false,entries:0,head:null,reason:'STORED_LEDGER_UNREADABLE'}}}
 
 export function saiHostedReceipt(record:any,modeCount:number){const kernel=saiKernel(record);return{schema:'OMEGA_SAI_B059_HOSTED_RECEIPT_V1',release:SAI_B059_RELEASE,stateId:record?.stateId,address:record?.address,modeCount,kernel,authorities:SAI_B059_AUTHORITIES.length,donorDbBytes:SAI_B059_DB_BYTES,donorEdgeCount:SAI_B059_EDGE_COUNT,traversalSteps:SAI_B059_TRAVERSAL_STEPS,workflow:SAI_B059_WORKFLOW,boundary:SAI_B059_BOUNDARY,hostedTruth:{compiledDonorDatabaseLoaded:false,foundationModelLoaded:false,sourceManifestRestored:true,current20736GraphAvailable:true,browserHashLedgerAvailable:true,autonomousSourceMutation:false,governedImprovementProposal:true}};}
