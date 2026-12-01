@@ -32,3 +32,20 @@ const baseline=rankVisitation(candidates,visits,{gain:0})[0].address===2?1:0,wei
 for(const view of ['SPHERE','DODECAHEDRON','TESSELLATION','SPIRAL','VECTOR']){const frame=structuralDynamicFrame({view,step:37});assert.equal(frame.samples.length,144);assert.ok(frame.samples.every(p=>[p.x,p.y,p.dx,p.dy].every(Number.isFinite)));assert.equal((structuralDynamicSvg(frame).match(/data-address=/g)||[]).length,144)}
 for(const entity of [0,37,73,20735]){const x=sphereEntityOperators(entity,37);assert.deepEqual(replaySphereEntityOperators(x,entity),x)}
 console.log(JSON.stringify({schema:'OMEGA_SDR_ACCEPTANCE_V1',exactResolutions:64,individualCycles:4,smallIndependentPairs:20736*12,synchronousPairs:20736,logicalCapacity:429981696,materializedEntities:receipt.materializedEntities,baselinePrecisionAt1:baseline,weightedPrecisionAt1:weighted,benchmarkMs:performance.now()-start,evidenceSha256:receipt.sha256,authority:'FORMAL_AND_SYNTHETIC_FIXTURE_ONLY'}));
+
+const {inverseStep,independentIndexFor,prioritizeAdmittedBranches}=await import('../src/system/structuralDynamicRelativity.mjs');
+for(let d=1;d<=64;d++){const n=addressCount(d);for(const s of [37,73,-37,-73])assert.equal((BigInt(s)*BigInt(inverseStep(s,d))%n+n)%n,1n);}
+assert.throws(()=>inverseStep(12,4),/NON_COPRIME/);
+for(const q of [0,1,20735,20736,429981695]){const p=cartesianAt(q,4,19,73);assert.equal(independentIndexFor(p.outer,p.inner,4,19,73),String(q))}
+assert.throws(()=>applyPressure(Object.freeze(structuredClone(next)),pressurePacket({command:'U37'})),/IMMUTABLE/);
+const priorityReceipt=await executeStructuralDynamic([{entity:2,pressure:{command:'U37'}}]);
+const branches=[{key:'a',cells:[{lane:1}]},{key:'b',cells:[{lane:2}]}];
+const ranked=await prioritizeAdmittedBranches(branches,{ledger:priorityReceipt,gain:500000});assert.deepEqual(ranked.branches,[branches[1],branches[0]]);assert.deepEqual(ranked.priority.baseline,['a','b']);assert.deepEqual(ranked.priority.weighted,['b','a']);
+assert.deepEqual((await prioritizeAdmittedBranches(branches,{ledger:priorityReceipt,gain:0})).branches,branches);
+await assert.rejects(prioritizeAdmittedBranches(branches,{ledger:tampered,gain:500000}),/REPLAY/);
+const {planAutonomicMissionR125,planWeightedAutonomicMissionR1079}=await import('../src/swarm/swarmAutonomicR125.js');
+const req={intent:'Compare formal scheduling',mode:'TREE',scope:{type:'BODY'},laneSlot:0,providerBudget:0};
+const plan=planAutonomicMissionR125(req),last=plan.branches.at(-1),weightReceipt=await executeStructuralDynamic([{entity:last.cells[0].lane,pressure:{command:'U37'}}]);
+const weightedPlan=await planWeightedAutonomicMissionR1079({...req,structuralDynamicPriority:{ledger:weightReceipt,gain:1000000}});
+assert.deepEqual(weightedPlan.cells,plan.cells);assert.deepEqual(weightedPlan.budgets,plan.budgets);assert.equal(weightedPlan.branches[0].key,last.key);assert.equal(weightedPlan.totalCells,plan.totalCells);
+console.log('Exact Cartesian inverse, forged state refusal and R125 actual admitted-branch scheduling policy PASS. Ranking may improve or worsen results depending on independent relevance.');

@@ -7,12 +7,12 @@ export function structuralDynamicFrame({origin=0,depth=4,step=37,index=0,factors
  const samples=Array.from({length:count},(_,i)=>{
   const tick=index+i,a=translate(origin,step,tick,depth),b=translate(origin,73,tick,depth),p=partitionAddress(a,depth,factors),residual=signedResidual(a,b,depth);
   const fraction=Number(BigInt(a)*1000000000n/n)/1e9,phase=Number(BigInt(residual)*1000000000n/n)/1e9;
-  const shell=p.digits[0]+1,angle=2*Math.PI*fraction,z=2*fraction-1,rad=Math.sqrt(Math.max(0,1-z*z))*shell/12;
+  const shell=(p.digits[1]??p.digits[0])+1,angle=2*Math.PI*fraction,z=2*fraction-1,rad=Math.sqrt(Math.max(0,1-z*z))*shell/12;
   let x,y;
   if(view==='DODECAHEDRON'){const d=dodecaShellPointR988(Number(BigInt(a)*20736n/n));x=d.x+.35*d.z;y=d.y-.2*d.z}
   else if(view==='TESSELLATION'){const d=p.digits,cols=12**Math.min(2,depth),q=Number(BigInt(a)*BigInt(cols*cols)/n);x=(q%cols)/cols*2-1;y=Math.floor(q/cols)/cols*2-1}
-  else if(view==='SPIRAL'){const th=angle+phase*Math.PI*2+shell*2*Math.PI;const rr=.1+.85*fraction;x=rr*Math.cos(th);y=rr*Math.sin(th)}
-  else{x=rad*Math.cos(angle);y=rad*Math.sin(angle)+.3*z}
+  else if(view==='SPIRAL'){const th=angle*12+phase*Math.PI*2+shell*Math.PI/12;const rr=.1+.85*fraction;x=rr*Math.cos(th);y=rr*Math.sin(th)}
+  else{x=rad*Math.cos(angle);y=rad*Math.sin(angle)+.3*z*shell/12}
   return {tick,address:a,reference:b,partition:p.digits,subdigits:p.subdigits,shell,phase,residual,x,y,dx:Math.cos(angle+phase*2*Math.PI)*phase,dy:Math.sin(angle+phase*2*Math.PI)*phase};
  });
  return {schema:'OMEGA_SDR_FRAME_PACKET_V1',view,channel,origin:String(origin),depth,step:String(step),index,factors:[...factors],samples,identity:algebraIdentity(origin,depth),cycle:cycleProof(step,depth),coverage:coupledCoverage(37,73,4,depth),authority:'FORMAL_ADDRESS_PROJECTION_NOT_PHYSICAL_SPACE',canonicalMutation:false};

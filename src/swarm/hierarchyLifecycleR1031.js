@@ -59,7 +59,7 @@ export async function validHierarchyCellR1031(data,task){
  if(!Object.hasOwn(RESULT_KIND_R1048,task.executor)||result?.kind!==RESULT_KIND_R1048[task.executor])return false;
  if(task.modeContext||result.modeReturn!==undefined){try{replayModeContextR1075(result.modeReturn,task.lane,task.modeContext)}catch{return false}}
  if(task.requireModeContext===true&&(!task.modeContext||!result.modeReturn))return false;
- if(result.structuralDynamic!==undefined){try{replaySphereEntityOperators(result.structuralDynamic,task.lane)}catch{return false}}
+ if(result.structuralDynamic!==undefined){try{replaySphereEntityOperators(result.structuralDynamic,task.lane,task.lane)}catch{return false}}
  if(task.executor==='DETERMINISTIC'){
   if(result.lane!==task.lane||typeof result.summary!=='string'||!result.metrics||typeof result.metrics!=='object'||Array.isArray(result.metrics))return false;
   if(task.requireSpherePhase||result.spherePhase!==undefined){try{replaySphereLaneR1040(result.spherePhase,task.lane)}catch{return false}}
