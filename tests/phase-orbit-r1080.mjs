@@ -9,3 +9,21 @@ assert.throws(()=>replayLaneOrbit({...laneOrbit(37),relativePhase:110},37),/REPL
 assert.equal(orbitShard({start:1140479,count:1}).endExclusive,'1140480');assert.throws(()=>orbitShard({start:1140479,count:2}));
 assert.equal(memoryStep(memoryStep(0,{deposit:37000}),{deposit:73000}),108964);assert.equal(memoryStep(memoryStep(0,{deposit:73000}),{deposit:37000}),107956);
 console.log('R1080 exact orbit inverse, exhaustive lane binding, bounds and path-dependent memory PASS');
+
+const {executeOrbitChunk,verifyOrbitChunk}=await import('../src/system/orbitExecutionR1080.mjs');
+const {HierarchyLifecycleR1031}=await import('../src/swarm/hierarchyLifecycleR1031.js');
+const store=new Map(),storage={get:async k=>structuredClone(store.get(k)),put:async(k,v)=>{store.set(k,structuredClone(v))}};
+const lifecycle=new HierarchyLifecycleR1031(storage);
+const spec={orbit:37,phaseClass:1,start:0,count:12};
+const first=await lifecycle.executeOrbitChunk('fixture',spec);
+const recovered=new HierarchyLifecycleR1031(storage);
+const second=await recovered.executeOrbitChunk('fixture',{...spec,start:12});
+assert.equal(second.predecessor,first.sha256);assert.equal(second.startActivation,first.finalActivation);
+assert.deepEqual(await verifyOrbitChunk(second,first),second);
+const whole=await executeOrbitChunk({...spec,count:24});
+assert.equal(whole.finalActivation,second.finalActivation);
+assert.deepEqual([...first.events,...second.events].map(e=>e.point),whole.events.map(e=>e.point));
+await assert.rejects(recovered.executeOrbitChunk('fixture',{...spec,start:12}),/PREDECESSOR/);
+const bad=structuredClone(second);bad.events[0].activation=1;await assert.rejects(verifyOrbitChunk(bad,first),/REPLAY/);
+await assert.rejects(executeOrbitChunk({...spec,count:257}),/BUDGET/);
+console.log('R1080 durable serialized chunk, restart continuation, memory and replay negative controls PASS');
