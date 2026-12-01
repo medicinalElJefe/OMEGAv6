@@ -1,3 +1,5 @@
+import {runDurableOrbitChunk} from '../system/orbitExecutionR1080.mjs';
+import {replayLaneOrbit} from '../system/phaseOrbitR1080.mjs';
 import {replayModeContextR1075,foldModeReturnsR1076} from '../sourceModeMissionR1075.mjs';
 import {replayCoupledFieldR1050,packCoupledTransferR1050,packAtlasOutputR1051} from '../atlasCoupledFieldR1050.mjs';
 import {replaySphereEntityOperators} from '../system/structuralDynamicRelativity.mjs';
@@ -12,6 +14,7 @@ const RESULT_KIND_R1048=Object.freeze({DETERMINISTIC:'DETERMINISTIC_CELL_ANALYSI
 export class HierarchyLifecycleR1031{
  constructor(storage){this.storage=storage;this.tail=Promise.resolve()}
  run(action){const result=this.tail.then(action);this.tail=result.catch(()=>{});return result}
+ async executeOrbitChunk(key,spec,options){return this.run(()=>runDurableOrbitChunk(this.storage,key,spec,options))}
  async arm(delay=100){const now=Date.now()+delay,prior=await this.storage.getAlarm();if(prior===null||prior<=Date.now()||prior>now)await this.storage.setAlarm(now)}
  async save(owner,m,indexKey,recordKey,admission=false){
   if(!admission){await this.storage.put(recordKey+m.id,m);return m}
@@ -59,6 +62,7 @@ export async function validHierarchyCellR1031(data,task){
  if(!Object.hasOwn(RESULT_KIND_R1048,task.executor)||result?.kind!==RESULT_KIND_R1048[task.executor])return false;
  if(task.modeContext||result.modeReturn!==undefined){try{replayModeContextR1075(result.modeReturn,task.lane,task.modeContext)}catch{return false}}
  if(task.requireModeContext===true&&(!task.modeContext||!result.modeReturn))return false;
+ if(result.phaseOrbit!==undefined){try{replayLaneOrbit(result.phaseOrbit,task.lane)}catch{return false}}
  if(result.structuralDynamic!==undefined){try{replaySphereEntityOperators(result.structuralDynamic,task.lane,task.lane)}catch{return false}}
  if(task.executor==='DETERMINISTIC'){
   if(result.lane!==task.lane||typeof result.summary!=='string'||!result.metrics||typeof result.metrics!=='object'||Array.isArray(result.metrics))return false;
