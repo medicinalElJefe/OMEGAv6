@@ -41,6 +41,31 @@ assert.equal((await call('/orbit-missions/r1081/tick',{expectedHead:null})).stat
 tick=await (await call('/orbit-missions/r1081/tick',{expectedHead:tick.receipt.sha256})).json();assert.equal(tick.receipt.shard.start,'256');
 tick=await (await call('/orbit-missions/r1081/tick',{expectedHead:null})).json();assert.equal(tick.mission.status,'COMPLETE');
 const status=await (await call('/orbit-missions/r1081')).json();assert.deepEqual(status.coverage,{total:259,completed:259,pending:0,failed:0,overlap:0});
+const evidencePath='/orbit-missions/r1081/evidence?range=0&chunk=1';
+const evidenceResponse=await call(evidencePath);assert.equal(evidenceResponse.status,200);
+const {evidence}=await evidenceResponse.json();assert.equal(evidence.receipt.shard.start,'256');assert.equal(evidence.receipt.predecessor,evidence.previous.sha256);
+const framePath='/orbit-missions/r1081/frame?range=0&chunk=0&view=';
+const pixelPath='/orbit-missions/r1081/pixel?range=0&chunk=0&view=';
+for(const view of ['SPHERE','DODECAHEDRON','TESSELLATION','SPIRAL','VECTOR']){
+ const response=await call(framePath+view);assert.equal(response.status,200);
+ const {render}=await response.json();const {frame}=render;assert.equal(frame.points.length,256);assert.equal(frame.view,view);
+ assert.equal(frame.receiptSha256,orbitStore.get('orbit-mission-r1081:r1081:receipt:0:0').sha256);
+ assert.equal((render.svg.match(/data-event=/g)||[]).length,256);assert.match(render.renderSha256,/^[a-f0-9]{64}$/);
+ for(const p of frame.points){assert.ok(Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>=0&&p.x<600&&p.y>=0&&p.y<600);assert.ok(render.svg.includes(p.eventSha256))}
+ const p=frame.points[37],hitResponse=await call(pixelPath+view+'&x='+p.x+'&y='+p.y);assert.equal(hitResponse.status,200);
+ const {pixel}=await hitResponse.json();assert.equal(pixel.frameSha256,frame.frameSha256);
+ const expected=frame.points.filter(q=>(q.x-p.x)**2+(q.y-p.y)**2<=16).map(q=>q.eventSha256);
+ assert.deepEqual(pixel.hits.map(q=>q.eventSha256),expected);
+ const hit=pixel.hits.find(q=>q.eventSha256===p.eventSha256);assert.equal(hit.inverse.tick,p.tick);assert.equal(hit.inverse.orbit,p.orbit);assert.equal(hit.inverse.outer,p.outer);assert.equal(hit.inverse.inner,p.inner);
+}
+assert.equal((await call(framePath+'UNKNOWN')).status,400);
+assert.equal((await call('/orbit-missions/r1081/evidence?range=0&chunk=2')).status,400);
+assert.equal((await call(pixelPath+'SPHERE&x=600&y=0')).status,400);
+assert.equal((await call('/orbit-missions/r1081/frame?range=0')).status,400);
+console.log('R1082 retained execution evidence, all five intrinsic projections, exact mark inspection and missing-source refusal PASS');
 const key='orbit-mission-r1081:r1081:receipt:0:0';const corrupted=orbitStore.get(key);corrupted.finalActivation=1;orbitStore.set(key,corrupted);
 assert.equal((await call('/orbit-missions/r1081')).status,400);
 console.log('R1081 coordinator admission, stale checkpoint refusal, restart, separate receipt storage and coverage PASS');
+
+assert.equal((await call(evidencePath)).status,400);
+assert.equal((await call(framePath+'SPHERE')).status,400);
