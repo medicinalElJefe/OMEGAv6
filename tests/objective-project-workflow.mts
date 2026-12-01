@@ -53,3 +53,19 @@ assert.equal(partial.state,'REVIEW_REQUIRED');assert.equal(partial.outputs.lengt
 const svg=sourceStatisticsSvg({...report,inputs:[{name:'data.csv',sha256:'a'.repeat(64),tables:[stats]}]});
 assert.ok(svg.includes('mean 2'));assert.ok(svg.includes('Source measurement ranges'));
 console.log('Combined objective plan: real stage dependency, retained completion, digest refusal, cancellation and numerical SVG PASS.');
+
+const resumed=await executeCombinedObjective(partial,{resume:true,persist:async(p:any)=>p,investigate:async()=>{throw Error('Completed investigation repeated')},create:async()=>output});
+assert.equal(resumed.state,'RETURNED');assert.equal(resumed.outputs.length,2);assert.deepEqual(resumed.outputs[0],partial.outputs[0]);await validateCombinedObjective(resumed);
+const {recoverObjectiveCreation,withObjectiveExecutionLock}=await import('../src7/objectiveRecovery.mjs');
+const {objectiveScene}=await import('../src7/objectiveProjectRuntime.mjs');
+const {encodeStudioProjectR977}=await import('../src/system/creationCanonR881.mjs');
+const scene=objectiveScene(project),packet=await encodeStudioProjectR977(scene);
+const normalized={address:37,stateId:record.stateId,metrics:Object.fromEntries(['continuity','plasticity','contradiction','burden','evidence','scar','rsc','geometry','stability'].map(k=>[k,record.metrics[k]])),authority:'CURRENT_PACKAGED_PROJECTED_SOURCE_NOT_EMPIRICAL'};
+const candidate={files:{'project.json':new TextEncoder().encode(packet)},manifest:{sourceSha256:(await byteReceiptR881(normalized)).sha256,address:37,objective:project.objective},receipt:{id:output.bundleId,sha256:output.sha256,bytes:output.bytes,artifactCount:output.artifactCount}};
+const read=async(id:string)=>id===project.id?null:candidate;
+const recovered=await recoverObjectiveCreation(project,record,{read,list:async()=>[{id:output.bundleId,address:37,objective:project.objective}],storage});
+assert.deepEqual(recovered,output);
+await assert.rejects(recoverObjectiveCreation(project,{...record,metrics:{...record.metrics,scar:record.metrics.scar+.1}},{read,list:async()=>[{id:output.bundleId,address:37,objective:project.objective}],storage}),/does not match/);
+await assert.rejects(withObjectiveExecutionLock(project.id,async()=>true,{request:async(_n:any,_o:any,fn:any)=>fn(null)}),/already executing/);
+assert.equal(await withObjectiveExecutionLock(project.id,async()=>37,{request:async(_n:any,_o:any,fn:any)=>fn({})}),37);
+console.log('Retained project recovery: completed stage reuse, exact source binding, legacy artifact adoption and concurrent lock refusal PASS.');

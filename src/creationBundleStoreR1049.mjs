@@ -26,10 +26,12 @@ async function inStore(mode,run){
   try{run(store,v=>{value=v},fail)}catch(e){fail(e)}
  })}finally{db.close()}
 }
-export async function retainCreationZipR1049(bytes,signal){
+export async function retainCreationZipR1049(bytes,signal,options={}){
  const {manifest}=await verifyCreationZipR1049(bytes);
  if(signal?.aborted)throw Error('CREATION_WORKFLOW_CANCELLED');
- const proof=await byteReceiptR881(bytes),id=crypto.randomUUID(),receipt={schema:'OMEGA_LOCAL_CREATION_BUNDLE_R1049',id,createdAt:new Date().toISOString(),address:manifest.address,stateId:manifest.stateId,objective:manifest.objective,sourceSha256:manifest.sourceSha256,sha256:proof.sha256,bytes:proof.byteSize,artifactCount:manifest.artifacts.length,authority:'LOCAL_VERIFIED_CREATION_BYTES_NOT_CANON_OR_HOST',canonicalMutation:false};
+ const proof=await byteReceiptR881(bytes),id=options.id??crypto.randomUUID();
+ if(typeof id!=='string'||!/^[a-f0-9-]{36}$/.test(id))throw Error('CREATION_BUNDLE_ID_INVALID');
+ const receipt={schema:'OMEGA_LOCAL_CREATION_BUNDLE_R1049',id,createdAt:new Date().toISOString(),address:manifest.address,stateId:manifest.stateId,objective:manifest.objective,sourceSha256:manifest.sourceSha256,sha256:proof.sha256,bytes:proof.byteSize,artifactCount:manifest.artifacts.length,authority:'LOCAL_VERIFIED_CREATION_BYTES_NOT_CANON_OR_HOST',canonicalMutation:false};
  const row={id,receipt,blob:new Blob([bytes],{type:'application/zip'})};
  if(signal?.aborted)throw Error('CREATION_WORKFLOW_CANCELLED');
  await inStore('readwrite',(store,done,fail)=>{
@@ -42,9 +44,10 @@ export async function retainCreationZipR1049(bytes,signal){
 export async function listCreationBundlesR1049(){
  return inStore('readonly',(store,done)=>{const rows=[],q=store.openCursor();q.onsuccess=()=>{const cursor=q.result;if(cursor){rows.push(cursor.value.receipt);cursor.continue()}else done(rows.sort((a,b)=>String(b?.createdAt).localeCompare(String(a?.createdAt))))}});
 }
-export async function readCreationBundleR1049(id){
+export async function readCreationBundleR1049(id,{allowMissing=false}={}){
  if(typeof id!=='string'||!/^[a-f0-9-]{36}$/.test(id))throw Error('CREATION_BUNDLE_ID_INVALID');
  const row=await inStore('readonly',(store,done)=>{const q=store.get(id);q.onsuccess=()=>done(q.result)});
+ if(row===undefined&&allowMissing)return null;
  const r=row?.receipt;
  if(!r||row.id!==id||r.id!==id||r.schema!=='OMEGA_LOCAL_CREATION_BUNDLE_R1049'||r.canonicalMutation!==false||r.authority!=='LOCAL_VERIFIED_CREATION_BYTES_NOT_CANON_OR_HOST'||!hex(r.sha256)||!(row.blob instanceof Blob)||row.blob.type!=='application/zip'||row.blob.size!==r.bytes||r.bytes>MAX_BYTES)throw Error('CREATION_BUNDLE_STORAGE_RECEIPT_INVALID');
  const bytes=new Uint8Array(await row.blob.arrayBuffer());

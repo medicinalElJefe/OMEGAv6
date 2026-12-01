@@ -29,6 +29,22 @@ try{
  await objective.getByRole('button',{name:/Create spiral dodecahedron artwork/}).click();
  await objective.getByRole('heading',{name:'Composition produced'}).waitFor({timeout:30000});
  await objective.getByAltText('Verified procedural composition').waitFor({timeout:30000});
+ // Simulate interruption AFTER IndexedDB artifact commit and BEFORE the
+ // objective's final output reference. Recover the same bytes/ID, not a rerender.
+ const savedProject=await page.evaluate(async()=>{
+  const key=Object.keys(localStorage).find(k=>k.startsWith('omega7.objective.')&&JSON.parse(JSON.parse(localStorage.getItem(k)).content).objective==='Create spiral dodecahedron artwork');
+  const p=JSON.parse(JSON.parse(localStorage.getItem(key)).content),id=p.outputs[0].bundleId,sha=p.outputs[0].sha256;
+  p.state='RUNNING';p.outputs=[];p.revision--;
+  const content=JSON.stringify(p),hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(content));
+  localStorage.setItem(key,JSON.stringify({content,sha256:Array.from(new Uint8Array(hash)).map(n=>n.toString(16).padStart(2,'0')).join('')}));
+  return {key,id,sha};
+ });
+ await page.reload({waitUntil:'domcontentloaded'});
+ await objective.getByRole('button',{name:/Create spiral dodecahedron artwork/}).click();
+ await objective.getByRole('button',{name:'Recover committed composition'}).click();
+ await objective.getByRole('heading',{name:'Composition produced'}).waitFor({timeout:30000});
+ const recovered=await page.evaluate(key=>JSON.parse(JSON.parse(localStorage.getItem(key)).content).outputs[0],savedProject.key);
+ if(recovered.bundleId!==savedProject.id||recovered.sha256!==savedProject.sha)throw Error('Interrupted objective did not recover exact original bundle identity.');
  console.log('Objective workflow: actual verified composition and audio bundle, download, reload and retained project recovery PASS.');
  await objective.getByRole('button',{name:'All projects'}).click();
  await objective.getByLabel('Project objective').fill('Investigate water measurements');
