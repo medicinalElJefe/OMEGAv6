@@ -1,3 +1,4 @@
+import {runDurableOrbitChunk} from '../system/orbitExecutionR1080.mjs';
 import {replayLaneOrbit} from '../system/phaseOrbitR1080.mjs';
 import {replayModeContextR1075,foldModeReturnsR1076} from '../sourceModeMissionR1075.mjs';
 import {replayCoupledFieldR1050,packCoupledTransferR1050,packAtlasOutputR1051} from '../atlasCoupledFieldR1050.mjs';
@@ -13,6 +14,7 @@ const RESULT_KIND_R1048=Object.freeze({DETERMINISTIC:'DETERMINISTIC_CELL_ANALYSI
 export class HierarchyLifecycleR1031{
  constructor(storage){this.storage=storage;this.tail=Promise.resolve()}
  run(action){const result=this.tail.then(action);this.tail=result.catch(()=>{});return result}
+ async executeOrbitChunk(key,spec,options){return this.run(()=>runDurableOrbitChunk(this.storage,key,spec,options))}
  async arm(delay=100){const now=Date.now()+delay,prior=await this.storage.getAlarm();if(prior===null||prior<=Date.now()||prior>now)await this.storage.setAlarm(now)}
  async save(owner,m,indexKey,recordKey,admission=false){
   if(!admission){await this.storage.put(recordKey+m.id,m);return m}
