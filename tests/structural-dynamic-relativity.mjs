@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import {performance} from 'node:perf_hooks';
+import {addressCount,encode12,decode12,partitionAddress,translate,cycleProof,coupledCoverage,nestedAt,cartesianAt,signedResidual,algebraIdentity,initialState,pressurePacket,applyPressure,executeStructuralDynamic,verifyStructuralDynamic,rankVisitation,sphereEntityOperators,replaySphereEntityOperators} from '../src/system/structuralDynamicRelativity.mjs';
+import {structuralDynamicFrame,structuralDynamicSvg} from '../src/system/structuralDynamicFrame.mjs';
+const start=performance.now();
+for(let depth=1;depth<=64;depth++){
+ const n=addressCount(depth),x=n-1n;assert.equal(encode12(decode12(x,depth)),String(x));
+ for(const step of [37,73,-37,-73])assert.equal(cycleProof(step,depth).fullCycle,true);
+ assert.equal(algebraIdentity(x,depth).verified,true);
+ for(const factors of [[2,2,3],[2,3,2],[3,2,2]]){const p=partitionAddress(x,depth,factors);assert.equal(p.prefixes.at(-1).start,String(x));assert.equal(p.prefixes.at(-1).size,'1')}
+}
+for(const s of [37,73,-37,-73]){
+ const seen=new Uint8Array(20736);for(let i=0;i<20736;i++){const a=Number(translate(0,s,i,4));assert.equal(seen[a],0);seen[a]=1;}assert.ok(seen.every(x=>x===1));
+}
+assert.equal(cycleProof(12,4).period,'1728');assert.equal(cycleProof(0,4).period,'1');
+const coverage=coupledCoverage();assert.equal(coverage.synchronous,'20736');assert.equal(coverage.independent,'429981696');assert.equal(coverage.synchronousFull,false);assert.equal(coverage.independentFull,true);
+const seen=new Set();for(let i=0;i<20736;i++){const p=nestedAt({outerIndex:i,innerIndex:i});seen.add(p.linear)}assert.equal(seen.size,20736);
+// Exhaustive small Cartesian negative control, analytic large bijection.
+const small=new Set();for(let i=0;i<20736*12;i++)small.add(cartesianAt(i,1).linear);assert.equal(small.size,20736*12);
+assert.notEqual(cartesianAt(0).linear,cartesianAt(429981695).linear);
+assert.equal(signedResidual(0,20735,4),'1');assert.equal(signedResidual(20735,0,4),'-1');
+assert.throws(()=>partitionAddress(0,4,[2,3,3]));assert.throws(()=>translate('01',37,1,4));
+const state=initialState({entity:20735,origin:20735}),next=applyPressure(state,pressurePacket({command:'UNIT',weight:800000,attenuation:500000,observed:'1'}));
+assert.equal(next.traversal.position,'0');assert.equal(next.phase.residual,'1');assert.equal(next.memory.visits[0].weight,400000);assert.equal(next.evidence.contradictions,1);assert.ok(Object.isFrozen(next.memory.visits));assert.equal(state.sequence,0);
+const commands=[{entity:0,pressure:{command:'U37'}},{entity:20735,pressure:{command:'UNIT'}},{entity:0,pressure:{command:'U37_INVERSE',attenuation:0}}];
+const receipt=await executeStructuralDynamic(commands);assert.equal(receipt.materializedEntities,2);assert.equal(receipt.logicalCapacity,'429981696');assert.equal(receipt.states[0].traversal.position,'0');assert.deepEqual(await verifyStructuralDynamic(JSON.parse(JSON.stringify(receipt))),receipt);
+const tampered=structuredClone(receipt);tampered.states[0].memory.carry=77;await assert.rejects(verifyStructuralDynamic(tampered),/REPLAY/);
+const candidates=[{address:1,score:1},{address:2,score:1}],visits=[{address:'2',weight:1000000}];
+assert.deepEqual(rankVisitation(candidates,visits,{gain:0}).map(c=>c.address),[1,2]);assert.deepEqual(rankVisitation(candidates,visits,{gain:500000}).map(c=>c.address),[2,1]);
+// Synthetic ranking fixture: fixed relevance labels, not learned or clinical evidence.
+const baseline=rankVisitation(candidates,visits,{gain:0})[0].address===2?1:0,weighted=rankVisitation(candidates,visits,{gain:500000})[0].address===2?1:0;
+for(const view of ['SPHERE','DODECAHEDRON','TESSELLATION','SPIRAL','VECTOR']){const frame=structuralDynamicFrame({view,step:37});assert.equal(frame.samples.length,144);assert.ok(frame.samples.every(p=>[p.x,p.y,p.dx,p.dy].every(Number.isFinite)));assert.equal((structuralDynamicSvg(frame).match(/data-address=/g)||[]).length,144)}
+for(const entity of [0,37,73,20735]){const x=sphereEntityOperators(entity,37);assert.deepEqual(replaySphereEntityOperators(x,entity),x)}
+console.log(JSON.stringify({schema:'OMEGA_SDR_ACCEPTANCE_V1',exactResolutions:64,individualCycles:4,smallIndependentPairs:20736*12,synchronousPairs:20736,logicalCapacity:429981696,materializedEntities:receipt.materializedEntities,baselinePrecisionAt1:baseline,weightedPrecisionAt1:weighted,benchmarkMs:performance.now()-start,evidenceSha256:receipt.sha256,authority:'FORMAL_AND_SYNTHETIC_FIXTURE_ONLY'}));

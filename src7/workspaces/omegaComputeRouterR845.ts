@@ -1,3 +1,4 @@
+import {structuralDynamicFrame} from '../../src/system/structuralDynamicFrame.mjs';
 import type {Mandala20736Field} from '../../src/mandala20736Runtime';
 import {executeModelTaskR842,type OmegaTaskR842,type OmegaTaskResultR842} from './omegaModelTaskRuntimeR842';
 import {defaultObserverR666,stepObserverR666,nodeIdR666,SCALES_R666,type ObserverR666} from './historicalObserverR666';
@@ -6,13 +7,16 @@ import {defaultObserverR666,stepObserverR666,nodeIdR666,SCALES_R666,type Observe
  */
 export type OmegaComputeRequestR845=
  |{engine:'MODEL_FIELD';task:OmegaTaskR842}
+ |{engine:'STRUCTURAL_DYNAMIC';task:{kind:'FRAME';options:Parameters<typeof structuralDynamicFrame>[0]}}
  |{engine:'OBSERVER_MOTION';task:{kind:'STEP_OBSERVER';observer:ObserverR666;input:Parameters<typeof stepObserverR666>[1]}};
 export type OmegaComputeResultR845=
  |{engine:'MODEL_FIELD';result:OmegaTaskResultR842;authority:'MODEL_DERIVED'}
+ |{engine:'STRUCTURAL_DYNAMIC';result:ReturnType<typeof structuralDynamicFrame>;authority:'FORMAL_MODEL'}
  |{engine:'OBSERVER_MOTION';result:ObserverR666;authority:'LOCAL_SIMULATION'};
 export const OMEGA_COMPUTE_ENGINES_R845=Object.freeze([
  {id:'MODEL_FIELD',source:'COMPILED_20736_FIELD',authority:'MODEL_DERIVED'},
- {id:'OBSERVER_MOTION',source:'RECOVERED_R666_OBSERVER',authority:'LOCAL_SIMULATION'}
+ {id:'OBSERVER_MOTION',source:'RECOVERED_R666_OBSERVER',authority:'LOCAL_SIMULATION'},
+ {id:'STRUCTURAL_DYNAMIC',source:'EXACT_MODULAR_RELATIVITY',authority:'FORMAL_MODEL'}
 ] as const);
 function validObserver(o:ObserverR666){
  if(!o||!o.address||![o.address.d,o.address.p,o.address.r,o.address.l].every(n=>Number.isInteger(n)&&n>=1&&n<=12))throw Error('Invalid observer coordinates');
@@ -24,6 +28,7 @@ function validObserver(o:ObserverR666){
  if(!['FIRST_PERSON','FLY','SHELL_FOLLOW','HOST_FOLLOW','PROOF_FOLLOW','ORBIT'].includes(o.mode))throw Error('Invalid observer mode');
 }
 export function executeComputeR845(field:Mandala20736Field,request:OmegaComputeRequestR845):OmegaComputeResultR845{
+ if(request.engine==='STRUCTURAL_DYNAMIC'){if(request.task.kind!=='FRAME')throw Error('Unsupported structural dynamic task');return {engine:'STRUCTURAL_DYNAMIC',result:structuralDynamicFrame(request.task.options),authority:'FORMAL_MODEL'}}
  if(request.engine==='MODEL_FIELD')return {engine:'MODEL_FIELD',result:executeModelTaskR842(field,request.task),authority:'MODEL_DERIVED'};
  if(request.engine==='OBSERVER_MOTION'){
   if(request.task.kind!=='STEP_OBSERVER')throw Error('Unsupported observer task');

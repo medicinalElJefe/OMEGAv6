@@ -14,6 +14,7 @@ import RelativityCalibrationR334 from './RelativityCalibrationR334';
 import RelativityForecastR340 from './RelativityForecastR340';
 import OmegaMotionSkinMapR35 from './OmegaMotionSkinMapR35';
 import {TransitionTruthPlotR93} from './TruthVisualsR93';
+import StructuralDynamicWorkbench from './StructuralDynamicWorkbench';
 import './relativityR36.css';
 import './interactionViewGuardR158.css';
 
@@ -51,6 +52,7 @@ export default function RelativityLab({record,state,onNavigate}:Props){
   {tab==='CONTROLLER'&&<div className='controller-grid'><article><div className='controller-head'><div><span>PHASE ELASTICITY</span><h3>PEF runtime projection</h3></div><b>{fmt(pef.value,6)}</b></div><label>α sensitivity <input type='range' min='.25' max='4' step='.05' value={alpha} onChange={e=>setAlpha(Number(e.target.value))}/><strong>{alpha.toFixed(2)}</strong></label><code>{pef.formula}</code><p>{pef.boundary}</p></article><article><div className='controller-head'><div><span>FUTURE COHERENCE</span><h3>Admissibility controller</h3></div><b>{future.admissible?'ADMISSIBLE':'HOLD'}</b></div><label>ε loss budget <input type='range' min='0' max='.25' step='.005' value={epsilon} onChange={e=>setEpsilon(Number(e.target.value))}/><strong>{epsilon.toFixed(3)}</strong></label><code>{future.formula}</code><p>{future.boundary}</p></article></div>}
   {tab==='VIOLET'&&<><div className='violet-banner'><div><span>VALIDATED RELEASE</span><h3>Violet Transfiguration Canon</h3><p>{VIOLET_RELEASE.decision}</p></div><div><b>{VIOLET_RELEASE.atlas.rows.toLocaleString()}</b><span>12⁵ atlas rows</span></div><div><b>{VIOLET_RELEASE.psc.r2.toFixed(4)}</b><span>held-out PSC R²</span></div></div><label className='violet-perspective'>Perspective <input type='range' min='1' max='12' value={perspective} onChange={e=>setPerspective(Number(e.target.value))}/><b>{perspective} · {VIOLET_AXES.perspectives[perspective-1]}</b></label><div className='violet-axis-grid'>{Object.entries(violet.labels).map(([k,val])=><div key={k}><span>{k}</span><b>{val}</b></div>)}</div><div className='boundary'><ShieldCheck/> {violet.boundary}</div></>}
   {tab==='EQUATIONS'&&<div className='math-registry'>{VIOLET_MATH_REGISTRY.map(x=><article key={x.id}><div><span>{x.id}</span><b>{x.status}</b></div><h3>{x.name}</h3><code>{x.formula}</code><p>{x.scope}</p></article>)}</div>}
+  <StructuralDynamicWorkbench entity={record.address}/>
   <div className='rel-footer'><ShieldCheck/><span>HostState {host.key}</span><Waypoints/><span>{record.stateId} → {next.stateId}</span><GitBranch/><span>{state.timeAuthority}</span><Orbit/><span>observer changes projection, not canonical existence</span></div>
   <div className='action-row'><button onClick={()=>onNavigate?.('Forecast')}><Activity/>Forecast</button><button onClick={()=>onNavigate?.('Instructions')}><BookOpen/>Guide</button></div>
  </section>;

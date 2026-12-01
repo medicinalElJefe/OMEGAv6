@@ -19,3 +19,5 @@ export function replaySphereLaneR1040(packet,lane){
  if(Object.keys(packet).length!==keys.length||keys.some(key=>packet[key]!==expected[key]))throw Error('SPHERE_LANE_REPLAY_MISMATCH');
  return expected;
 }
+
+export {sphereEntityOperators as computeStructuralDynamicLane,replaySphereEntityOperators as replayStructuralDynamicLane} from './system/structuralDynamicRelativity.mjs';

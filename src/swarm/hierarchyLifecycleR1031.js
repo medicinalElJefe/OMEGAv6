@@ -1,5 +1,6 @@
 import {replayModeContextR1075,foldModeReturnsR1076} from '../sourceModeMissionR1075.mjs';
 import {replayCoupledFieldR1050,packCoupledTransferR1050,packAtlasOutputR1051} from '../atlasCoupledFieldR1050.mjs';
+import {replaySphereEntityOperators} from '../system/structuralDynamicRelativity.mjs';
 import {replaySphereLaneR1040} from '../sphereLaneExecutionR1040.mjs';
 import {correlateFieldR999} from '../saiRelationalLearningR992.mjs';
 import {decodeCell,capabilityProfile} from './swarmCoreR121.js';
@@ -58,6 +59,7 @@ export async function validHierarchyCellR1031(data,task){
  if(!Object.hasOwn(RESULT_KIND_R1048,task.executor)||result?.kind!==RESULT_KIND_R1048[task.executor])return false;
  if(task.modeContext||result.modeReturn!==undefined){try{replayModeContextR1075(result.modeReturn,task.lane,task.modeContext)}catch{return false}}
  if(task.requireModeContext===true&&(!task.modeContext||!result.modeReturn))return false;
+ if(result.structuralDynamic!==undefined){try{replaySphereEntityOperators(result.structuralDynamic,task.lane)}catch{return false}}
  if(task.executor==='DETERMINISTIC'){
   if(result.lane!==task.lane||typeof result.summary!=='string'||!result.metrics||typeof result.metrics!=='object'||Array.isArray(result.metrics))return false;
   if(task.requireSpherePhase||result.spherePhase!==undefined){try{replaySphereLaneR1040(result.spherePhase,task.lane)}catch{return false}}

@@ -400,3 +400,6 @@ export async function readStudioAssetsR1025(files,currentCount){
  }
  return rows;
 }
+
+// Shared formal structural/dynamic extension; original StatePacket validator remains unchanged.
+export {initialState as structuralDynamicStatePacket,pressurePacket as structuralDynamicPressurePacket,applyPressure as transformStructuralDynamic} from './structuralDynamicRelativity.mjs';
