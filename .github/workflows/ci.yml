@@ -1392,10 +1392,45 @@ jobs:
           )
           rm -f "$STATE_JSON"
 
+          # Bind to the exact upstream run, including reruns. A transport failure
+          # is ambiguous: reconcile against a uniquely named downstream run before
+          # reporting success. Never blindly repeat a potentially accepted POST.
           if [ "$STATIC_EXHAUSTED" = true ]; then
-            gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/r223-cloudflare-evolution.yml/dispatches" -f ref=main -f 'inputs[immediate_cycle]=true'
-            echo "R392 event-driven continuation dispatched to CLOUD-01/R388 after canonical production proof for $GITHUB_SHA; SG001–SG005 source targets are all present."
+            workflow=r223-cloudflare-evolution.yml
+            endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/r223-cloudflare-evolution.yml/dispatches"
+            extra=(-f 'inputs[immediate_cycle]=true')
           else
-            gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/r170-governed-selfbuild.yml/dispatches" -f ref=main
-            echo "R330 event-driven continuation dispatched to R170 after canonical production proof for $GITHUB_SHA; bounded static roadmap remains incomplete."
+            workflow=r170-governed-selfbuild.yml
+            endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/r170-governed-selfbuild.yml/dispatches"
+            extra=()
           fi
+          key="omega-continuation-$GITHUB_RUN_ID-$GITHUB_SHA"
+          find_run() {
+            gh run list --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --branch main --event workflow_dispatch --limit 100 --json databaseId,headSha,displayTitle,status,conclusion | KEY="$key" SHA="$GITHUB_SHA" node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{const matches=JSON.parse(s).filter(x=>x.displayTitle===process.env.KEY);if(matches.length>1||matches.some(x=>x.headSha!==process.env.SHA))process.exit(2);if(matches[0]){if(matches[0].status==="completed"&&matches[0].conclusion!=="success")process.exit(3);process.stdout.write(String(matches[0].databaseId))}})'
+          }
+          current_main="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          if [ "$current_main" != "$GITHUB_SHA" ]; then
+            echo "::notice::Continuation superseded by $current_main; no dispatch."
+            exit 0
+          fi
+          run_id="$(find_run)"
+          if [ -z "$run_id" ]; then
+            # A failed dispatch can still have been accepted by GitHub.
+            if ! gh api --method POST "$endpoint" -f ref=main -f "inputs[continuation_key]=$key" "${extra[@]}"; then
+              echo "::warning::Dispatch response uncertain; reconciling exact correlated downstream run."
+            fi
+            for attempt in $(seq 1 24); do
+              if run_id="$(find_run)"; then
+                [ -n "$run_id" ] && break
+              else
+                echo '::error::Continuation lookup failed or returned conflicting evidence.'
+                exit 1
+              fi
+              sleep 5
+            done
+          fi
+          if [ -z "$run_id" ]; then
+            echo "::error::No exact correlated continuation run observed; refusing unverified success or blind retry."
+            exit 1
+          fi
+          echo "Governed continuation accepted: $workflow run $run_id for $GITHUB_SHA."
