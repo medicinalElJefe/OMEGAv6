@@ -69,3 +69,38 @@ console.log('R1081 coordinator admission, stale checkpoint refusal, restart, sep
 
 assert.equal((await call(evidencePath)).status,400);
 assert.equal((await call(framePath+'SPHERE')).status,400);
+
+const {hashText,hashBytes}=await import('../src/system/portableSha256.mjs');
+const {createHash}=await import('node:crypto');
+const {sha256R654}=await import('../src/continuity/provenFrameR654.js');
+for(const value of ['', 'abc','Ω atomic 複合 🧪',...Array.from({length:130},(_,n)=>'a'.repeat(n))]){
+ assert.equal(hashText(value),createHash('sha256').update(value).digest('hex'));
+ assert.equal(hashBytes(new TextEncoder().encode(value)),hashText(value));
+ assert.equal(sha256R654(value),createHash('sha256').update(JSON.stringify(value)).digest('hex'));
+}
+assert.equal(sha256R654({b:2,a:1}),createHash('sha256').update('{"a":1,"b":2}').digest('hex'));
+const {atomicContextR1082,atomicContextInverseR1082,atomicContextMoveR1082,atomicContextAxisR1082,atomicAdditiveInvestigationR1082}=await import('../src/system/phaseOrbitR1080.mjs');
+let archived=0;const classes=new Uint32Array(36);
+for(let i=0;i<746496;i++){
+ const a=atomicContextInverseR1082(i);
+ assert.equal(atomicContextR1082(a.element,a.context).address,i);
+ classes[a.orbitClass]++;
+ if(a.recordAvailability==='ARCHIVED_MODEL_ADDRESS')archived++;
+}
+assert.equal(archived,20736);assert(classes.every(n=>n===20736));
+for(const k of [37,-37,73,-73]){
+ let p=atomicContextR1082(6,0);const seen=new Set();
+ for(let i=0;i<20736;i++){seen.add(p.context);p=atomicContextMoveR1082(p.element,p.context,k);assert.equal(p.element,6)}
+ assert.equal(seen.size,20736);assert.equal(p.context,0)
+}
+for(let axis=0;axis<4;axis++){
+ const names=['domain','shell','phase','lens'];
+ for(const r of [0,11,143,1727,20735]){
+ const a=atomicContextR1082(1,r),b=atomicContextAxisR1082(1,r,axis,1);
+ for(let i=0;i<4;i++)assert.equal(b[names[i]],i===axis?a[names[i]]%12+1:a[names[i]]);
+ assert.deepEqual(atomicContextAxisR1082(1,b.context,axis,-1),a);
+ }}
+const plan=atomicAdditiveInvestigationR1082();assert.equal(plan.length,13);assert(plan.every(p=>p.proposed.recordAvailability==='UNCOMPUTED'&&p.reference.recordAvailability==='ARCHIVED_MODEL_ADDRESS'));
+for(const args of [[0,0],[37,0],[1,-1],[1,20736]])assert.throws(()=>atomicContextR1082(...args));
+assert.throws(()=>atomicContextInverseR1082(746496));
+console.log('Portable digest parity and independent atomic context address/axis/availability tests PASS');

@@ -1,5 +1,5 @@
 // R654: deterministic provenance and replay verification for canonical continuity frames.
-import {createHash} from 'node:crypto';
+import {hashText} from '../system/portableSha256.mjs';
 import {runContinuityFrameR653} from './frameRuntimeR653.js';
 const canonical=value=>{
  if(value===null||typeof value==='boolean'||typeof value==='string')return JSON.stringify(value);
@@ -8,7 +8,7 @@ const canonical=value=>{
  if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+canonical(value[k])).join(',')+'}';
  throw Error('unsupported proof value');
 };
-export const sha256R654=value=>createHash('sha256').update(canonical(value)).digest('hex');
+export const sha256R654=value=>hashText(canonical(value));
 export function executeProvenFrameR654(input){
  const result=runContinuityFrameR653(input);
  const record={schema:'OMEGA_PROVEN_FRAME_R654',truthClass:'LOCAL_REPLAY_VERIFIED_ONLY',input,output:result,proof:{algorithm:'sha256-canonical-json-v1',inputSha256:sha256R654(input),stateSha256:sha256R654(result.canonicalState),outputSha256:sha256R654(result)}};
