@@ -11,11 +11,14 @@ test('every inherited route has exactly one conservative ledger row',()=>{
  assert.deepEqual(rows.map(x=>x.route),OMEGA7_CAPABILITIES.map(x=>x.legacyRoute));
  assert.ok(rows.every(x=>x.actualOutputProved===false&&x.hostOutputProved===false&&x.productionOutputProved===false));
 });
-test('six local bindings are not promoted to 44 route execution claims',()=>{
+test('seven distinct local routes are not promoted to 44 route execution claims',()=>{
  const rows=routeExecutionLedgerR857(),summary=routeExecutionSummaryR857();
  assert.equal(summary.totalRoutes,44);
- assert.equal(summary.localModelBound,6);
- assert.equal(summary.withoutLocalModelBinding,38);
+ assert.equal(summary.localModelBound,7);
+ assert.deepEqual(rows.filter(x=>x.executorEngines.length).map(x=>x.route).sort(),['Atlas','Convergence','Extreme Traversal','Immersive Traversal','Matter Traversal','Relativity','Traversal'].sort());
+ assert.deepEqual(rows.find(x=>x.route==='Atlas')?.executorEngines,['MODEL_FIELD','STRUCTURAL_DYNAMIC']);
+ assert.deepEqual(rows.find(x=>x.route==='Relativity')?.executorEngines,['STRUCTURAL_DYNAMIC']);
+ assert.equal(summary.withoutLocalModelBinding,37);
  assert.equal(summary.actualOutputProved,0);
  assert.equal(rows.find(x=>x.route==='Hybrid Link')?.executorEngines.length,0);
  assert.equal(rows.find(x=>x.route==='Atlas')?.evidenceClass,'LOCAL_MODEL_BINDING_ONLY');
