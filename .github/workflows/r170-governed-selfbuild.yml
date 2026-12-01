@@ -1,7 +1,14 @@
 name: R170 Governed Self-Build
+run-name: ${{ inputs.continuation_key || 'R170 Governed Self-Build' }}
 
 on:
   workflow_dispatch:
+    inputs:
+      continuation_key:
+        description: Exact upstream continuation correlation key
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
