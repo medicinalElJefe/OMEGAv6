@@ -1,3 +1,4 @@
+import {resolveSourceConceptionR1083,replaySourceConceptionR1083,sampleSourceConceptionR1083,planSourceConceptionR1083,boundedConceptionBodyR1083} from '../sourceConceptionR1083.mjs';
 import {atomicContextR1082,atomicContextInverseR1082,atomicContextMoveR1082,atomicContextAxisR1082,atomicAdditiveInvestigationR1082} from '../system/phaseOrbitR1080.mjs';
 import {readOrbitEvidenceR1082} from '../system/orbitMissionR1081.mjs';
 import {inspectOrbitPixelR1082} from '../system/orbitEvidenceFrameR1082.mjs';
@@ -73,7 +74,14 @@ export class OmegaSwarmAutonomicCoordinator{
 
  async rejoin(m,body={}){if(!m.detached||m.status!=='COMPLETE'||!m.receipt)return{ok:false,code:'DETACHED_COMPLETE_RECEIPT_REQUIRED'};if(!this.env?.OMEGA_SWARM_ORGANISM)return{ok:false,code:'ORGANISM_BINDING_UNAVAILABLE'};const root=this.env.OMEGA_SWARM_ORGANISM.get(this.env.OMEGA_SWARM_ORGANISM.idFromName('omega-organism-root-r123')),evidence=[...(Array.isArray(body.evidence)?body.evidence:[]),{id:`rejoin-${m.id}`,type:'SWARM_RECEIPT',sha256:m.merkleRoot,summary:`Detached ${m.scope.type} mission ${m.id} returned ${m.completedCells}/${m.totalCells} cells; execution quorum ${Math.round((m.quorum?.cellSuccess||0)*1000)/10}%.`,authority:'SWARM_RECEIPT_RETURNED_NOT_ADMITTED'}],intent=clip(body.intent||`Rejoin detached ${m.scope.type} result into the body for bounded comparison and proof review: ${m.intent}`),r=await root.fetch(new Request('https://organism.internal/missions',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({intent,mode:body.mode||'TREE',requestedCells:clamp(body.requestedCells??144,1,1728),providerBudget:clamp(body.providerBudget??0,0,12),genesisBudget:clamp(body.genesisBudget??0,0,2),opticalBudget:clamp(body.opticalBudget??0,0,2),evidence})}));return{ok:r.ok,status:r.status,data:await r.json().catch(()=>null),rejoinEvidence:evidence[evidence.length-1]}}
  async fetch(request){return request.method==='GET'||new URL(request.url).pathname==='/plan'?this.handle(request):this.lifecycle.run(async()=>{try{return await this.handle(request)}finally{if(await this.lifecycle.next(this))await this.lifecycle.arm(250)}})}
- async handle(request){const u=new URL(request.url),parts=u.pathname.split('/').filter(Boolean);if(parts[0]==='atomic-contexts'){
+ async handle(request){const u=new URL(request.url),parts=u.pathname.split('/').filter(Boolean);if(parts[0]==='conception-resolution'){
+ if(request.method!=='POST')return json({ok:false,code:'METHOD_NOT_ALLOWED'},405);
+ if(parts.length!==1&&!(parts.length===2&&['replay','sample','next'].includes(parts[1])))return json({ok:false,code:'NOT_FOUND'},404);
+ try{const raw=await boundedConceptionBodyR1083(request),body=JSON.parse(raw),reader=await sourceReader(this.env?.ASSETS);
+ const run=parts.length===1?resolveSourceConceptionR1083:({replay:replaySourceConceptionR1083,sample:sampleSourceConceptionR1083,next:planSourceConceptionR1083})[parts[1]];
+ const result=await run(reader,body);
+ return json({ok:true,result});}catch(e){return json({ok:false,code:e.message},400);}
+ }if(parts[0]==='atomic-contexts'){
  if(request.method!=='GET')return json({ok:false,code:'METHOD_NOT_ALLOWED'},405);
  try{
   if(parts.length===2&&parts[1]==='investigation'&&!u.search)return json({ok:true,plan:atomicAdditiveInvestigationR1082(),scope:'FORMAL_ARCHIVED_DESIGN_ONLY',canonicalMutation:false});

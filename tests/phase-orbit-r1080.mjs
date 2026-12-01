@@ -116,3 +116,10 @@ assert.deepEqual((await investigation.json()).plan,atomicAdditiveInvestigationR1
 for(const q of ['element=1','element=1&context=0&context=1','address=0&element=1','element=1&context=0&axis=4&step=1','element=0&context=0','address=746496','element=1&context=0&axis=1','address=0&other=1','address=01'])assert.equal((await call('/atomic-contexts?'+q)).status,400);
 assert.equal(orbitStore.size,atomicStoreSize);
 console.log('R1082 read-only internal atomic context, axis traversal, bounded investigation and refusal PASS');
+
+assert.equal((await call('/conception-resolution')).status,405);
+assert.equal(orbitStore.size,atomicStoreSize);
+
+assert.equal((await call('/conception-resolution/unknown',{})).status,404);
+for(const path of ['/conception-resolution','/conception-resolution/sample','/conception-resolution/next','/conception-resolution/replay'])assert.equal((await call(path,{})).status,400);
+assert.equal(orbitStore.size,atomicStoreSize);

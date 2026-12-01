@@ -1,3 +1,4 @@
+import {CONCEPTION_POLICY_R1083,modeConceptionR1083} from './sourceConceptionR1083.mjs';
 // One R151/R311 source-derived authority context through the existing R125 hierarchy.
 // R151 is evaluated from the canonical corpus at release build time, not presented
 // as 241 live independent executors or observations. R125 remains admission authority.
@@ -34,13 +35,14 @@ export async function sourceModeContextR1075(reader,lane){
  const regionSha256=reader.manifest.regions[Math.floor(lane/144)]?.sha256;
  if(!hex(regionSha256)||row.address!==lane||row.stateId!==lane+1||!address(row.autoPing?.dataNext)||!gates.includes(row.metrics?.decision)||!row.mode188||!gates.includes(row.mode188.decision)||typeof row.mode188.sratio!=='number'||!Number.isFinite(row.mode188.sratio)||row.mode188.sratio<0||!Array.isArray(row.modes)||row.modes.length!==20)throw Error('MODE_FUSION_SOURCE_ROW_INVALID');
  const packet={schema:'OMEGA_SOURCE_MODE_CONTEXT_R1075',lane,manifestSha256:reader.manifestSha256,regionSha256,modeFusion:row.modeFusion,
-  sourceContracts:row.modes,driveGate:{ratio:row.mode188.sratio,decision:row.mode188.decision,packetGate:row.mode188.packetGate},sourceDecision:row.metrics.decision,sourceNext:row.autoPing.dataNext,
+  conceptionPolicy:CONCEPTION_POLICY_R1083,sourceContracts:row.modes,driveGate:{ratio:row.mode188.sratio,decision:row.mode188.decision,packetGate:row.mode188.packetGate},sourceDecision:row.metrics.decision,sourceNext:row.autoPing.dataNext,
   authority:'RELEASE_PROJECTED_MODE_CONTEXT_NOT_EMPIRICAL',canonicalMutation:false};
  return validateModeContextR1075(packet,lane);
 }
 export function validateModeContextR1075(p,lane){
  if(!address(lane)||p?.schema!=='OMEGA_SOURCE_MODE_CONTEXT_R1075'||p.lane!==lane||!hex(p.manifestSha256)||!hex(p.regionSha256)||p.authority!=='RELEASE_PROJECTED_MODE_CONTEXT_NOT_EMPIRICAL'||p.canonicalMutation!==false||!address(p.sourceNext)||!gates.includes(p.sourceDecision)||!gates.includes(p.driveGate?.decision)||typeof p.driveGate.ratio!=='number'||!Number.isFinite(p.driveGate.ratio)||p.driveGate.ratio<0||typeof p.driveGate.packetGate!=='string')throw Error('MODE_CONTEXT_INVALID');
  validateFusionR1075(p.modeFusion,lane);
+ if(p.conceptionPolicy!==undefined&&p.conceptionPolicy!==CONCEPTION_POLICY_R1083)throw Error('CONCEPTION_POLICY_INVALID');
  const modes=p.sourceContracts;
  if(!Array.isArray(modes)||modes.length!==20||new Set(modes.map(x=>x[0])).size!==20||modes.some(x=>!Array.isArray(x)||x.length!==4||!/^M0(?:0[1-9]|1[0-9]|20)$/.test(x[0])||!['EXECUTED_EXACT','SOURCE_PACKET','DERIVED_RUNTIME','GATED_MISSING_INPUTS'].includes(x[1])||!(x[2]===null||typeof x[2]==='string'||typeof x[2]==='number'&&Number.isFinite(x[2]))||!Array.isArray(x[3])||x[3].some(v=>typeof v!=='string')))throw Error('MODE_CONTEXT_CONTRACTS_INVALID');
  return p;
@@ -51,6 +53,7 @@ export function modeContextReturnR1075(p,lane){
  validateModeContextR1075(p,lane);
  const states=Object.fromEntries(['EXECUTED_EXACT','SOURCE_PACKET','DERIVED_RUNTIME','GATED_MISSING_INPUTS'].map(s=>[s,p.sourceContracts.filter(x=>x[1]===s).length]));
  return {schema:'OMEGA_MODE_CONTEXT_RETURN_R1075',source:p,sourceContracts:states,
+  ...(p.conceptionPolicy===CONCEPTION_POLICY_R1083?{conception:modeConceptionR1083(p)}:{}),
   traversal:{from:lane,next:p.sourceNext,sourceDecision:p.sourceDecision,driveDecision:p.driveGate.decision,gateAgreement:p.sourceDecision===p.driveGate.decision,advisoryOperator:p.modeFusion.operator.advisory,canonicalOperator:p.modeFusion.operator.canonical},
   canonicalMutation:false,authority:'SOURCE_CONTEXT_EVALUATED_NOT_CANON_ADMISSION'};
 }
