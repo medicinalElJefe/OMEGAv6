@@ -1,3 +1,4 @@
+import {modeReadingContractR1083} from './sourceConceptionR1083.mjs';
 import {corpusState,evaluateCorpusModes,STATE_COUNT} from './corpusRuntime';
 import {CANON_AUTHORITY_COUNT,evaluateCanonAuthorityStack} from './allModesAuthority';
 import {sourceBackedModeSummary,type SourceBackedModeState} from './sourceBackedModeRuntimeR21';
@@ -23,7 +24,7 @@ export const R151_LAWS=Object.freeze([
 
 type FusionProvenanceR151='SOURCE_EXECUTED_EXACT'|'SOURCE_PACKET'|'DERIVED_RUNTIME'|'GATED_MISSING_INPUTS'|'CATALOG_LENS'|'CANON_AUTHORITY_LENS';
 export type FusionOperatorR151='CARRY'|'CONSTRUCT'|'PRUNE'|'TURN'|'ESCALATE';
-export type FusionChannelR151={id:string;name:string;score:number;weight:number;provenance:FusionProvenanceR151;gate:string;group:string;basis:string};
+export type FusionChannelR151={id:string;name:string;score:number;weight:number;provenance:FusionProvenanceR151;gate:string;group:string;basis:string;resolutionContract?:ReturnType<typeof modeReadingContractR1083>};
 
 const cl=(x:any)=>Math.max(0,Math.min(1,Number.isFinite(Number(x))?Number(x):0));
 const mean=(...xs:number[])=>xs.reduce((a,b)=>a+cl(b),0)/Math.max(1,xs.length);
@@ -57,7 +58,7 @@ export function compileAllModesTruthFusionR151(record:any){
   return{id:`SRC:${String(x.id)}`,name:String(x.name),score:cl(x.score),weight,provenance,gate:String(x.gate||'UNKNOWN'),group:String(x.category||'SOURCE'),basis:backed?`${backed.formula} · ${backed.source}`:String(x.calculus||x.algebra||x.updateRule||x.purpose||'catalog semantic lens')};
  });
  const canonChannels:FusionChannelR151[]=canon.map(x=>({id:`CANON:${x.id}`,name:x.name,score:cl(x.activation),weight:stateWeight.CANON_AUTHORITY_LENS,provenance:'CANON_AUTHORITY_LENS',gate:x.state,group:x.group,basis:x.basis}));
- const channels=[...sourceChannels,...canonChannels],trusted=channels.filter(x=>x.provenance==='SOURCE_EXECUTED_EXACT'||x.provenance==='SOURCE_PACKET'||x.provenance==='DERIVED_RUNTIME'),catalogOnly=channels.filter(x=>x.provenance==='CATALOG_LENS'),canonOnly=channels.filter(x=>x.provenance==='CANON_AUTHORITY_LENS');
+ const channels=[...sourceChannels,...canonChannels].map(x=>({...x,resolutionContract:modeReadingContractR1083(x.provenance)})),trusted=channels.filter(x=>x.provenance==='SOURCE_EXECUTED_EXACT'||x.provenance==='SOURCE_PACKET'||x.provenance==='DERIVED_RUNTIME'),catalogOnly=channels.filter(x=>x.provenance==='CATALOG_LENS'),canonOnly=channels.filter(x=>x.provenance==='CANON_AUTHORITY_LENS');
  const trustedConsensus=weightedMean(trusted),catalogConsensus=weightedMean(catalogOnly),canonConsensus=weightedMean(canonOnly),fusionConsensus=cl(.62*trustedConsensus+.20*catalogConsensus+.18*canonConsensus),dispersion=weightedStd(channels,fusionConsensus),agreement=cl(1-2*dispersion);
  const m=record?.metrics||{},C=cl(m.continuity),Phi=cl(m.plasticity),q=cl(m.contradiction),Lambda=cl(m.burden),scar=cl(m.scar),evidence=cl(m.evidence),stayShare=catalog.stay/Math.max(1,catalog.count),turnShare=catalog.turn/Math.max(1,catalog.count),escalateShare=catalog.escalate/Math.max(1,catalog.count),missingRatio=source.gatedCount/Math.max(1,source.rows.length);
  const truthLens=activation(canon,/truth|proof|evidence|reality admission|high father/i,evidence),pruneLens=activation(canon,/prune|false normality|scar|burden|fate-lock/i,mean(q,Lambda,scar)),guidanceLens=activation(canon,/guidance|forecast|future|plasticity|phase elasticity/i,Phi),continuityLens=activation(canon,/continuity|mother|sphere|woven/i,C);

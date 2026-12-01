@@ -91,3 +91,16 @@ export function affinePathR1083(values,rho=.972,initial=0){
  for(const v of values){A*=rho;B=rho*B+v;H=rho*H+v;}
  return {A,B,initial,final:H,residual:H-(A*initial+B),authority:'AFFINE_MODEL_NOT_FIXED_POINT_ACTIVATION'};
 }
+
+const sourceReadingPolicy=Object.freeze({
+ SOURCE_EXECUTED_EXACT:'REPLAY_EXACT_SOURCE_COMPUTATION_WITHIN_SCOPE',
+ SOURCE_PACKET:'VERIFY_SOURCE_PACKET_AND_DEPENDENCIES',
+ DERIVED_RUNTIME:'RECONSTRUCT_FROM_DECLARED_INPUTS',
+ GATED_MISSING_INPUTS:'AWAIT_REQUIRED_INPUTS_NO_TRUTH_PROMOTION',
+ CATALOG_LENS:'ADVISORY_PATTERN_ONLY',
+ CANON_AUTHORITY_LENS:'EXISTING_CANON_AUTHORITY_SCOPE_ONLY'
+});
+export function modeReadingContractR1083(provenance){
+ if(!Object.hasOwn(sourceReadingPolicy,provenance))throw Error('CONCEPTION_PROVENANCE_INVALID');
+ return {policy:CONCEPTION_POLICY_R1083,action:sourceReadingPolicy[provenance],sourceDependency:'SHARED_CANONICAL_PACKET',independentEmpiricalWeight:0,admissionAuthority:'R125_UNCHANGED'};
+}
