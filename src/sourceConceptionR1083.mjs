@@ -61,15 +61,7 @@ export async function resolveSourceConceptionR1083(reader,input){
  if(![0,1].includes(faultyFields)||![0,1].includes(faultyTimes)||!Array.isArray(observed)||observed.length!==5||observed.some(x=>!Array.isArray(x)||x.length!==actions.length+1||!x.every(finite)))throw Error('CONCEPTION_OBSERVATION_INVALID');
  const candidates=input.candidates.map(h=>({origin:h?.origin,mapping:h?.mapping,addresses:pathAddressesR1083(h?.origin,h?.mapping,actions)}));
  if(new Set(candidates.map(h=>h.origin+':'+h.mapping)).size!==candidates.length)throw Error('CONCEPTION_DUPLICATE_CANDIDATE');
- const addresses=[...new Set(candidates.flatMap(h=>h.addresses))];
- const regions=[...new Set(addresses.map(x=>Math.floor(x/144)))];
- if(regions.length>32)throw Error('CONCEPTION_REGION_BUDGET');
- const rows=new Map();
- for(const address of addresses){
-  const row=await reader.row(address),regionSha256=reader.manifest?.regions?.[Math.floor(address/144)]?.sha256;
-  if(row?.address!==address||!hex(regionSha256)||!CONCEPTION_FIELDS_R1083.every(k=>finite(row.metrics?.[k]))||!['STAY','TURN','ESCALATE'].includes(row.metrics.decision))throw Error('CONCEPTION_SOURCE_ROW_INVALID');
-  rows.set(address,{address,regionSha256,values:CONCEPTION_FIELDS_R1083.map(k=>row.metrics[k]),decision:row.metrics.decision});
- }
+ const rows=await readConceptionRowsR1083(reader,candidates.map(h=>h.addresses));
  const survivors=[];
  for(const h of candidates){
   const expected=CONCEPTION_FIELDS_R1083.map((_,i)=>h.addresses.map(a=>rows.get(a).values[i]));
@@ -103,4 +95,77 @@ const sourceReadingPolicy=Object.freeze({
 export function modeReadingContractR1083(provenance){
  if(!Object.hasOwn(sourceReadingPolicy,provenance))throw Error('CONCEPTION_PROVENANCE_INVALID');
  return {policy:CONCEPTION_POLICY_R1083,action:sourceReadingPolicy[provenance],sourceDependency:'SHARED_CANONICAL_PACKET',independentEmpiricalWeight:0,admissionAuthority:'R125_UNCHANGED'};
+}
+
+async function readConceptionRowsR1083(reader,paths){
+ if(!hex(reader?.manifestSha256)||typeof reader.row!=='function')throw Error('CONCEPTION_SOURCE_REQUIRED');
+ const addresses=[...new Set(paths.flat())];
+ const regions=[...new Set(addresses.map(x=>Math.floor(x/144)))];
+ if(regions.length>32)throw Error('CONCEPTION_REGION_BUDGET');
+ const rows=new Map();
+ for(const address of addresses){
+  const row=await reader.row(address),regionSha256=reader.manifest?.regions?.[Math.floor(address/144)]?.sha256;
+  if(row?.address!==address||!hex(regionSha256)||!CONCEPTION_FIELDS_R1083.every(k=>finite(row.metrics?.[k]))||!['STAY','TURN','ESCALATE'].includes(row.metrics.decision))throw Error('CONCEPTION_SOURCE_ROW_INVALID');
+  rows.set(address,{address,regionSha256,values:CONCEPTION_FIELDS_R1083.map(k=>row.metrics[k]),decision:row.metrics.decision});
+ }
+
+ return rows;
+}
+export async function boundedConceptionBodyR1083(request){
+ const limit=65536,declared=Number(request.headers.get('content-length'));
+ if(declared>limit)throw Error('CONCEPTION_REQUEST_BUDGET');
+ if(!request.body)throw Error('CONCEPTION_REQUEST_REQUIRED');
+ const reader=request.body.getReader(),chunks=[];let length=0;
+ try{for(;;){const {done,value}=await reader.read();if(done)break;length+=value.byteLength;if(length>limit){await reader.cancel();throw Error('CONCEPTION_REQUEST_BUDGET')}chunks.push(value)}}finally{reader.releaseLock()}
+ const bytes=new Uint8Array(length);let pos=0;for(const c of chunks){bytes.set(c,pos);pos+=c.byteLength}
+ return new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+}
+export async function sampleSourceConceptionR1083(reader,input){
+ if(!input||!Array.isArray(input.actions)||input.actions.length>12)throw Error('CONCEPTION_REQUEST_BOUND');
+ const addresses=pathAddressesR1083(input.origin,input.mapping,input.actions),rows=await readConceptionRowsR1083(reader,[addresses]);
+ return {schema:'OMEGA_SOURCE_CONCEPTION_SAMPLE_R1083',manifestSha256:reader.manifestSha256,fields:CONCEPTION_FIELDS_R1083,origin:input.origin,mapping:input.mapping,actions:input.actions,addresses,observed:CONCEPTION_FIELDS_R1083.map((_,i)=>addresses.map(a=>rows.get(a).values[i])),sourceRows:[...rows.values()],authority:'MODELED_PATH_NOT_INDEPENDENT_OBSERVATION',canonicalMutation:false,empirical:false};
+}
+const targetKeyR1083=(h,target)=>JSON.stringify(target==='joint'?[h.origin,h.mapping]:h[target]);
+function deletionSetsR1083(n,count){
+ const k=Math.min(n,count),out=[];
+ function visit(from,p){if(p.length===k){out.push(p);return}for(let i=from;i<=n-(k-p.length);i++)visit(i+1,[...p,i])}
+ visit(0,[]);return out;
+}
+function patternR1083(values,omit){
+ const a=values.filter((_,i)=>!omit.includes(i));
+ return a.length?JSON.stringify(ordinalSignatureR1083(a)):'EMPTY';
+}
+// Sufficient pairwise future separation even if each explanation discards its
+// own f fields and e times. No assumption of independent empirical channels.
+export function futureSeparationR1083(expected,{faultyFields=0,faultyTimes=0}={}){
+ const n=expected[0]?.[0]?.length;
+ if(!Number.isInteger(n)||n<1||n>13||!Array.isArray(expected)||expected.length>16||expected.some(h=>!Array.isArray(h)||h.length!==5||h.some(v=>!Array.isArray(v)||v.length!==n||!v.every(finite)))||![0,1].includes(faultyFields)||![0,1].includes(faultyTimes))throw Error('CONCEPTION_FUTURE_BOUND');
+ const omissions=deletionSetsR1083(n,2*faultyTimes);
+ const clean=expected.map(h=>h.map(v=>patternR1083(v,[])));
+ const robust=expected.map(h=>omissions.map(o=>h.map(v=>patternR1083(v,o))));
+ const pairs=[];
+ for(let i=0;i<expected.length;i++)for(let j=i+1;j<expected.length;j++){
+  const cleanSeparated=clean[i].some((v,k)=>v!==clean[j][k]);
+  const robustSeparated=robust[i].every((row,t)=>row.filter((v,k)=>v===robust[j][t][k]).length<5-2*faultyFields);
+  pairs.push({i,j,cleanSeparated,robustSeparated});
+ }
+ return pairs;
+}
+export async function planSourceConceptionR1083(reader,receipt){
+ const r=await replaySourceConceptionR1083(reader,receipt),{actions,target,faultyFields,faultyTimes}=r.request;
+ const base={schema:'OMEGA_SOURCE_CONCEPTION_NEXT_R1083',receiptSha256:r.receiptSha256,manifestSha256:r.manifestSha256,target,canonicalMutation:false,empirical:false,authority:'MODEL_RELATIVE_NEXT_EXPERIMENT_NOT_EXECUTION'};
+ if(r.resolution.status!=='UNRESOLVED')return {...base,status:'TARGET_TERMINAL',options:[],recommended:null};
+ if(actions.length>=12)return {...base,status:'PATH_BUDGET_EXHAUSTED',options:[],recommended:null};
+ const moves=[1,-1,2,-2],hyp=r.survivors;
+ const proposals=moves.map(action=>({action,paths:hyp.map(h=>pathAddressesR1083(h.origin,h.mapping,[...actions,action]))}));
+ const allPaths=proposals.flatMap(p=>p.paths),regions=new Set(allPaths.flat().map(a=>Math.floor(a/144)));
+ if(regions.size>32)return {...base,status:'REGION_BUDGET_EXHAUSTED',options:[],recommended:null};
+ const rows=await readConceptionRowsR1083(reader,allPaths);
+ const options=proposals.map(p=>{
+  const expected=p.paths.map(path=>CONCEPTION_FIELDS_R1083.map((_,i)=>path.map(a=>rows.get(a).values[i])));
+  const pairs=futureSeparationR1083(expected,{faultyFields,faultyTimes}).filter(q=>targetKeyR1083(hyp[q.i],target)!==targetKeyR1083(hyp[q.j],target));
+  return {action:p.action,targetPairs:pairs.length,cleanSeparated:pairs.filter(q=>q.cleanSeparated).length,robustSeparated:pairs.filter(q=>q.robustSeparated).length};
+ }).sort((a,b)=>b.robustSeparated-a.robustSeparated||b.cleanSeparated-a.cleanSeparated);
+ const recommended=options[0];
+ return {...base,status:recommended.robustSeparated||recommended.cleanSeparated?'DISCRIMINATING_PROPOSAL':'NO_SINGLE_STEP_SEPARATION_FOUND',options,recommended:recommended.robustSeparated||recommended.cleanSeparated?recommended.action:null};
 }

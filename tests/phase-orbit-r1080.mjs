@@ -119,3 +119,7 @@ console.log('R1082 read-only internal atomic context, axis traversal, bounded in
 
 assert.equal((await call('/conception-resolution')).status,405);
 assert.equal(orbitStore.size,atomicStoreSize);
+
+assert.equal((await call('/conception-resolution/unknown',{})).status,404);
+for(const path of ['/conception-resolution','/conception-resolution/sample','/conception-resolution/next','/conception-resolution/replay'])assert.equal((await call(path,{})).status,400);
+assert.equal(orbitStore.size,atomicStoreSize);

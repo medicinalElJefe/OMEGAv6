@@ -23,3 +23,24 @@ await assert.rejects(resolveSourceConceptionR1083(reader,{...request,candidates:
 const a=affinePathR1083([.1,.2,.3,.4]),b=affinePathR1083([.3,.2,.1,.4]);assert(Math.abs(a.final-b.final-(.972**3-.972)*(.1-.3))<1e-12);
 const p=modeConceptionR1083({sourceContracts:[['M001','GATED_MISSING_INPUTS']],modeFusion:{sourceCount:179,canonCount:62},sourceDecision:'TURN',driveGate:{decision:'STAY'},manifestSha256:'a'.repeat(64),regionSha256:'b'.repeat(64)});assert.equal(p.independentEmpiricalObservationsEstablished,0);assert.deepEqual(p.unresolvedContracts,['M001']);
 console.log('R1083 bounded source conception, weak orders, fault model, path conservation and replay pass');
+
+const {sampleSourceConceptionR1083,planSourceConceptionR1083,futureSeparationR1083,boundedConceptionBodyR1083}=await import('../src/sourceConceptionR1083.mjs');
+const sample=await sampleSourceConceptionR1083(reader,{origin:0,mapping:0,actions});
+assert.deepEqual(sample.observed,request.observed);
+assert.equal(sample.empirical,false);
+const unresolved=await resolveSourceConceptionR1083(reader,{...request,actions:[],observed:sample.observed.map(x=>x.slice(0,1))});
+assert.equal(unresolved.resolution.status,'UNRESOLVED');
+const next=await planSourceConceptionR1083(reader,unresolved);assert.equal(next.options.length,4);assert.equal(next.receiptSha256,unresolved.receiptSha256);
+const pair=[series,series.map(v=>v.map(x=>-3*x+11))];assert.equal(futureSeparationR1083(pair)[0].cleanSeparated,false);
+assert.equal(futureSeparationR1083(pair,{faultyFields:1,faultyTimes:1})[0].robustSeparated,false);
+const opposing=[Array.from({length:5},()=>[0,1,2,3,4,5,6]),Array.from({length:5},()=>[0,2,1,4,3,6,5])];
+assert.equal(futureSeparationR1083(opposing,{faultyFields:1,faultyTimes:1})[0].robustSeparated,true);
+assert.equal(await boundedConceptionBodyR1083(new Request('https://test',{method:'POST',body:'{}'})),'{}');
+await assert.rejects(boundedConceptionBodyR1083(new Request('https://test',{method:'POST',body:'a'.repeat(65537)})),/BUDGET/);
+const {swarmApiR121}=await import('../src/swarm/swarmApiR121.js');
+const called=[];const env={OMEGA_SWARM_AUTONOMIC:{idFromName:x=>x,get:()=>({fetch:async req=>{called.push([new URL(req.url).pathname,await req.text()]);return new Response('{}')}})}};
+for(const suffix of ['', '/sample','/next','/replay'])assert.equal((await swarmApiR121(new Request('https://test/api/swarm/autonomic/conception-resolution'+suffix,{method:'POST',body:'{}'}),env)).status,200);
+assert.deepEqual(called.map(x=>x[0]),['/conception-resolution','/conception-resolution/sample','/conception-resolution/next','/conception-resolution/replay']);
+assert.equal((await swarmApiR121(new Request('https://test/api/swarm/autonomic/conception-resolution'),env)).status,405);
+assert.equal((await swarmApiR121(new Request('https://test/api/swarm/autonomic/conception-resolution/unsafe',{method:'POST',body:'{}'}),env)).status,404);
+console.log('R1083 sample, target-relative next experiment, bounded API routing and replay tests pass');

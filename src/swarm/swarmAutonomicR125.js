@@ -1,4 +1,4 @@
-import {resolveSourceConceptionR1083,replaySourceConceptionR1083} from '../sourceConceptionR1083.mjs';
+import {resolveSourceConceptionR1083,replaySourceConceptionR1083,sampleSourceConceptionR1083,planSourceConceptionR1083,boundedConceptionBodyR1083} from '../sourceConceptionR1083.mjs';
 import {atomicContextR1082,atomicContextInverseR1082,atomicContextMoveR1082,atomicContextAxisR1082,atomicAdditiveInvestigationR1082} from '../system/phaseOrbitR1080.mjs';
 import {readOrbitEvidenceR1082} from '../system/orbitMissionR1081.mjs';
 import {inspectOrbitPixelR1082} from '../system/orbitEvidenceFrameR1082.mjs';
@@ -76,9 +76,10 @@ export class OmegaSwarmAutonomicCoordinator{
  async fetch(request){return request.method==='GET'||new URL(request.url).pathname==='/plan'?this.handle(request):this.lifecycle.run(async()=>{try{return await this.handle(request)}finally{if(await this.lifecycle.next(this))await this.lifecycle.arm(250)}})}
  async handle(request){const u=new URL(request.url),parts=u.pathname.split('/').filter(Boolean);if(parts[0]==='conception-resolution'){
  if(request.method!=='POST')return json({ok:false,code:'METHOD_NOT_ALLOWED'},405);
- if(parts.length!==1&&!(parts.length===2&&parts[1]==='replay'))return json({ok:false,code:'NOT_FOUND'},404);
- try{const raw=await request.text();if(raw.length>65536)throw Error('CONCEPTION_REQUEST_BUDGET');const body=JSON.parse(raw),reader=await sourceReader(this.env?.ASSETS);
- const result=parts.length===1?await resolveSourceConceptionR1083(reader,body):await replaySourceConceptionR1083(reader,body);
+ if(parts.length!==1&&!(parts.length===2&&['replay','sample','next'].includes(parts[1])))return json({ok:false,code:'NOT_FOUND'},404);
+ try{const raw=await boundedConceptionBodyR1083(request),body=JSON.parse(raw),reader=await sourceReader(this.env?.ASSETS);
+ const run=parts.length===1?resolveSourceConceptionR1083:({replay:replaySourceConceptionR1083,sample:sampleSourceConceptionR1083,next:planSourceConceptionR1083})[parts[1]];
+ const result=await run(reader,body);
  return json({ok:true,result});}catch(e){return json({ok:false,code:e.message},400);}
  }if(parts[0]==='atomic-contexts'){
  if(request.method!=='GET')return json({ok:false,code:'METHOD_NOT_ALLOWED'},405);
