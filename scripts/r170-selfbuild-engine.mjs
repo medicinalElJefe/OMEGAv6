@@ -1,4 +1,4 @@
-import {recoverCheckoutR1084} from './lib/r1084-checkout-recovery.mjs';
+import {recoverCheckoutR1084,observeCheckoutProductionR1084} from './lib/r1084-checkout-recovery.mjs';
 import fs from 'node:fs';
 import {evaluateSuccessorCycleR535} from '../src/system/selfBuildSuccessorAdmissionR535.js';
 import {verifySuccessorSourcesR542} from '../src/system/selfBuildSourceBytesProofR542.js';
@@ -43,9 +43,18 @@ if(REQUIRE_R503){
 function readResidualEvidence(){const p=process.env.OMEGA_R170_RESIDUAL_EVIDENCE_PATH;if(!p||!fs.existsSync(p))return null;return JSON.parse(fs.readFileSync(p,'utf8'))}
 function returnedAdaptiveRowR266(evidence){const s=String(evidence?.state||'').toUpperCase();if(!['HEALTHY','RESIDUALS_PRESENT','BLOCKED'].includes(s))return null;return{provenanceKind:'RETURNED_PROOF',outcomeScore:s==='HEALTHY'?1:s==='BLOCKED'?0:.5,residual:Number(evidence?.summary?.blocking||0)>0?1:Number(evidence?.summary?.review||0)>0?.5:0,recordedAt:new Date().toISOString(),sourceSchema:String(evidence?.schema||'RETURNED_RESIDUAL_EVIDENCE')}}
 
-const recovered=recoverCheckoutR1084(state);
-if(recovered.recoveryR1084.state==='HELD_SOURCE_RECOVERY'){emitProposal({status:'BLOCKED_BY_SOURCE_RECOVERY_R1084',generation:state.generation,recovery:recovered.recoveryR1084},true);process.exit(0)}
+let recovered=recoverCheckoutR1084(state);
+const pending=(state.receipts||[]).find(r=>r.capsuleId===state.currentCapsuleId&&['PROVED_PENDING_PR','SOURCE_PROMOTED_PENDING_PRODUCTION'].includes(r.status));
+if(pending&&recovered.recoveryR1084.issues.length===1&&recovered.recoveryR1084.issues[0]==='PRESENT_REQUIRES_SOURCE_REVIEW:'+state.currentCapsuleId){
+ const production=observeCheckoutProductionR1084(state);if(production)recovered=recoverCheckoutR1084(state,process.cwd(),production);
+}
+if(recovered.recoveryR1084.state==='HELD_SOURCE_RECOVERY'){
+ const waiting=state.currentCapsuleId&&recovered.recoveryR1084.issues.length===1&&recovered.recoveryR1084.issues[0]==='PRESENT_REQUIRES_SOURCE_REVIEW:'+state.currentCapsuleId;
+ emitProposal({status:waiting?'WAITING_FOR_GOVERNED_MERGE':'BLOCKED_BY_SOURCE_RECOVERY_R1084',generation:state.generation,capsuleId:state.currentCapsuleId,recovery:recovered.recoveryR1084},true);process.exit(0)
+}
 state.currentCapsuleId=recovered.currentCapsuleId;
+state.admittedSourceCapsules=recovered.admittedSourceCapsules;
+if(recovered.sourceRecoveryReceiptsR1084)state.sourceRecoveryReceiptsR1084=recovered.sourceRecoveryReceiptsR1084;
 const recoveryR1084=recovered.recoveryR1084;
 if(!state.active){emitProposal({status:'IDLE',reason:'state inactive'});process.exit(0)}
 if((state.admittedSourceCapsules||[]).length>=Number(state.maxAutonomousGenerations||0)){

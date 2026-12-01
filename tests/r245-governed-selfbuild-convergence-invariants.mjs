@@ -137,3 +137,16 @@ assert.equal(auditSelfBuildRecoveryR1084(state,new Map()).state,'HELD_SOURCE_REC
 const os=await import('node:os'),path=await import('node:path');const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'omega-r1084-'));
 try{const c=state.roadmap[0],target=path.join(tmp,c.target);fs.mkdirSync(path.dirname(target),{recursive:true});const donor=path.join(tmp,'donor.ts');fs.writeFileSync(donor,capsuleBodyR245(c.id));if(process.platform!=='win32'){fs.symlinkSync(donor,target);assert.equal(recoverCheckoutR1084(state,tmp).recoveryR1084.rows.find(r=>r.id===c.id).status,'UNAVAILABLE')}}finally{fs.rmSync(tmp,{recursive:true,force:true})}
 console.log('R1084 exact current source recovery, dependency ordering, historical admission conservation, drift/missing/symlink refusal PASS');
+
+const pendingState={...initial,generation:1,currentCapsuleId:'SG001',receipts:[{capsuleId:'SG001',target:state.roadmap[0].target,status:'PROVED_PENDING_PR',generation:1,baseSha:'a'.repeat(40),residualGate:'PASS',canonicalAdmission:false,tests:{build:true}}]};
+const partial=new Map(none);partial.set(state.roadmap[0].target,actual.get(state.roadmap[0].target));
+const proof={source:'CANONICAL_CI_CURRENT_MAIN',headSha:'b'.repeat(40),runId:123,event:'push'};
+const recoveredPending=reconcileSelfBuildRecoveryR1084(pendingState,partial,proof);
+assert.deepEqual(recoveredPending.admittedSourceCapsules,['SG001']);
+assert.equal(recoveredPending.currentCapsuleId,null);
+assert.deepEqual(recoveredPending.receipts,pendingState.receipts);
+assert.equal(recoveredPending.sourceRecoveryReceiptsR1084[0].productionRunId,123);
+assert.equal(reconcileSelfBuildRecoveryR1084(pendingState,partial).recoveryR1084.state,'HELD_SOURCE_RECOVERY');
+const invalidPending=structuredClone(pendingState);invalidPending.receipts[0].tests={};
+assert.equal(reconcileSelfBuildRecoveryR1084(invalidPending,partial,proof).recoveryR1084.state,'HELD_SOURCE_RECOVERY');
+assert.equal(reconcileSelfBuildRecoveryR1084(pendingState,partial,{...proof,event:'pull_request'}).recoveryR1084.state,'HELD_SOURCE_RECOVERY');

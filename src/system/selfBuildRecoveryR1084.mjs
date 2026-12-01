@@ -46,8 +46,24 @@ export function auditSelfBuildRecoveryR1084(state,observations){
  const ready=rows.filter(r=>r.disposition==='MISSING_READY_FOR_EXISTING_GENERATOR').map(r=>r.id);
  return {schema:R1084_RECOVERY_SCHEMA,state:issues.length?'HELD_SOURCE_RECOVERY':'SOURCE_CONTINUITY_CHECKED',issues:[...new Set(issues)],rows,ready,dependencyOrder:order,effectiveAdmitted:[...effective],historicalAdmissions:[...historical],canonicalAdmission:false,productionAdmission:false,sourceMutationAuthorized:false};
 }
-export function reconcileSelfBuildRecoveryR1084(state,observations){
- const next=structuredClone(state),recovery=auditSelfBuildRecoveryR1084(state,observations);
+export function verifiedRecoveryReceiptR1084(state,id){
+ const capsule=state.roadmap.find(c=>c.id===id);
+ return (state.receipts||[]).find(r=>r.capsuleId===id&&r.target===capsule?.target&&['PROVED_PENDING_PR','SOURCE_PROMOTED_PENDING_PRODUCTION'].includes(r.status)&&r.residualGate==='PASS'&&r.canonicalAdmission===false&&/^[a-f0-9]{40}$/.test(String(r.baseSha))&&Number.isSafeInteger(r.generation)&&r.generation===state.generation&&r.tests&&Object.keys(r.tests).length>0&&Object.values(r.tests).every(v=>v===true))||null;
+}
+export function reconcileSelfBuildRecoveryR1084(state,observations,production=null){
+ const next=structuredClone(state);
+ let recovery=auditSelfBuildRecoveryR1084(next,observations);
+ // Production observations are obtained by trusted host adapters; a caller-supplied
+ // object alone is not independent proof. Only the pending current receipt may
+ // acquire source-continuity scheduling credit, never canonical admission.
+ const id=next.currentCapsuleId,receipt=id&&verifiedRecoveryReceiptR1084(next,id);
+ const row=recovery.rows.find(r=>r.id===id);
+ const validProduction=production?.source==='CANONICAL_CI_CURRENT_MAIN'&&/^[a-f0-9]{40}$/.test(String(production.headSha))&&Number.isSafeInteger(production.runId)&&production.runId>0&&['push','workflow_dispatch'].includes(production.event);
+ if(receipt&&validProduction&&row?.status==='EXACT'&&row.missingDependencies.length===0&&!next.admittedSourceCapsules.includes(id)&&recovery.issues.every(x=>x==='PRESENT_REQUIRES_SOURCE_REVIEW:'+id)){
+  next.admittedSourceCapsules.push(id);
+  next.sourceRecoveryReceiptsR1084=[...(next.sourceRecoveryReceiptsR1084||[]),{capsuleId:id,sourceSha256:row.observedSha256,productionHead:production.headSha,productionRunId:production.runId,authority:'CURRENT_SOURCE_CONTINUITY_NOT_CANDIDATE_MERGE_IDENTITY',canonicalAdmission:false}].slice(-64);
+  recovery=auditSelfBuildRecoveryR1084(next,observations);
+ }
  // Historical receipts and admissions are never promoted or erased by a file observation.
  // Clear a stale pointer only if already admitted AND source/dependencies are recovered.
  if(recovery.state==='SOURCE_CONTINUITY_CHECKED'&&recovery.effectiveAdmitted.includes(next.currentCapsuleId))next.currentCapsuleId=null;

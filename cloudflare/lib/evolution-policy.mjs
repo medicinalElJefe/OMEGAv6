@@ -42,7 +42,7 @@ export function deriveResidualGate(evidence,stateOrPolicy={}){
   return deriveResidualGateR245(graph,policy);
 }
 
-export function reconcileObservedSource(state,observations){return reconcileSelfBuildRecoveryR1084(state,observations)}
+export function reconcileObservedSource(state,observations,production=null){return reconcileSelfBuildRecoveryR1084(state,observations,production)}
 
 export function decideCycle({currentMainSha,productionProofGreen,state,candidates,evidence,repairTarget=null,backlogTarget=null}){
   if(!productionProofGreen)return{action:'OBSERVE_ONLY',reason:'exact current main lacks green canonical production proof'};
