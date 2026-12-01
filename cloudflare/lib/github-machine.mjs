@@ -278,7 +278,7 @@ async function ensureNoCompetingCandidate(token,repo,state,mainSha){
 async function proposeR314AiCycle({inspection,token,repo,ai,model}){
   const{mainSha,state,decision,r314}=inspection;const target=decision.repairTarget;
   if(!target?.targetable)return{...inspection,mutation:'NONE',reason:'R314 repair target is not targetable'};
-  const contextSource=exactMainSourceR1085(token,repo,mainSha),contextFiles=[];for(const path of target.paths){const file=await contextSource.read(path);if(!file)throw Error('R1085_REPAIR_SOURCE_MISSING:'+path);contextFiles.push(file)}
+  const contextSource=exactMainSourceR1085(token,repo,mainSha),contextFiles=[];for(const path of target.paths){const file=await contextSource.read(path);if(!file||file.sourceHead!==mainSha)throw Error('R1085_REPAIR_SOURCE_MISSING_OR_WRONG_HEAD:'+path);contextFiles.push(file)}
   const stage={id:'CLOUD-01-R314-AI-REPAIR',baseSha:mainSha,residualFingerprint:r314.residualState.vector.fingerprint,repairId:target.repairId,paths:target.paths,calculusWorkerPacket:inspection.workerContextR503?.packet||null};
   const repair=await proposeAiRepairR314({ai,model:model||R314_AI_REPAIR_MODEL_DEFAULT,residual:target.residual,stage,contextFiles});
   if(!repair.ok)return{...inspection,mutation:'NONE',reason:repair.state,repair:{state:repair.state,reasons:repair.reasons||repair.validation?.reasons||[],attempts:repair.attempts||[],rejectionHistory:repair.rejectionHistory||[],reformulated:repair.reformulated===true}};
@@ -384,7 +384,7 @@ async function proposeR388BacklogCycle({inspection,token,repo,ai,model}){
   let chosen=null,lastRepair=null,lastItem=null;
   for(const target of targets){
     const item=target.item;lastItem=item;
-    const contextSource=exactMainSourceR1085(token,repo,mainSha),contextFiles=[];for(const path of target.paths){const file=await contextSource.read(path);if(!file)throw Error('R1085_REPAIR_SOURCE_MISSING:'+path);contextFiles.push(file)}
+    const contextSource=exactMainSourceR1085(token,repo,mainSha),contextFiles=[];for(const path of target.paths){const file=await contextSource.read(path);if(!file||file.sourceHead!==mainSha)throw Error('R1085_REPAIR_SOURCE_MISSING_OR_WRONG_HEAD:'+path);contextFiles.push(file)}
     const stage={id:'CLOUD-01-R388-CONVERGENCE-BUILD',baseSha:mainSha,itemId:item.id,section:item.section,paths:target.paths,externalProofRequired:item.externalProofRequired===true,semanticAcceptanceContract:item.acceptanceContract||null,calculusWorkerPacket:inspection.workerContextR503?.packet||null};
     const repair=await proposeAiRepairR314({ai,model:model||R314_AI_REPAIR_MODEL_DEFAULT,residual:target.residual,stage,contextFiles});
     lastRepair=repair;
