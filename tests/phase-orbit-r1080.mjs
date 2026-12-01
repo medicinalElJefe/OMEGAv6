@@ -104,3 +104,15 @@ const plan=atomicAdditiveInvestigationR1082();assert.equal(plan.length,13);asser
 for(const args of [[0,0],[37,0],[1,-1],[1,20736]])assert.throws(()=>atomicContextR1082(...args));
 assert.throws(()=>atomicContextInverseR1082(746496));
 console.log('Portable digest parity and independent atomic context address/axis/availability tests PASS');
+
+const atomicStoreSize=orbitStore.size;
+const atomicRead=async query=>{const r=await call('/atomic-contexts?'+query);assert.equal(r.status,200);return (await r.json()).point};
+assert.deepEqual(await atomicRead('element=1&context=0'),atomicContextR1082(1,0));
+assert.deepEqual(await atomicRead('address=746495'),atomicContextInverseR1082(746495));
+assert.deepEqual(await atomicRead('element=6&context=0&step=-37'),atomicContextMoveR1082(6,0,-37));
+assert.deepEqual(await atomicRead('element=1&context=11&axis=3&step=1'),atomicContextAxisR1082(1,11,3,1));
+const investigation=await call('/atomic-contexts/investigation');assert.equal(investigation.status,200);
+assert.deepEqual((await investigation.json()).plan,atomicAdditiveInvestigationR1082());
+for(const q of ['element=1','element=1&context=0&context=1','address=0&element=1','element=1&context=0&axis=4&step=1','element=0&context=0','address=746496','element=1&context=0&axis=1','address=0&other=1','address=01'])assert.equal((await call('/atomic-contexts?'+q)).status,400);
+assert.equal(orbitStore.size,atomicStoreSize);
+console.log('R1082 read-only internal atomic context, axis traversal, bounded investigation and refusal PASS');
