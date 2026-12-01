@@ -27,3 +27,20 @@ await assert.rejects(recovered.executeOrbitChunk('fixture',{...spec,start:12}),/
 const bad=structuredClone(second);bad.events[0].activation=1;await assert.rejects(verifyOrbitChunk(bad,first),/REPLAY/);
 await assert.rejects(executeOrbitChunk({...spec,count:257}),/BUDGET/);
 console.log('R1080 durable serialized chunk, restart continuation, memory and replay negative controls PASS');
+
+const {OmegaSwarmAutonomicCoordinator}=await import('../src/swarm/swarmAutonomicR125.js');
+const orbitStore=new Map(),orbitStorage={get:async k=>structuredClone(orbitStore.get(k)),put:async(k,v)=>{if(typeof k==='string')orbitStore.set(k,structuredClone(v));else for(const [a,b] of Object.entries(k))orbitStore.set(a,structuredClone(b))}};
+let coordinator=new OmegaSwarmAutonomicCoordinator({storage:orbitStorage},{});
+const call=(path,body)=>coordinator.fetch(new Request('https://internal'+path,body===undefined?{}:{method:'POST',body:JSON.stringify(body)}));
+const input={id:'r1081',ranges:[{orbit:37,phaseClass:0,start:0,count:257},{orbit:37,phaseClass:1,start:0,count:2}]};
+assert.equal((await call('/orbit-missions',input)).status,202);
+assert.equal((await call('/orbit-missions',{...input,ranges:[input.ranges[0],input.ranges[0]]})).status,400);
+let tick=await (await call('/orbit-missions/r1081/tick',{expectedHead:null})).json();assert.equal(tick.ok,true);assert.equal(tick.receipt.shard.count,'256');
+coordinator=new OmegaSwarmAutonomicCoordinator({storage:orbitStorage},{});
+assert.equal((await call('/orbit-missions/r1081/tick',{expectedHead:null})).status,400);
+tick=await (await call('/orbit-missions/r1081/tick',{expectedHead:tick.receipt.sha256})).json();assert.equal(tick.receipt.shard.start,'256');
+tick=await (await call('/orbit-missions/r1081/tick',{expectedHead:null})).json();assert.equal(tick.mission.status,'COMPLETE');
+const status=await (await call('/orbit-missions/r1081')).json();assert.deepEqual(status.coverage,{total:259,completed:259,pending:0,failed:0,overlap:0});
+const key='orbit-mission-r1081:r1081:receipt:0:0';const corrupted=orbitStore.get(key);corrupted.finalActivation=1;orbitStore.set(key,corrupted);
+assert.equal((await call('/orbit-missions/r1081')).status,400);
+console.log('R1081 coordinator admission, stale checkpoint refusal, restart, separate receipt storage and coverage PASS');
