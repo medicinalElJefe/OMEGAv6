@@ -41,6 +41,78 @@ assert.equal((await call('/orbit-missions/r1081/tick',{expectedHead:null})).stat
 tick=await (await call('/orbit-missions/r1081/tick',{expectedHead:tick.receipt.sha256})).json();assert.equal(tick.receipt.shard.start,'256');
 tick=await (await call('/orbit-missions/r1081/tick',{expectedHead:null})).json();assert.equal(tick.mission.status,'COMPLETE');
 const status=await (await call('/orbit-missions/r1081')).json();assert.deepEqual(status.coverage,{total:259,completed:259,pending:0,failed:0,overlap:0});
+const evidencePath='/orbit-missions/r1081/evidence?range=0&chunk=1';
+const evidenceResponse=await call(evidencePath);assert.equal(evidenceResponse.status,200);
+const {evidence}=await evidenceResponse.json();assert.equal(evidence.receipt.shard.start,'256');assert.equal(evidence.receipt.predecessor,evidence.previous.sha256);
+const framePath='/orbit-missions/r1081/frame?range=0&chunk=0&view=';
+const pixelPath='/orbit-missions/r1081/pixel?range=0&chunk=0&view=';
+for(const view of ['SPHERE','DODECAHEDRON','TESSELLATION','SPIRAL','VECTOR']){
+ const response=await call(framePath+view);assert.equal(response.status,200);
+ const {render}=await response.json();const {frame}=render;assert.equal(frame.points.length,256);assert.equal(frame.view,view);
+ assert.equal(frame.receiptSha256,orbitStore.get('orbit-mission-r1081:r1081:receipt:0:0').sha256);
+ assert.equal((render.svg.match(/data-event=/g)||[]).length,256);assert.match(render.renderSha256,/^[a-f0-9]{64}$/);
+ for(const p of frame.points){assert.ok(Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>=0&&p.x<600&&p.y>=0&&p.y<600);assert.ok(render.svg.includes(p.eventSha256))}
+ const p=frame.points[37],hitResponse=await call(pixelPath+view+'&x='+p.x+'&y='+p.y);assert.equal(hitResponse.status,200);
+ const {pixel}=await hitResponse.json();assert.equal(pixel.frameSha256,frame.frameSha256);
+ const expected=frame.points.filter(q=>(q.x-p.x)**2+(q.y-p.y)**2<=16).map(q=>q.eventSha256);
+ assert.deepEqual(pixel.hits.map(q=>q.eventSha256),expected);
+ const hit=pixel.hits.find(q=>q.eventSha256===p.eventSha256);assert.equal(hit.inverse.tick,p.tick);assert.equal(hit.inverse.orbit,p.orbit);assert.equal(hit.inverse.outer,p.outer);assert.equal(hit.inverse.inner,p.inner);
+}
+assert.equal((await call(framePath+'UNKNOWN')).status,400);
+assert.equal((await call('/orbit-missions/r1081/evidence?range=0&chunk=2')).status,400);
+assert.equal((await call(pixelPath+'SPHERE&x=600&y=0')).status,400);
+assert.equal((await call('/orbit-missions/r1081/frame?range=0')).status,400);
+console.log('R1082 retained execution evidence, all five intrinsic projections, exact mark inspection and missing-source refusal PASS');
 const key='orbit-mission-r1081:r1081:receipt:0:0';const corrupted=orbitStore.get(key);corrupted.finalActivation=1;orbitStore.set(key,corrupted);
 assert.equal((await call('/orbit-missions/r1081')).status,400);
 console.log('R1081 coordinator admission, stale checkpoint refusal, restart, separate receipt storage and coverage PASS');
+
+assert.equal((await call(evidencePath)).status,400);
+assert.equal((await call(framePath+'SPHERE')).status,400);
+
+const {hashText,hashBytes}=await import('../src/system/portableSha256.mjs');
+const {createHash}=await import('node:crypto');
+const {sha256R654}=await import('../src/continuity/provenFrameR654.js');
+for(const value of ['', 'abc','Ω atomic 複合 🧪',...Array.from({length:130},(_,n)=>'a'.repeat(n))]){
+ assert.equal(hashText(value),createHash('sha256').update(value).digest('hex'));
+ assert.equal(hashBytes(new TextEncoder().encode(value)),hashText(value));
+ assert.equal(sha256R654(value),createHash('sha256').update(JSON.stringify(value)).digest('hex'));
+}
+assert.equal(sha256R654({b:2,a:1}),createHash('sha256').update('{"a":1,"b":2}').digest('hex'));
+const {atomicContextR1082,atomicContextInverseR1082,atomicContextMoveR1082,atomicContextAxisR1082,atomicAdditiveInvestigationR1082}=await import('../src/system/phaseOrbitR1080.mjs');
+let archived=0;const classes=new Uint32Array(36);
+for(let i=0;i<746496;i++){
+ const a=atomicContextInverseR1082(i);
+ assert.equal(atomicContextR1082(a.element,a.context).address,i);
+ classes[a.orbitClass]++;
+ if(a.recordAvailability==='ARCHIVED_MODEL_ADDRESS')archived++;
+}
+assert.equal(archived,20736);assert(classes.every(n=>n===20736));
+for(const k of [37,-37,73,-73]){
+ let p=atomicContextR1082(6,0);const seen=new Set();
+ for(let i=0;i<20736;i++){seen.add(p.context);p=atomicContextMoveR1082(p.element,p.context,k);assert.equal(p.element,6)}
+ assert.equal(seen.size,20736);assert.equal(p.context,0)
+}
+for(let axis=0;axis<4;axis++){
+ const names=['domain','shell','phase','lens'];
+ for(const r of [0,11,143,1727,20735]){
+ const a=atomicContextR1082(1,r),b=atomicContextAxisR1082(1,r,axis,1);
+ for(let i=0;i<4;i++)assert.equal(b[names[i]],i===axis?a[names[i]]%12+1:a[names[i]]);
+ assert.deepEqual(atomicContextAxisR1082(1,b.context,axis,-1),a);
+ }}
+const plan=atomicAdditiveInvestigationR1082();assert.equal(plan.length,13);assert(plan.every(p=>p.proposed.recordAvailability==='UNCOMPUTED'&&p.reference.recordAvailability==='ARCHIVED_MODEL_ADDRESS'));
+for(const args of [[0,0],[37,0],[1,-1],[1,20736]])assert.throws(()=>atomicContextR1082(...args));
+assert.throws(()=>atomicContextInverseR1082(746496));
+console.log('Portable digest parity and independent atomic context address/axis/availability tests PASS');
+
+const atomicStoreSize=orbitStore.size;
+const atomicRead=async query=>{const r=await call('/atomic-contexts?'+query);assert.equal(r.status,200);return (await r.json()).point};
+assert.deepEqual(await atomicRead('element=1&context=0'),atomicContextR1082(1,0));
+assert.deepEqual(await atomicRead('address=746495'),atomicContextInverseR1082(746495));
+assert.deepEqual(await atomicRead('element=6&context=0&step=-37'),atomicContextMoveR1082(6,0,-37));
+assert.deepEqual(await atomicRead('element=1&context=11&axis=3&step=1'),atomicContextAxisR1082(1,11,3,1));
+const investigation=await call('/atomic-contexts/investigation');assert.equal(investigation.status,200);
+assert.deepEqual((await investigation.json()).plan,atomicAdditiveInvestigationR1082());
+for(const q of ['element=1','element=1&context=0&context=1','address=0&element=1','element=1&context=0&axis=4&step=1','element=0&context=0','address=746496','element=1&context=0&axis=1','address=0&other=1','address=01'])assert.equal((await call('/atomic-contexts?'+q)).status,400);
+assert.equal(orbitStore.size,atomicStoreSize);
+console.log('R1082 read-only internal atomic context, axis traversal, bounded investigation and refusal PASS');

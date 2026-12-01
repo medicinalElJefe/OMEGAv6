@@ -55,3 +55,14 @@ export async function tickOrbitMission(storage,id,expectedHead){
  const ranges=m.ranges.map((v,j)=>j===i?next:v),updated={...m,ranges,status:ranges.every(v=>v.status==='COMPLETE')?'COMPLETE':'RUNNING'};
  await storage.put({[recordKey(id)]:updated,[receiptKey(id,r.id,r.chunks)]:receipt});return {mission:updated,receipt};
 }
+
+// Inspect retained execution only; never synthesize absent returns.
+export async function readOrbitEvidenceR1082(storage,id,rangeId,chunkIndex){
+ const {mission}=await inspectOrbitMission(storage,id);
+ const r=mission.ranges.find(x=>x.id===rangeId);
+ if(!r||!Number.isSafeInteger(chunkIndex)||chunkIndex<0||chunkIndex>=r.chunks)throw Error('ORBIT_RECEIPT_NOT_FOUND');
+ const receipt=await storage.get(receiptKey(id,rangeId,chunkIndex));
+ const previous=chunkIndex===0?null:await storage.get(receiptKey(id,rangeId,chunkIndex-1));
+ await verifyOrbitChunk(receipt,previous);
+ return {schema:'OMEGA_ORBIT_EVIDENCE_R1082',missionId:id,planSha256:mission.planSha256,rangeId,chunkIndex,receipt,previous,canonicalMutation:false};
+}
