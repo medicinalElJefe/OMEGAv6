@@ -7,7 +7,7 @@ import {defaultComputeObserverR845} from '../src7/workspaces/omegaComputeRouterR
 const make=()=>new Float32Array(20736);
 const field={count:20736,C:make(),Phi:make(),q:make(),Lambda:make(),scar:make(),evidence:make(),continuityGate:make(),forecast:make(),motionDrive:make(),routeNext:new Uint32Array(20736)} as Mandala20736Field;
 test('executor routes are a conservative subset of inherited capability registry',()=>{
- assert.equal(OMEGA_EXECUTOR_COVERAGE_R846.engines,2);
+ assert.equal(OMEGA_EXECUTOR_COVERAGE_R846.engines,3);
  assert.ok(OMEGA_EXECUTOR_COVERAGE_R846.boundRoutes<OMEGA7_CAPABILITIES.length);
  assert.equal(resolveExecutorR846('MODEL_FIELD','Atlas').available,true);
  assert.equal(resolveExecutorR846('OBSERVER_MOTION','Atlas').available,false);

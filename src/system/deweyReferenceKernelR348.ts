@@ -150,3 +150,6 @@ export function executeDeweyReferenceKernelR348(packet?:DeweyKernelPacketR348|nu
   sourceSha256:DEWEY_REFERENCE_SOURCE_SHA256_R348,truthClass:'DERIVED_MODEL',
   boundary:'B6 is executed only after explicit validation and an externally selected admissible parent. Gravity-motion address is diagnostic and does not promote B7 or physical dimensionality.'};
 }
+
+// Independent exact address transform, not a fitted B3/B4 physical inference.
+export {applyPressure as executeDeweyStructuralDynamic} from './structuralDynamicRelativity.mjs';

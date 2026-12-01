@@ -39,3 +39,7 @@ for(const token of ['data-r723-query','data-r723-search','data-r723-result','dat
 assert.ok(host.includes('<MemoryRecallR723 onAddress={commit}/>'),'R723 Memory workspace integration missing');
 assert.ok(browser.includes('R723 verified recall'),'R723 browser proof missing');
 console.log('R723 verified source recall, ranking, inspection, refusal and OMEGA7 UI contract PASS');
+
+const weightedRecall=await queryVerifiedMemoryR723(rows,'sonoran motion',12,{visits:[{address:'42',weight:1000000}],gain:1000000});
+assert.equal(weightedRecall.results[0].id,first.id);assert.equal(weightedRecall.total,result.total);assert.equal(weightedRecall.verifiedCount,3);
+assert.deepEqual((await queryVerifiedMemoryR723(rows,'sonoran motion',12,{visits:[{address:'42',weight:1000000}],gain:0})).results.map(x=>x.id),result.results.map(x=>x.id));

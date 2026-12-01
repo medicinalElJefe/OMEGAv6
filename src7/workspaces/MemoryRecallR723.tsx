@@ -1,5 +1,6 @@
 import {useEffect,useState,type FormEvent} from 'react';
 import {MEMORY_KEY_R722} from '../../src/portableMemoryRecoveryR722.mjs';
+import {verifyStructuralDynamic} from '../../src/system/structuralDynamicRelativity.mjs';
 import {queryVerifiedMemoryR723,inspectVerifiedMemoryR723} from '../../src/verifiedMemoryRecallR723.mjs';
 
 type Hit={id:string;at:number;address:number;stateId:number;note:string;decision:string;sha256:string;matchedFields:string[];score:number};
@@ -18,6 +19,8 @@ export function MemoryRecallR723({onAddress}:{onAddress:(address:number)=>void})
  const [selected,setSelected]=useState<Snapshot|null>(null);
  const [error,setError]=useState('');
  const [status,setStatus]=useState('');
+ const [priority,setPriority]=useState<any>(null),[gain,setGain]=useState(500000);
+ const readPriority=async(file:File)=>{setPriority(null);setResult(null);try{if(file.size>1048576)throw Error('Visitation ledger exceeds bound');const v=await verifyStructuralDynamic(JSON.parse(await file.text()));const s=v.states.find((x:any)=>x.entity===v.config.entity);if(!s||s.structure.innerDepth!==4)throw Error('Select a verified 20,736-address entity ledger.');setPriority({visits:s.memory.visits,sha256:v.sha256});setStatus('Verified formal visitation priority selected. Search remains source-matched.')}catch(e){setError(String(e))}};
  useEffect(()=>{
   const invalidate=()=>{setResult(null);setSelected(null);setStatus('Memory changed; run verified recall again.');setError('')};
   window.addEventListener('omega-r722-memory-updated',invalidate);
@@ -27,7 +30,7 @@ export function MemoryRecallR723({onAddress}:{onAddress:(address:number)=>void})
  const fail=(e:unknown)=>{setResult(null);setSelected(null);setStatus('');setError(e instanceof Error?e.message:'R723 recall refused')};
  const search=async()=>{
   setResult(null);setSelected(null);setStatus('');setError('');
-  try{const next=await queryVerifiedMemoryR723(readRows(),query);setResult(next);setStatus(next.total+' matching verified local snapshot(s).')}
+  try{const next=await queryVerifiedMemoryR723(readRows(),query,12,priority?{visits:priority.visits,gain}:null);setResult(next);setStatus(next.total+' matching verified local snapshot(s).')}
   catch(e){fail(e)}
  };
  const inspect=async(hit:Hit)=>{
@@ -49,6 +52,7 @@ export function MemoryRecallR723({onAddress}:{onAddress:(address:number)=>void})
    <input data-r723-query aria-label='Memory recall query' value={query} maxLength={160} onChange={event=>setQuery(event.target.value)} placeholder='Search a note, decision or state' style={{flex:'1 1 180px',minWidth:0}}/>
    <button data-r723-search type='submit'>Verify and search memory</button>
   </form>
+  <details><summary>Experimental memory priority</summary><p>Weight only existing verified matching records using a local formal visitation ledger. No new matches or evidence are invented.</p><input type='file' aria-label='Memory visitation ledger' accept='.json' onChange={e=>{const file=e.target.files?.[0];if(file)void readPriority(file);e.target.value=''}}/><label>Gain <input type='range' min={0} max={1000000} step={10000} value={gain} onChange={e=>{setGain(Number(e.target.value));setResult(null)}}/>{gain/1000000}</label><button onClick={()=>{setPriority(null);setResult(null)}}>Baseline memory ranking</button>{priority&&<small>Ledger {priority.sha256}</small>}</details>
   {error&&<p data-r723-error role='alert'>REFUSED: {error}</p>}
   {status&&<p data-r723-status role='status'>{status}</p>}
   {result&&<div data-r723-results>

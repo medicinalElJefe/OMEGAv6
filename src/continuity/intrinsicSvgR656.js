@@ -15,3 +15,8 @@ export function renderIntrinsicSvgR656(input,options={}){
  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+manifest.width+' '+manifest.height+'" role="img" aria-label="OMEGA computed continuity field">'+'<desc>Address-grid projection of computed canonical state. Not physical-space imagery. Projection SHA256: '+manifest.projectionSha256+'</desc>'+cells+'</svg>';
  return {schema:'OMEGA_INTRINSIC_SVG_R656',truthClass:'LOCAL_COMPUTED_STATE_RENDER',svg,manifest,sourceProjectionSha256:manifest.projectionSha256,renderLaw:{red:'0.5 burden + 0.5 asymmetry',green:'0.6 continuity + 0.4 projected stability',blue:'0.5 contradiction + 0.5 scar',coordinateLaw:'index mapped to address-grid row and column'}};
 }
+
+import {projectStructuralDynamicFieldR655} from './intrinsicFieldR655.js';
+import {structuralDynamicSvg} from '../system/structuralDynamicFrame.mjs';
+import {sha256R654} from './provenFrameR654.js';
+export function renderStructuralDynamicIntrinsicR656(options={}){const projection=projectStructuralDynamicFieldR655(options),svg=structuralDynamicSvg(projection.frame);return {schema:'OMEGA_SDR_INTRINSIC_RENDER_V1',projection,svg,renderSha256:sha256R654(svg),canonicalMutation:false,truthClass:projection.truthClass};}

@@ -1,5 +1,6 @@
 // R723: deterministic, source-bound recall of verified R28 browser-local snapshots.
 // This is not model-generated memory, a signature, or CanonState admission.
+import {rankVisitation} from './system/structuralDynamicRelativity.mjs';
 import {verifyMemoryRowsR722} from './portableMemoryRecoveryR722.mjs';
 
 export const MEMORY_RECALL_SCHEMA_R723='OMEGA_VERIFIED_LOCAL_RECALL_R723_V1';
@@ -8,7 +9,7 @@ const terms=value=>normalize(value).match(/[\p{L}\p{N}]+/gu)||[];
 const FIELDS=['note','decision','stateId','address','sha256'];
 const WEIGHTS={note:5,decision:3,stateId:4,address:4,sha256:1};
 
-export async function queryVerifiedMemoryR723(rows,query,limit=12){
+export async function queryVerifiedMemoryR723(rows,query,limit=12,priority=null){
  // Verify the entire persisted collection before returning even one hit.
  await verifyMemoryRowsR722(rows);
  if(typeof query!=='string'||query.length>160)throw Error('R723 query length refused');
@@ -27,8 +28,9 @@ export async function queryVerifiedMemoryR723(rows,query,limit=12){
    note:row.note,decision:row.decision,sha256:row.sha256,matchedFields,score});
  }
  matches.sort((a,b)=>b.score-a.score||b.at-a.at||a.id.localeCompare(b.id));
+ const ranked=priority?rankVisitation(matches,priority.visits,{gain:priority.gain}):matches;
  return {schema:MEMORY_RECALL_SCHEMA_R723,query:query.trim(),total:matches.length,
-  results:matches.slice(0,limit),verifiedCount:rows.length,
+  results:ranked.slice(0,limit),verifiedCount:rows.length,
   truthClass:'VERIFIED_BROWSER_LOCAL_SNAPSHOT_RETRIEVAL_ONLY'};
 }
 

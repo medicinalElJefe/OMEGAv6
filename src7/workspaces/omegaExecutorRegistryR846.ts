@@ -4,7 +4,8 @@ import type {Mandala20736Field} from '../../src/mandala20736Runtime';
 /** R846 maps real local executors to existing route authority without implying all 44 routes execute. */
 export const OMEGA_EXECUTOR_ROUTES_R846=Object.freeze([
  {engine:'MODEL_FIELD',routes:['Atlas','Convergence','Traversal']},
- {engine:'OBSERVER_MOTION',routes:['Immersive Traversal','Matter Traversal','Extreme Traversal']}
+ {engine:'OBSERVER_MOTION',routes:['Immersive Traversal','Matter Traversal','Extreme Traversal']},
+ {engine:'STRUCTURAL_DYNAMIC',routes:['Relativity','Atlas']}
 ] as const);
 export type ExecutorAdmissionR846={engine:string;route:string;available:boolean;capabilityId:string|null;reason:string};
 export function resolveExecutorR846(engine:string,route:string):ExecutorAdmissionR846{
