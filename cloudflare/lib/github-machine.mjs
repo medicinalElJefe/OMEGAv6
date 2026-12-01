@@ -1,3 +1,4 @@
+import {R1084_TARGETS} from '../../src/system/selfBuildRecoveryR1084.mjs';
 import {AUTHORITY_BOUNDARIES,MACHINE_ID,decideCycle,reconcileObservedSource} from './evolution-policy.mjs';
 import {capsuleBody} from './generated-capsules.mjs';
 import {buildCloudResidualStateR314} from './r314-residual-adapter.mjs';
@@ -99,9 +100,31 @@ async function collectCandidates(token,repo,policy){
 }
 
 async function reconcileMainState(token,repo,mainSha,state){
-  const presentTargets=new Set();
-  for(const capsule of state.roadmap||[])if(await repoPathExists(token,repo,capsule.target,mainSha))presentTargets.add(capsule.target);
-  return reconcileObservedSource(state,presentTargets);
+  const observations=new Map(),treeCache=new Map();
+  // Walk the immutable Git tree, not Contents API path-presence (which may dereference symlinks).
+  const commit=await gh(token,`/repos/${repo}/git/commits/${mainSha}`);
+  async function tree(sha){
+   if(!/^[a-f0-9]{40}$/.test(String(sha)))throw Error('R1084 invalid tree SHA');
+   if(!treeCache.has(sha))treeCache.set(sha,await gh(token,`/repos/${repo}/git/trees/${sha}`));
+   const t=treeCache.get(sha);if(t?.truncated||!Array.isArray(t?.tree))throw Error('R1084 incomplete tree');return t.tree;
+  }
+  for(const capsule of state.roadmap||[]){
+   if(!Object.hasOwn(R1084_TARGETS,capsule?.id)||R1084_TARGETS[capsule.id]!==capsule.target)continue;
+   try{
+    const parts=capsule.target.split('/');let sha=commit.tree.sha,entry=null;
+    for(let i=0;i<parts.length;i++){
+     entry=(await tree(sha)).find(x=>x.path===parts[i]);
+     if(!entry)break;
+     if(i<parts.length-1){if(entry.type!=='tree'||entry.mode!=='040000')throw Error('R1084 non-directory');sha=entry.sha}
+     else if(entry.type!=='blob'||entry.mode!=='100644')throw Error('R1084 non-regular source');
+    }
+    if(!entry){observations.set(capsule.target,{status:'MISSING'});continue}
+    const file=await getRepoTextFile(token,repo,capsule.target,mainSha);
+    if(file.sha!==entry.sha||await gitBlobShaR430(file.text)!==entry.sha)throw Error('R1084 byte identity mismatch');
+    observations.set(capsule.target,{status:'READ',text:file.text});
+   }catch{observations.set(capsule.target,{status:'UNAVAILABLE'})}
+  }
+  return reconcileObservedSource(state,observations);
 }
 
 export function canonicalAdvancedItemIdsR465(state={}){

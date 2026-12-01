@@ -110,3 +110,30 @@ assert.equal(state.residualPolicy.canonicalMutation,false);
 assert.equal(state.residualPolicy.canonicalAdmission,false);
 
 console.log('R245/R266.3 GOVERNED SELF-BUILD CONVERGENCE PASS · Wrangler root tool workspace remains transient · one R164 residual policy · one R240/R243 candidate selection law · one deterministic SG001–SG005 generator · one R170/CLOUD-01 open-candidate fence · R125/R141/R146/R147/R239/R240 and ci.yml authority preserved');
+
+const {recoverCheckoutR1084}=await import('../scripts/lib/r1084-checkout-recovery.mjs');
+const {auditSelfBuildRecoveryR1084,reconcileSelfBuildRecoveryR1084}=await import('../src/system/selfBuildRecoveryR1084.mjs');
+const recovery=recoverCheckoutR1084(state);
+assert.equal(recovery.recoveryR1084.state,'SOURCE_CONTINUITY_CHECKED');
+assert.equal(recovery.recoveryR1084.rows.length,5);
+assert(recovery.recoveryR1084.rows.every(r=>r.status==='EXACT'&&r.disposition==='RECOVERED_ADMITTED_SOURCE'));
+assert.deepEqual(recovery.receipts,state.receipts);
+const actual=new Map(state.roadmap.map(c=>[c.target,{status:'READ',text:fs.readFileSync(c.target,'utf8')}]));
+for(const c of state.roadmap){
+ const changed=new Map(actual);changed.set(c.target,{status:'READ',text:'// different source'});
+ const held=reconcileSelfBuildRecoveryR1084(state,changed);
+ assert.equal(held.recoveryR1084.state,'HELD_SOURCE_RECOVERY');
+ assert.deepEqual(held.admittedSourceCapsules,state.admittedSourceCapsules);
+ assert.equal(planGovernedCandidateR245({state:held,evidence:liveGraph}).state,'BLOCKED_BY_SOURCE_RECOVERY_R1084');
+ const missing=new Map(actual);missing.set(c.target,{status:'MISSING'});
+ assert.equal(auditSelfBuildRecoveryR1084(state,missing).state,'HELD_SOURCE_RECOVERY');
+}
+const initial={...state,admittedSourceCapsules:[],currentCapsuleId:null,receipts:[]};
+const none=new Map(state.roadmap.map(c=>[c.target,{status:'MISSING'}]));
+assert.deepEqual(auditSelfBuildRecoveryR1084(initial,none).ready,['SG001']);
+const circular=structuredClone(initial);circular.roadmap[0].prerequisites=['SG005'];assert(auditSelfBuildRecoveryR1084(circular,none).issues.some(x=>x.startsWith('DEPENDENCY_CYCLE')));
+assert.equal(auditSelfBuildRecoveryR1084(initial,actual).state,'HELD_SOURCE_RECOVERY');
+assert.equal(auditSelfBuildRecoveryR1084(state,new Map()).state,'HELD_SOURCE_RECOVERY');
+const os=await import('node:os'),path=await import('node:path');const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'omega-r1084-'));
+try{const c=state.roadmap[0],target=path.join(tmp,c.target);fs.mkdirSync(path.dirname(target),{recursive:true});const donor=path.join(tmp,'donor.ts');fs.writeFileSync(donor,capsuleBodyR245(c.id));if(process.platform!=='win32'){fs.symlinkSync(donor,target);assert.equal(recoverCheckoutR1084(state,tmp).recoveryR1084.rows.find(r=>r.id===c.id).status,'UNAVAILABLE')}}finally{fs.rmSync(tmp,{recursive:true,force:true})}
+console.log('R1084 exact current source recovery, dependency ordering, historical admission conservation, drift/missing/symlink refusal PASS');

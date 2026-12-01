@@ -1,3 +1,4 @@
+import {capsuleBodyR245} from '../src/system/governedSelfBuildContractR245.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {AUTHORITY_BOUNDARIES,MACHINE_ID,classifyHeldCandidates,decideCycle,reconcileObservedSource,selectCapsule} from '../cloudflare/lib/evolution-policy.mjs';
@@ -24,9 +25,14 @@ const state={active:true,generation:1,currentCapsuleId:'SG001',admittedSourceCap
   {id:'SG001',title:'Workflow capacity model',objective:'model capacity',target:'src/generated/selfbuildR170/workflowCapacityModelR170.ts',risk:'LOW',expectedGain:.9,complexity:.2,contradictionRisk:.05,prerequisites:[]},
   {id:'SG002',title:'Deployment convergence receipt',objective:'model deployment convergence',target:'src/generated/selfbuildR170/deploymentConvergenceReceiptR170.ts',risk:'LOW',expectedGain:.99,complexity:.2,contradictionRisk:.05,prerequisites:['SG001']},
 ]};
-const reconciled=reconcileObservedSource(state,new Set(['src/generated/selfbuildR170/workflowCapacityModelR170.ts']));
-assert.deepEqual(reconciled.admittedSourceCapsules,['SG001'],'merged target must become admitted source continuity');
-assert.equal(reconciled.currentCapsuleId,null,'merged current capsule must clear so the cycle advances');
+const sourceObservations=new Map([[state.roadmap[0].target,{status:'READ',text:capsuleBodyR245('SG001')}],[state.roadmap[1].target,{status:'MISSING'}]]);
+const unadmitted=reconcileObservedSource(state,sourceObservations);
+assert.deepEqual(unadmitted.admittedSourceCapsules,[]);
+assert.equal(unadmitted.currentCapsuleId,'SG001');
+assert.equal(unadmitted.recoveryR1084.state,'HELD_SOURCE_RECOVERY');
+const reconciled=reconcileObservedSource({...state,admittedSourceCapsules:['SG001']},sourceObservations);
+assert.deepEqual(reconciled.admittedSourceCapsules,['SG001'],'exact source bytes preserve previously admitted continuity');
+assert.equal(reconciled.currentCapsuleId,null,'recovered previously admitted current capsule may clear its stale pointer');
 
 const liveEvidence={coreHealth:{ok:true,state:'LIVE',schema:'OMEGA_CANONICAL_CORE_HEALTH_R163'},releaseEvidence:{source:{sha:'A'}},runtimeAttestation:{source:{sha:'A'}},hybrid:{nativeExecutionClaimed:false,devices:[]}};
 assert.equal(selectCapsule(reconciled,liveEvidence).id,'SG002','CLOUD-01 must use shared R240/R243 selection after observed merge');

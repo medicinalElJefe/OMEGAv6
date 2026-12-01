@@ -1,3 +1,4 @@
+import {reconcileSelfBuildRecoveryR1084} from '../../src/system/selfBuildRecoveryR1084.mjs';
 import {buildDevelopmentResidualGraphR164} from '../../src/system/developmentResidualGraphR164.js';
 import {deriveResidualGateR245,R245_GOVERNED_SELFBUILD_CONTRACT} from '../../src/system/governedSelfBuildContractR245.js';
 import {candidateScoreR240} from '../../scripts/lib/r240-recursive-selfbuild-fabric.mjs';
@@ -41,21 +42,12 @@ export function deriveResidualGate(evidence,stateOrPolicy={}){
   return deriveResidualGateR245(graph,policy);
 }
 
-export function reconcileObservedSource(state,presentTargets){
-  const next=structuredClone(state);
-  const admitted=new Set(next.admittedSourceCapsules||[]);
-  for(const capsule of next.roadmap||[])if(presentTargets.has(capsule.target))admitted.add(capsule.id);
-  next.admittedSourceCapsules=[...admitted];
-  if(next.currentCapsuleId){
-    const current=(next.roadmap||[]).find(c=>c.id===next.currentCapsuleId);
-    if(current&&presentTargets.has(current.target))next.currentCapsuleId=null;
-  }
-  return next;
-}
+export function reconcileObservedSource(state,observations){return reconcileSelfBuildRecoveryR1084(state,observations)}
 
 export function decideCycle({currentMainSha,productionProofGreen,state,candidates,evidence,repairTarget=null,backlogTarget=null}){
   if(!productionProofGreen)return{action:'OBSERVE_ONLY',reason:'exact current main lacks green canonical production proof'};
   if(!state?.active)return{action:'OBSERVE_ONLY',reason:'self-build state inactive'};
+  if(state.recoveryR1084?.state==='HELD_SOURCE_RECOVERY')return{action:'OBSERVE_ONLY',reason:'current source recovery requires review',recovery:state.recoveryR1084};
   const held=classifyHeldCandidates({currentMainSha,candidates});
   if(held.exact.length)return{action:'OBSERVE_ONLY',reason:'exact-head autonomous candidate already held',held,governedContract:R245_GOVERNED_SELFBUILD_CONTRACT};
   const graph=asResidualGraph(evidence);
