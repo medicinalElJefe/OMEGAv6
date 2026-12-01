@@ -20,3 +20,11 @@ import {projectStructuralDynamicFieldR655} from './intrinsicFieldR655.js';
 import {structuralDynamicSvg} from '../system/structuralDynamicFrame.mjs';
 import {sha256R654} from './provenFrameR654.js';
 export function renderStructuralDynamicIntrinsicR656(options={}){const projection=projectStructuralDynamicFieldR655(options),svg=structuralDynamicSvg(projection.frame);return {schema:'OMEGA_SDR_INTRINSIC_RENDER_V1',projection,svg,renderSha256:sha256R654(svg),canonicalMutation:false,truthClass:projection.truthClass};}
+
+import {orbitEvidenceFrameR1082} from '../system/orbitEvidenceFrameR1082.mjs';
+export async function renderOrbitEvidenceIntrinsicR1082(evidence,view='SPHERE'){
+ const frame=await orbitEvidenceFrameR1082(evidence,view);
+ const marks=frame.points.map(p=>'<circle cx="'+p.x+'" cy="'+p.y+'" r="4" fill="hsl('+Math.round(p.phase*360/110)+' 75% '+Math.round(30+40*p.activation/1000000)+'%)" data-event="'+p.eventSha256+'"><title>'+esc(p.outer+':'+p.inner+' phase '+p.phase+' tick '+p.tick)+'</title></circle>').join('');
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600"><rect width="600" height="600" fill="#101d2a"/>'+marks+'</svg>';
+ return {schema:'OMEGA_ORBIT_INTRINSIC_RENDER_R1082',frame,svg,renderSha256:sha256R654(svg),canonicalMutation:false};
+}
