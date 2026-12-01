@@ -30,7 +30,7 @@ assert.deepEqual(sample.observed,request.observed);
 assert.equal(sample.empirical,false);
 const unresolved=await resolveSourceConceptionR1083(reader,{...request,actions:[],observed:sample.observed.map(x=>x.slice(0,1))});
 assert.equal(unresolved.resolution.status,'UNRESOLVED');
-const next=await planSourceConceptionR1083(reader,unresolved);assert.equal(next.options.length,4);assert.equal(next.receiptSha256,unresolved.receiptSha256);
+const next=await planSourceConceptionR1083(reader,unresolved);assert(next.options.length>=4&&next.options.length<=28);assert.equal(next.accounting.evaluated,next.options.length);assert.equal(next.receiptSha256,unresolved.receiptSha256);
 const pair=[series,series.map(v=>v.map(x=>-3*x+11))];assert.equal(futureSeparationR1083(pair)[0].cleanSeparated,false);
 assert.equal(futureSeparationR1083(pair,{faultyFields:1,faultyTimes:1})[0].robustSeparated,false);
 const opposing=[Array.from({length:5},()=>[0,1,2,3,4,5,6]),Array.from({length:5},()=>[0,2,1,4,3,6,5])];
@@ -44,3 +44,38 @@ assert.deepEqual(called.map(x=>x[0]),['/conception-resolution','/conception-reso
 assert.equal((await swarmApiR121(new Request('https://test/api/swarm/autonomic/conception-resolution'),env)).status,405);
 assert.equal((await swarmApiR121(new Request('https://test/api/swarm/autonomic/conception-resolution/unsafe',{method:'POST',body:'{}'}),env)).status,404);
 console.log('R1083 sample, target-relative next experiment, bounded API routing and replay tests pass');
+
+const lookaheadReader={...reader,row:async address=>({address,metrics:{...Object.fromEntries(CONCEPTION_FIELDS_R1083.map(k=>[k,address===75?1.5:address])),decision:'STAY'}})};
+const seed=await resolveSourceConceptionR1083(lookaheadReader,{candidates:[{origin:0,mapping:0},{origin:1,mapping:0}],actions:[],target:'origin',observed:CONCEPTION_FIELDS_R1083.map(()=>[0])});
+const lookahead=await planSourceConceptionR1083(lookaheadReader,seed);
+assert.equal(lookahead.options.filter(o=>o.path.length===1&&o.cleanSeparated>0).length,0);
+assert(lookahead.recommendedPath.length>=2);
+assert(lookahead.options[0].cleanSeparated>0);
+assert.equal(lookahead.accounting.exhaustiveWithinHorizon,false);
+assert.equal(lookahead.accounting.evaluated,28);
+// Positive public route -> actual durable coordinator -> digest-checked source asset
+// fixture. This verifies transport and execution, not a deployed source corpus.
+const {OmegaSwarmAutonomicCoordinator}=await import('../src/swarm/swarmAutonomicR125.js');
+const {hashText}=await import('../src/system/portableSha256.mjs');
+const metricNames=['continuity','plasticity','contradiction','burden','scar','evidence','rsc','geometry','stability'];
+const modeRows=Array.from({length:20},(_,i)=>['M'+String(i+1).padStart(3,'0'),'SOURCE_PACKET',0,[]]);
+const assetsByName=new Map(),descriptor=[];
+for(let region=0;region<144;region++){
+ const rows=Array.from({length:144},(_,i)=>{const address=region*144+i;return {address,stateId:address+1,coordinates:[Math.floor(address/1728),Math.floor(address/144)%12,Math.floor(address/12)%12,address%12],metrics:{...Object.fromEntries(metricNames.map((k,j)=>[k,Math.sin(address*(j+1)*.17)])),decision:'STAY',mode188:'STAY'},autoPing:{dataNext:address,previous:address,hourglassMirror:address,mode188Plus:address},motion:0,modes:modeRows}});
+ const file='region-'+String(region).padStart(3,'0')+'.json',body=JSON.stringify({schema:'OMEGA_SAI_PROJECTED_REGION_V1',region,rows});
+ descriptor.push({region,file,sha256:hashText(body),bytes:new TextEncoder().encode(body).length});assetsByName.set(file,body);
+}
+const manifest={schema:'OMEGA_SAI_PROJECTED_SOURCE_V1',stateCount:20736,regionCount:144,lanesPerRegion:144,catalogCount:179,modeContracts:modeRows,regions:descriptor,sources:{fixture:true},coreR2Min:0,medianR2:0,boundary:'TEST_FIXTURE_NOT_REAL_SOURCE'};
+assetsByName.set('manifest.json',JSON.stringify(manifest));
+const store=new Map(),storage={get:async k=>store.get(k),put:async(k,v)=>store.set(k,v)};
+const coordinator=new OmegaSwarmAutonomicCoordinator({storage},{ASSETS:{fetch:async req=>{const body=assetsByName.get(new URL(req.url).pathname.split('/').at(-1));return body===undefined?new Response('',{status:404}):new Response(body)}}});
+const actualEnv={OMEGA_SWARM_AUTONOMIC:{idFromName:x=>x,get:()=>({fetch:req=>coordinator.fetch(req)})}};
+const callActual=async(suffix,body)=>{const res=await swarmApiR121(new Request('https://test/api/swarm/autonomic/conception-resolution'+suffix,{method:'POST',body:JSON.stringify(body)}),actualEnv);assert.equal(res.status,200,await res.clone().text());return (await res.json()).result};
+const realSample=await callActual('/sample',{origin:0,mapping:0,actions:[]});
+const realResolution=await callActual('',{candidates:[{origin:0,mapping:0},{origin:1,mapping:0}],actions:[],target:'origin',observed:realSample.observed});
+assert.equal(realResolution.manifestSha256,hashText(JSON.stringify(manifest)));
+assert.equal(realResolution.resolution.status,'UNRESOLVED');
+const realPlan=await callActual('/next',realResolution);assert.equal(realPlan.receiptSha256,realResolution.receiptSha256);
+assert.deepEqual(await callActual('/replay',realResolution),realResolution);
+assert.equal(store.size,0);
+console.log('R1083 bounded multi-step investigation and complete positive source-asset transport/replay pass');

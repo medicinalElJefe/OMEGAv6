@@ -154,18 +154,33 @@ export function futureSeparationR1083(expected,{faultyFields=0,faultyTimes=0}={}
 export async function planSourceConceptionR1083(reader,receipt){
  const r=await replaySourceConceptionR1083(reader,receipt),{actions,target,faultyFields,faultyTimes}=r.request;
  const base={schema:'OMEGA_SOURCE_CONCEPTION_NEXT_R1083',receiptSha256:r.receiptSha256,manifestSha256:r.manifestSha256,target,canonicalMutation:false,empirical:false,authority:'MODEL_RELATIVE_NEXT_EXPERIMENT_NOT_EXECUTION'};
- if(r.resolution.status!=='UNRESOLVED')return {...base,status:'TARGET_TERMINAL',options:[],recommended:null};
- if(actions.length>=12)return {...base,status:'PATH_BUDGET_EXHAUSTED',options:[],recommended:null};
- const moves=[1,-1,2,-2],hyp=r.survivors;
- const proposals=moves.map(action=>({action,paths:hyp.map(h=>pathAddressesR1083(h.origin,h.mapping,[...actions,action]))}));
- const allPaths=proposals.flatMap(p=>p.paths),regions=new Set(allPaths.flat().map(a=>Math.floor(a/144)));
- if(regions.size>32)return {...base,status:'REGION_BUDGET_EXHAUSTED',options:[],recommended:null};
- const rows=await readConceptionRowsR1083(reader,allPaths);
- const options=proposals.map(p=>{
+ if(r.resolution.status!=='UNRESOLVED')return {...base,status:'TARGET_TERMINAL',options:[],recommended:null,recommendedPath:null};
+ if(actions.length>=12)return {...base,status:'PATH_BUDGET_EXHAUSTED',options:[],recommended:null,recommendedPath:null};
+ const moves=[1,-1,2,-2],hyp=r.survivors,options=[],maxDepth=Math.min(3,12-actions.length),maxExperiments=28;
+ // Preserve sequence order: commuting endpoints do not imply equal histories.
+ const pathPlans=[];let frontier=[[]];
+ for(let d=1;d<=maxDepth;d++){
+  frontier=frontier.flatMap(prefix=>moves.map(a=>[...prefix,a]));
+  pathPlans.push(...frontier);
+ }
+ const selected=[],regions=new Set(r.sourceRows.map(x=>Math.floor(x.address/144)));let regionRefused=0,experimentRefused=0;
+ for(const path of pathPlans){
+  if(selected.length>=maxExperiments){experimentRefused++;continue}
+  const paths=hyp.map(h=>pathAddressesR1083(h.origin,h.mapping,[...actions,...path]));
+  const union=new Set([...regions,...paths.flat().map(a=>Math.floor(a/144))]);
+  if(union.size>32){regionRefused++;continue}
+  for(const i of union)regions.add(i);
+  selected.push({path,paths});
+ }
+ const accounting={maxDepth,maxExperiments,considered:pathPlans.length,evaluated:selected.length,regionRefused,experimentRefused,regionCount:regions.size,exhaustiveWithinHorizon:regionRefused===0&&experimentRefused===0};
+ if(!selected.length)return {...base,status:'REGION_BUDGET_EXHAUSTED',options:[],recommended:null,recommendedPath:null,accounting};
+ const rows=await readConceptionRowsR1083(reader,selected.flatMap(p=>p.paths));
+ for(const p of selected){
   const expected=p.paths.map(path=>CONCEPTION_FIELDS_R1083.map((_,i)=>path.map(a=>rows.get(a).values[i])));
   const pairs=futureSeparationR1083(expected,{faultyFields,faultyTimes}).filter(q=>targetKeyR1083(hyp[q.i],target)!==targetKeyR1083(hyp[q.j],target));
-  return {action:p.action,targetPairs:pairs.length,cleanSeparated:pairs.filter(q=>q.cleanSeparated).length,robustSeparated:pairs.filter(q=>q.robustSeparated).length};
- }).sort((a,b)=>b.robustSeparated-a.robustSeparated||b.cleanSeparated-a.cleanSeparated);
- const recommended=options[0];
- return {...base,status:recommended.robustSeparated||recommended.cleanSeparated?'DISCRIMINATING_PROPOSAL':'NO_SINGLE_STEP_SEPARATION_FOUND',options,recommended:recommended.robustSeparated||recommended.cleanSeparated?recommended.action:null};
+  options.push({action:p.path[0],path:p.path,targetPairs:pairs.length,cleanSeparated:pairs.filter(q=>q.cleanSeparated).length,robustSeparated:pairs.filter(q=>q.robustSeparated).length});
+ }
+ options.sort((a,b)=>b.robustSeparated-a.robustSeparated||b.cleanSeparated-a.cleanSeparated||a.path.length-b.path.length);
+ const best=options[0],informative=best.robustSeparated||best.cleanSeparated;
+ return {...base,status:informative?'DISCRIMINATING_PATH_PROPOSAL':'NO_DISTINGUISHING_PATH_WITHIN_EVALUATED_BOUND',options,recommended:informative?best.action:null,recommendedPath:informative?best.path:null,accounting};
 }
