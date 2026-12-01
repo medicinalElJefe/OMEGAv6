@@ -1,3 +1,4 @@
+import {recoverCheckoutR1084,observeCheckoutProductionR1084} from './lib/r1084-checkout-recovery.mjs';
 import fs from 'node:fs';
 import {evaluateSuccessorCycleR535} from '../src/system/selfBuildSuccessorAdmissionR535.js';
 import {verifySuccessorSourcesR542} from '../src/system/selfBuildSourceBytesProofR542.js';
@@ -39,23 +40,22 @@ if(REQUIRE_R503){
  }
 }
 
-function reconcileMergedSourceCandidates(){
- const admitted=new Set(state.admittedSourceCapsules||[]);let changed=false;
- for(const receipt of state.receipts||[]){
-  if(!['PROVED_PENDING_PR','SOURCE_PROMOTED_PENDING_PRODUCTION'].includes(receipt.status))continue;
-  const capsule=roadmap.find(x=>x.id===receipt.capsuleId);
-  if(!capsule||!fs.existsSync(capsule.target))continue;
-  receipt.status='SOURCE_MERGE_OBSERVED';receipt.sourceMergedAt=receipt.sourceMergedAt||new Date().toISOString();receipt.canonicalAdmission=false;admitted.add(receipt.capsuleId);changed=true;
- }
- state.admittedSourceCapsules=[...admitted];
- if(state.currentCapsuleId&&admitted.has(state.currentCapsuleId)){state.currentCapsuleId=null;changed=true}
- return changed;
-}
 function readResidualEvidence(){const p=process.env.OMEGA_R170_RESIDUAL_EVIDENCE_PATH;if(!p||!fs.existsSync(p))return null;return JSON.parse(fs.readFileSync(p,'utf8'))}
 function returnedAdaptiveRowR266(evidence){const s=String(evidence?.state||'').toUpperCase();if(!['HEALTHY','RESIDUALS_PRESENT','BLOCKED'].includes(s))return null;return{provenanceKind:'RETURNED_PROOF',outcomeScore:s==='HEALTHY'?1:s==='BLOCKED'?0:.5,residual:Number(evidence?.summary?.blocking||0)>0?1:Number(evidence?.summary?.review||0)>0?.5:0,recordedAt:new Date().toISOString(),sourceSchema:String(evidence?.schema||'RETURNED_RESIDUAL_EVIDENCE')}}
 
-const reconciled=reconcileMergedSourceCandidates();
-if(reconciled&&!APPLY)fs.writeFileSync(STATE_PATH,JSON.stringify(state,null,2)+'\n');
+let recovered=recoverCheckoutR1084(state);
+const pending=(state.receipts||[]).find(r=>r.capsuleId===state.currentCapsuleId&&['PROVED_PENDING_PR','SOURCE_PROMOTED_PENDING_PRODUCTION'].includes(r.status));
+if(pending&&recovered.recoveryR1084.issues.length===1&&recovered.recoveryR1084.issues[0]==='PRESENT_REQUIRES_SOURCE_REVIEW:'+state.currentCapsuleId){
+ const production=observeCheckoutProductionR1084(state);if(production)recovered=recoverCheckoutR1084(state,process.cwd(),production);
+}
+if(recovered.recoveryR1084.state==='HELD_SOURCE_RECOVERY'){
+ const waiting=state.currentCapsuleId&&recovered.recoveryR1084.issues.length===1&&recovered.recoveryR1084.issues[0]==='PRESENT_REQUIRES_SOURCE_REVIEW:'+state.currentCapsuleId;
+ emitProposal({status:waiting?'WAITING_FOR_GOVERNED_MERGE':'BLOCKED_BY_SOURCE_RECOVERY_R1084',generation:state.generation,capsuleId:state.currentCapsuleId,recovery:recovered.recoveryR1084},true);process.exit(0)
+}
+state.currentCapsuleId=recovered.currentCapsuleId;
+state.admittedSourceCapsules=recovered.admittedSourceCapsules;
+if(recovered.sourceRecoveryReceiptsR1084)state.sourceRecoveryReceiptsR1084=recovered.sourceRecoveryReceiptsR1084;
+const recoveryR1084=recovered.recoveryR1084;
 if(!state.active){emitProposal({status:'IDLE',reason:'state inactive'});process.exit(0)}
 if((state.admittedSourceCapsules||[]).length>=Number(state.maxAutonomousGenerations||0)){
  const successorManifestPath=String(process.env.OMEGA_R535_SUCCESSOR_MANIFEST_PATH||'').trim();
@@ -85,7 +85,7 @@ const evidence=readResidualEvidence();
 const gate=deriveResidualGateR245(evidence,state.residualPolicy);
 if(!gate.allow){emitProposal({status:'BLOCKED_BY_RESIDUAL_GATE',governedContract:R245_GOVERNED_SELFBUILD_CONTRACT,gate},true);process.exit(0)}
 
-const plan=planGovernedCandidateR245({state,evidence:evidence||{}});
+const plan=planGovernedCandidateR245({state:{...state,recoveryR1084},evidence:evidence||{}});
 const r265=plan.wovenDimensionalRelativityR265||null;
 const r265Summary=r265?{schema:r265.schema,revision:r265.revision,cycle:r265.cycle,decision:r265.metrics?.decision,computationCoherence:r265.metrics?.computationCoherence,waterTransportCoherence:r265.water?.transportCoherence,wovenContinuity:r265.woven?.continuity,violetFuturePreservingSoftwareScore:r265.violet?.futurePreservingSoftwareScore,promotionPosture:r265.development?.promotionPosture,blockedByR265:r265.development?.blockedByR265,sourceSkin:r265.dimensionalRelativity?.sourceSkin,targetSkin:r265.dimensionalRelativity?.targetSkin,sourceResolution:r265.dimensionalRelativity?.sourceResolution,targetResolution:r265.dimensionalRelativity?.targetResolution,physicalDimensionsClaimed:r265.dimensionalRelativity?.physicalDimensionsClaimed,orientation:r265.dimensionalRelativity?.orientation,provenanceState:r265.proof?.provenanceState,authority:r265.authority,externalScientificTruthClaimed:r265.proof?.externalScientificTruthClaimed}:null;
 const r266=plan.adaptiveCoherenceR266||null;
@@ -107,10 +107,11 @@ if(!APPLY){
  emitProposal({status:'PROPOSE',generation,capsuleId:capsule.id,title:capsule.title,target:capsule.target,score:plan.score,governedContract:R245_GOVERNED_SELFBUILD_CONTRACT,generatorContract:R245_CAPSULE_GENERATOR_REVISION,residualPolicy:state.residualPolicy?.schema||null,gate,frontier:plan.frontier,fabric:plan.woven,...cycleContext,selectionLaw:plan.selectionLaw,workerAdmissionR503},true);process.exit(0);
 }
 
+if(!recoveryR1084.ready.includes(capsule.id))throw Error('R1084 generation requires an observed missing dependency-ready target');
 const body=capsuleBodyR245(capsule.id);
 fs.mkdirSync(path.dirname(capsule.target),{recursive:true});
 if(fs.existsSync(capsule.target))throw new Error(`Refusing to overwrite existing generated target ${capsule.target}`);
-fs.writeFileSync(capsule.target,body,'utf8');
+fs.writeFileSync(capsule.target,body,{encoding:'utf8',flag:'wx'});
 
 const wovenPlan=plan.woven;
 const wovenSummary={schema:wovenPlan.schema,revision:wovenPlan.revision,state:wovenPlan.state,addressSpace:wovenPlan.addressSpace,activeCells:wovenPlan.activeCells.map(c=>({id:c.id,address:c.address.address,score:c.score,roleCount:c.rolePackets.length,state:c.state})),packetCount:wovenPlan.packets.length,scarCount:wovenPlan.scars.length,sourceMutationCandidateId:wovenPlan.sourceMutationCandidateId,parallelPlanning:wovenPlan.parallelPlanning,parallelEvaluation:wovenPlan.parallelEvaluation,parallelSourceMutation:wovenPlan.parallelSourceMutation,authority:wovenPlan.authority,canonicalAdmission:false};

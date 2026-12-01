@@ -12,6 +12,7 @@ function adaptiveHistoryR266(state={},evidence={}){
 }
 
 export function planGovernedCandidateR245({state={},evidence={}}={}){
+ if(state?.recoveryR1084?.state==='HELD_SOURCE_RECOVERY')return {schema:R245_SELECTION_CONTRACT,state:'BLOCKED_BY_SOURCE_RECOVERY_R1084',capsule:null,score:null,recovery:state.recoveryR1084,canonicalAdmission:false};
  const roadmap=Array.isArray(state?.roadmap)?state.roadmap:[];
  const admitted=new Set(Array.isArray(state?.admittedSourceCapsules)?state.admittedSourceCapsules:[]);
  const configuredMax=Math.max(1,Math.min(12,Math.floor(Number(state?.maxParallelPlanningCells||12))));
@@ -27,6 +28,7 @@ export function planGovernedCandidateR245({state={},evidence={}}={}){
  if(String(woven?.state||'').startsWith('BLOCKED_'))return{schema:R245_SELECTION_CONTRACT,state:'BLOCKED_BY_R243_FABRIC',capsule:null,score:null,...common};
  const candidates=rankDependencyReadyCapsulesR240(pressuredRoadmap,admitted,maxParallel);
  const capsule=candidates[0]||null;
+ if(capsule&&state.recoveryR1084&&!state.recoveryR1084.ready.includes(capsule.id))return {schema:R245_SELECTION_CONTRACT,state:'BLOCKED_BY_SOURCE_RECOVERY_R1084',capsule:null,score:null,recovery:state.recoveryR1084,...common};
  if(capsule&&woven.sourceMutationCandidateId!==capsule.id)return{schema:R245_SELECTION_CONTRACT,state:'BLOCKED_R243_R240_SELECTION_DIVERGENCE',capsule:null,score:null,r240CandidateId:capsule.id,r243CandidateId:woven.sourceMutationCandidateId,...common};
  if(!capsule)return{schema:R245_SELECTION_CONTRACT,state:'OBSERVE',reason:'no dependency-ready predefined capsule',capsule:null,score:null,...common};
  return{schema:R245_SELECTION_CONTRACT,state:'PROPOSE',capsule,score:candidateScoreR240(capsule),...common,selectionLaw:'R249+R265+R266 derive bounded coherence-aware planning width from current returned evidence plus admissible carry history. R266 closes PROVE→CARRY→RECONTEXTUALIZE into next-cycle context without treating unknown or unchosen alternatives as failures. R243 and R240 still evaluate the same dependency-ready frontier and must agree on exactly one source-mutation candidate, which remains R240 authority. R265 never blocks a healthy new capability merely for using a new skin. R266 preserves that rule and never gains source-mutation authority.',canonicalAdmission:false};

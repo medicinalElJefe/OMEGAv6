@@ -1,3 +1,4 @@
+import {R1084_TARGETS} from '../../src/system/selfBuildRecoveryR1084.mjs';
 import {AUTHORITY_BOUNDARIES,MACHINE_ID,decideCycle,reconcileObservedSource} from './evolution-policy.mjs';
 import {capsuleBody} from './generated-capsules.mjs';
 import {buildCloudResidualStateR314} from './r314-residual-adapter.mjs';
@@ -98,10 +99,33 @@ async function collectCandidates(token,repo,policy){
   return candidates;
 }
 
-async function reconcileMainState(token,repo,mainSha,state){
-  const presentTargets=new Set();
-  for(const capsule of state.roadmap||[])if(await repoPathExists(token,repo,capsule.target,mainSha))presentTargets.add(capsule.target);
-  return reconcileObservedSource(state,presentTargets);
+async function reconcileMainState(token,repo,mainSha,state,productionProof){
+  const observations=new Map(),treeCache=new Map();
+  // Walk the immutable Git tree, not Contents API path-presence (which may dereference symlinks).
+  const commit=await gh(token,`/repos/${repo}/git/commits/${mainSha}`);
+  async function tree(sha){
+   if(!/^[a-f0-9]{40}$/.test(String(sha)))throw Error('R1084 invalid tree SHA');
+   if(!treeCache.has(sha))treeCache.set(sha,await gh(token,`/repos/${repo}/git/trees/${sha}`));
+   const t=treeCache.get(sha);if(t?.truncated||!Array.isArray(t?.tree))throw Error('R1084 incomplete tree');return t.tree;
+  }
+  for(const capsule of state.roadmap||[]){
+   if(!Object.hasOwn(R1084_TARGETS,capsule?.id)||R1084_TARGETS[capsule.id]!==capsule.target)continue;
+   try{
+    const parts=capsule.target.split('/');let sha=commit.tree.sha,entry=null;
+    for(let i=0;i<parts.length;i++){
+     entry=(await tree(sha)).find(x=>x.path===parts[i]);
+     if(!entry)break;
+     if(i<parts.length-1){if(entry.type!=='tree'||entry.mode!=='040000')throw Error('R1084 non-directory');sha=entry.sha}
+     else if(entry.type!=='blob'||entry.mode!=='100644')throw Error('R1084 non-regular source');
+    }
+    if(!entry){observations.set(capsule.target,{status:'MISSING'});continue}
+    const file=await getRepoTextFile(token,repo,capsule.target,mainSha);
+    if(file.sha!==entry.sha||await gitBlobShaR430(file.text)!==entry.sha)throw Error('R1084 byte identity mismatch');
+    observations.set(capsule.target,{status:'READ',text:file.text});
+   }catch{observations.set(capsule.target,{status:'UNAVAILABLE'})}
+  }
+  const proof=productionProof?.head_sha===mainSha&&productionProof?.head_branch==='main'&&productionProof?.status==='completed'&&productionProof?.conclusion==='success'&&['push','workflow_dispatch'].includes(productionProof?.event)?{source:'CANONICAL_CI_CURRENT_MAIN',headSha:mainSha,runId:productionProof.id,event:productionProof.event}:null;
+  return reconcileObservedSource(state,observations,proof);
 }
 
 export function canonicalAdvancedItemIdsR465(state={}){
@@ -163,7 +187,7 @@ export async function inspectCycle({token,repo='medicinalElJefe/OMEGAv6',runtime
   const runs=await gh(token,`/repos/${repo}/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=30`);
   const productionProof=(runs.workflow_runs||[]).find(r=>r.head_sha===mainSha&&r.status==='completed'&&r.conclusion==='success')||null;
   const stateFile=await getRepoFile(token,repo,'public/omega-r170-selfbuild-state.json',mainSha);
-  const state=await reconcileMainState(token,repo,mainSha,stateFile.json);
+  const state=await reconcileMainState(token,repo,mainSha,stateFile.json,productionProof);
   const [capabilityR503,executionR503,heightenedR503,governedR503]=await Promise.all([
     getRepoTextFile(token,repo,'src/yearCorpusCapabilityGraphR474.ts',mainSha),
     getRepoTextFile(token,repo,'src/yearCorpusExecutionR473.ts',mainSha),
@@ -449,7 +473,8 @@ async function proposeStaticCapsuleCycle({inspection,token,repo}){
   await putRepoFile(token,repo,capsule.target,branch,`CLOUD-01 evolution g${generation}: ${capsule.id}`,capsuleBody(capsule.id));
   const branchState=await getRepoFile(token,repo,'public/omega-r170-selfbuild-state.json',branch);
   const receipt={schema:'OMEGA_CLOUDFLARE_EVOLUTION_RECEIPT_R223',machineId:MACHINE_ID,governedContract:R245_GOVERNED_SELFBUILD_CONTRACT,generatorContract:R245_CAPSULE_GENERATOR_REVISION,residualPolicy:state.residualPolicy?.schema||null,candidatePolicy:state.autonomousCandidatePolicy?.schema||null,generation,capsuleId:capsule.id,target:capsule.target,baseSha:mainSha,branch,status:'GENERATED_PENDING_PROOF',canonicalAdmission:false,createdAt:new Date().toISOString(),authorityBoundaries:AUTHORITY_BOUNDARIES};
-  const nextState={...state,generation,currentCapsuleId:capsule.id,receipts:[...(state.receipts||[]),receipt].slice(-64)};
+  const {recoveryR1084:_recoveryObservation,...persistentState}=state;
+  const nextState={...persistentState,generation,currentCapsuleId:capsule.id,receipts:[...(state.receipts||[]),receipt].slice(-64)};
   await putRepoFile(token,repo,'public/omega-r170-selfbuild-state.json',branch,`Bind CLOUD-01 evolution receipt g${generation}`,`${JSON.stringify(nextState,null,2)}\n`,branchState.sha);
   const candidate={schema:'OMEGA_CLOUDFLARE_EVOLUTION_CANDIDATE_R223',revision:'R223',machineId:MACHINE_ID,governedContract:R245_GOVERNED_SELFBUILD_CONTRACT,generatorContract:R245_CAPSULE_GENERATOR_REVISION,residualPolicy:state.residualPolicy?.schema||null,candidatePolicy:state.autonomousCandidatePolicy?.schema||null,capsule,receipt,status:'GENERATED_PENDING_PROOF',canonicalAdmission:false};
   candidate.canonicalResolution=cloudCandidateResolutionR436(candidate);
