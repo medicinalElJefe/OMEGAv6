@@ -1,8 +1,14 @@
 name: R223 Cloudflare Evolution Authority
+run-name: ${{ inputs.continuation_key || 'R223 Cloudflare Evolution Authority' }}
 
 on:
   workflow_dispatch:
     inputs:
+      continuation_key:
+        description: Exact upstream continuation correlation key
+        required: false
+        default: ''
+        type: string
       immediate_cycle:
         description: Run one governed CLOUD-01 cycle immediately after provisioning
         required: false
