@@ -1,3 +1,4 @@
+import {validateModeBuildR1083} from '../src/sourceConceptionR1083.mjs';
 import assert from 'node:assert/strict';
 import {initCorpusPack,corpusState} from '../src/corpusRuntime';
 import {compileAllModesTruthFusionR151} from '../src/allModesTruthFusionR151';
@@ -13,6 +14,10 @@ await initCorpusPack();
 const record=corpusState(0);
 const calibrated=compileAllModesTruthFusionR151(record);
 assert.equal(calibrated.channels.length,241);
+const modeAudit=validateModeBuildR1083(calibrated);assert.equal(modeAudit.sourceRecords,179);assert.equal(modeAudit.canonLenses,62);assert.equal(modeAudit.formulaContracts,20);
+const duplicate=calibrated.channels.filter(x=>x.id.startsWith('SRC:')&&x.name==='Full Overall Canon Mode');assert.equal(duplicate.length,2);assert(duplicate.every(x=>x.recordContract.sourceFormulaId===null&&x.recordContract.siblingIds.length===2));
+assert(calibrated.channels.filter(x=>x.id.startsWith('SRC:')).every(x=>x.recordContract.scoreAuthority==='SEMANTIC_ROUTING_SCORE_NOT_FORMULA_VALUE'));
+const forgedMode=structuredClone(calibrated);forgedMode.channels[0].recordContract.recordId='wrong';assert.throws(()=>validateModeBuildR1083(forgedMode),/RECORD_IDENTITY/);
 assert(calibrated.channels.every(x=>x.resolutionContract?.independentEmpiricalWeight===0&&x.resolutionContract?.admissionAuthority==='R125_UNCHANGED'));
 assert(calibrated.channels.filter(x=>x.provenance==='GATED_MISSING_INPUTS').every(x=>x.resolutionContract?.action==='AWAIT_REQUIRED_INPUTS_NO_TRUTH_PROMOTION'));
 const compiled=compileOmegaMaximumR126({intent:'all mode continuity',record,modePolicy:'ALL',scalePolicy:'SOLO',scope:{type:'CELL',domain:0,phase:0,regulation:0}});

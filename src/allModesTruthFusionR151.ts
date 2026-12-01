@@ -1,4 +1,4 @@
-import {modeReadingContractR1083} from './sourceConceptionR1083.mjs';
+import {modeReadingContractR1083,catalogRecordContractR1083} from './sourceConceptionR1083.mjs';
 import {corpusState,evaluateCorpusModes,STATE_COUNT} from './corpusRuntime';
 import {CANON_AUTHORITY_COUNT,evaluateCanonAuthorityStack} from './allModesAuthority';
 import {sourceBackedModeSummary,type SourceBackedModeState} from './sourceBackedModeRuntimeR21';
@@ -24,7 +24,7 @@ export const R151_LAWS=Object.freeze([
 
 type FusionProvenanceR151='SOURCE_EXECUTED_EXACT'|'SOURCE_PACKET'|'DERIVED_RUNTIME'|'GATED_MISSING_INPUTS'|'CATALOG_LENS'|'CANON_AUTHORITY_LENS';
 export type FusionOperatorR151='CARRY'|'CONSTRUCT'|'PRUNE'|'TURN'|'ESCALATE';
-export type FusionChannelR151={id:string;name:string;score:number;weight:number;provenance:FusionProvenanceR151;gate:string;group:string;basis:string;resolutionContract?:ReturnType<typeof modeReadingContractR1083>};
+export type FusionChannelR151={id:string;name:string;score:number;weight:number;provenance:FusionProvenanceR151;gate:string;group:string;basis:string;resolutionContract?:ReturnType<typeof modeReadingContractR1083>;recordContract?:any};
 
 const cl=(x:any)=>Math.max(0,Math.min(1,Number.isFinite(Number(x))?Number(x):0));
 const mean=(...xs:number[])=>xs.reduce((a,b)=>a+cl(b),0)/Math.max(1,xs.length);
@@ -53,11 +53,14 @@ function topBy<T>(rows:T[],score:(x:T)=>number,n=8){return[...rows].sort((a,b)=>
 
 export function compileAllModesTruthFusionR151(record:any){
  const catalog=evaluateCorpusModes(record),source=sourceBackedModeSummary(record),canon=evaluateCanonAuthorityStack(record),byName=new Map(source.rows.map(x=>[normalizedName(x.name),x]));
+ const catalogByName=new Map<string,string[]>(),formulaByName=new Map<string,typeof source.rows>();
+ for(const x of catalog.results){const key=normalizedName(x.name);catalogByName.set(key,[...(catalogByName.get(key)||[]),String(x.id)])}
+ for(const x of source.rows){const key=normalizedName(x.name);formulaByName.set(key,[...(formulaByName.get(key)||[]),x])}
  const sourceChannels:FusionChannelR151[]=catalog.results.map((x:any)=>{
-  const backed=byName.get(normalizedName(x.name)),provenance=mappedProvenance(backed?.state),weight=stateWeight[provenance];
-  return{id:`SRC:${String(x.id)}`,name:String(x.name),score:cl(x.score),weight,provenance,gate:String(x.gate||'UNKNOWN'),group:String(x.category||'SOURCE'),basis:backed?`${backed.formula} · ${backed.source}`:String(x.calculus||x.algebra||x.updateRule||x.purpose||'catalog semantic lens')};
+  const key=normalizedName(x.name),backed=byName.get(key),recordContract=catalogRecordContractR1083(x,formulaByName.get(key)||[],catalogByName.get(key)||[]),provenance=mappedProvenance(backed?.state),weight=stateWeight[provenance];
+  return{id:`SRC:${String(x.id)}`,name:String(x.name),score:cl(x.score),weight,provenance,gate:String(x.gate||'UNKNOWN'),group:String(x.category||'SOURCE'),recordContract,basis:backed?`${backed.formula} · ${backed.source}`:String(x.calculus||x.algebra||x.updateRule||x.purpose||'catalog semantic lens')};
  });
- const canonChannels:FusionChannelR151[]=canon.map(x=>({id:`CANON:${x.id}`,name:x.name,score:cl(x.activation),weight:stateWeight.CANON_AUTHORITY_LENS,provenance:'CANON_AUTHORITY_LENS',gate:x.state,group:x.group,basis:x.basis}));
+ const canonChannels:FusionChannelR151[]=canon.map(x=>({id:`CANON:${x.id}`,name:x.name,score:cl(x.activation),weight:stateWeight.CANON_AUTHORITY_LENS,provenance:'CANON_AUTHORITY_LENS',gate:x.state,group:x.group,basis:x.basis,recordContract:{identity:'CANON_AUTHORITY_LENS',scoreAuthority:'CANON_LENS_ACTIVATION_NOT_FORMULA_VALUE',canonicalMutation:false}}));
  const channels=[...sourceChannels,...canonChannels].map(x=>({...x,resolutionContract:modeReadingContractR1083(x.provenance)})),trusted=channels.filter(x=>x.provenance==='SOURCE_EXECUTED_EXACT'||x.provenance==='SOURCE_PACKET'||x.provenance==='DERIVED_RUNTIME'),catalogOnly=channels.filter(x=>x.provenance==='CATALOG_LENS'),canonOnly=channels.filter(x=>x.provenance==='CANON_AUTHORITY_LENS');
  const trustedConsensus=weightedMean(trusted),catalogConsensus=weightedMean(catalogOnly),canonConsensus=weightedMean(canonOnly),fusionConsensus=cl(.62*trustedConsensus+.20*catalogConsensus+.18*canonConsensus),dispersion=weightedStd(channels,fusionConsensus),agreement=cl(1-2*dispersion);
  const m=record?.metrics||{},C=cl(m.continuity),Phi=cl(m.plasticity),q=cl(m.contradiction),Lambda=cl(m.burden),scar=cl(m.scar),evidence=cl(m.evidence),stayShare=catalog.stay/Math.max(1,catalog.count),turnShare=catalog.turn/Math.max(1,catalog.count),escalateShare=catalog.escalate/Math.max(1,catalog.count),missingRatio=source.gatedCount/Math.max(1,source.rows.length);
@@ -75,7 +78,7 @@ export function compileAllModesTruthFusionR151(record:any){
  const compact={address:Number(record?.address??-1),stateId:Number(record?.stateId??-1),fusionConsensus,agreement,truthConfidence,truthClass,canonicalOperator,advisoryOperator,operatorPressure,execution:{exact:source.exactCount,packet:source.packetCount,gated:source.gatedCount},gateDistribution:{stay:catalog.stay,turn:catalog.turn,escalate:catalog.escalate},canonStates:{active:canon.filter(x=>x.state==='ACTIVE').length,watch:canon.filter(x=>x.state==='WATCH').length,quiet:canon.filter(x=>x.state==='QUIET').length}};
  return{
   schema:R151_SCHEMA,laws:R151_LAWS,address:compact.address,stateId:compact.stateId,channelCount:channels.length,sourceModeCount:catalog.count,canonAuthorityCount:canon.length,modeStateEvaluationCount:channels.length,
-  channels,provenance:{trustedSourceChannels:trusted.length,catalogLensChannels:catalogOnly.length,canonLensChannels:canonOnly.length,gatedSourceBacked:source.gatedCount},
+  channels,sourceFormulaContracts:source.rows,provenance:{trustedSourceChannels:trusted.length,catalogLensChannels:catalogOnly.length,canonLensChannels:canonOnly.length,gatedSourceBacked:source.gatedCount},
   consensus:{trusted:trustedConsensus,catalog:catalogConsensus,canon:canonConsensus,fused:fusionConsensus,dispersion,agreement,truthConfidence,truthClass},
   gateDistribution:compact.gateDistribution,canonStates:compact.canonStates,
   operator:{canonical:canonicalOperator,advisory:advisoryOperator,agreement:canonicalOperator===advisoryOperator,pressure:operatorPressure,authority:'ADVISORY_ONLY_CANONICAL_DISPATCH_UNCHANGED'},

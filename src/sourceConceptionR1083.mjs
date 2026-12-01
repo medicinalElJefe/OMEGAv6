@@ -184,3 +184,30 @@ export async function planSourceConceptionR1083(reader,receipt){
  const best=options[0],informative=best.robustSeparated||best.cleanSeparated;
  return {...base,status:informative?'DISCRIMINATING_PATH_PROPOSAL':'NO_DISTINGUISHING_PATH_WITHIN_EVALUATED_BOUND',options,recommended:informative?best.action:null,recommendedPath:informative?best.path:null,accounting};
 }
+
+// A routing score is not the value returned by the source formula. Catalog
+// identities are never collapsed by a common name; binding is conditional.
+export function catalogRecordContractR1083(record,matches,siblingIds){
+ const candidates=matches.map(x=>x.id),unique=matches.length===1&&siblingIds.length===1;
+ return {recordId:String(record.id),identity:'SOURCE_CATALOG_RECORD',binding:unique?'UNIQUE_NAME_LINK_NOT_IDENTITY_PROOF':matches.length?'AMBIGUOUS_NAME_LINK':'NO_EXPLICIT_FORMULA_LINK',candidateFormulaIds:candidates,siblingIds:siblingIds.map(String),sourceFormulaId:unique?matches[0].id:null,scoreAuthority:'SEMANTIC_ROUTING_SCORE_NOT_FORMULA_VALUE',
+  inputs:record.inputs??null,outputs:record.outputs??null,proof:record.proof??null,ledger:record.ledger??null,implementation:record.implementation??null,
+  formulaStatus:unique?matches[0].state:null,missing:unique?[...matches[0].missing]:[],
+  canonicalMutation:false};
+}
+export function validateModeBuildR1083(fusion){
+ const rows=fusion?.channels,formulas=fusion?.sourceFormulaContracts;
+ if(!Array.isArray(rows)||rows.length!==241||new Set(rows.map(x=>x.id)).size!==241||!Array.isArray(formulas)||formulas.length!==20||new Set(formulas.map(x=>x.id)).size!==20)throw Error('MODE_BUILD_CONCEPTION_CENSUS');
+ const catalog=rows.filter(x=>x.id.startsWith('SRC:')),canon=rows.filter(x=>x.id.startsWith('CANON:')),byId=new Map(formulas.map(x=>[x.id,x]));
+ if(catalog.length!==179||canon.length!==62||rows.some(x=>x.resolutionContract?.independentEmpiricalWeight!==0||x.resolutionContract?.admissionAuthority!=='R125_UNCHANGED'))throw Error('MODE_BUILD_CONCEPTION_AUTHORITY');
+ for(const row of catalog){
+  const c=row.recordContract;
+  if(c?.recordId!==row.id.slice(4)||c.scoreAuthority!=='SEMANTIC_ROUTING_SCORE_NOT_FORMULA_VALUE'||c.canonicalMutation!==false||!Array.isArray(c.candidateFormulaIds)||!Array.isArray(c.siblingIds)||!c.siblingIds.includes(c.recordId)||!c.candidateFormulaIds.every(id=>byId.has(id)))throw Error('MODE_BUILD_RECORD_IDENTITY');
+  if(c.sourceFormulaId!==null){const f=byId.get(c.sourceFormulaId);if(!f||c.binding!=='UNIQUE_NAME_LINK_NOT_IDENTITY_PROOF'||c.siblingIds.length!==1||c.candidateFormulaIds.length!==1||c.candidateFormulaIds[0]!==f.id||c.formulaStatus!==f.state||JSON.stringify(c.missing)!==JSON.stringify(f.missing))throw Error('MODE_BUILD_FORMULA_LINK')}
+  else if(c.formulaStatus!==null||c.missing.length!==0)throw Error('MODE_BUILD_UNBOUND_FORMULA');
+ }
+ for(const f of formulas){
+  if(!/^M0(?:0[1-9]|1[0-9]|20)$/.test(f.id)||!['EXECUTED_EXACT','SOURCE_PACKET','DERIVED_RUNTIME','GATED_MISSING_INPUTS'].includes(f.state)||typeof f.formula!=='string'||typeof f.source!=='string'||!Array.isArray(f.inputs)||!Array.isArray(f.missing)||f.state==='GATED_MISSING_INPUTS'&&(f.value!==null||!f.missing.length)||f.state!=='GATED_MISSING_INPUTS'&&(f.missing.length!==0||!(typeof f.value==='string'||finite(f.value))))throw Error('MODE_BUILD_FORMULA_EVIDENCE');
+ }
+ if(canon.some(x=>x.recordContract?.scoreAuthority!=='CANON_LENS_ACTIVATION_NOT_FORMULA_VALUE'||x.recordContract.canonicalMutation!==false))throw Error('MODE_BUILD_CANON_LENS');
+ return {sourceRecords:179,canonLenses:62,formulaContracts:20,linkedCatalog:catalog.filter(x=>x.recordContract.sourceFormulaId!==null).length,ambiguousCatalog:catalog.filter(x=>x.recordContract.binding==='AMBIGUOUS_NAME_LINK').length,gatedFormulas:formulas.filter(x=>x.state==='GATED_MISSING_INPUTS').length,canonicalMutation:false};
+}
