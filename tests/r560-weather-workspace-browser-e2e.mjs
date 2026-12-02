@@ -10,43 +10,53 @@ if(expectedSha){
 }
 // External weather-provider outages are truthful ERROR states, not application deployment failures.
 // Inspect the same target's 502 evidence; never accept arbitrary HTTP errors or fake forecast values.
-async function assertWeatherProviderUnavailable(page,widget,label){
- const error=await widget.locator('.earth-r375-error').innerText();
- if(!/OMEGA request failed \(502\)/.test(error))throw Error(label+': unexpected weather error '+error);
- const target=await widget.locator('.earth-r375-head small').innerText();
- const match=target.match(/(-?\d+\.\d+)°,\s*(-?\d+\.\d+)°/);
- if(!match)throw Error(label+': weather target coordinates unavailable');
- const response=await page.request.get(base+'/api/earth/weather?lat='+match[1]+'&lon='+match[2],{timeout:45000});
- if(response.status()===200){
-  // A successful probe does not guarantee the next provider request succeeds.
-  // Capture the refresh request itself and classify its exact response.
-  const refreshResponsePromise=page.waitForResponse(r=>r.url().includes('/api/earth/weather?')&&r.request().method()==='GET',{timeout:45000});
-  await widget.getByRole('button',{name:'Refresh weather'}).click();
-  const refreshResponse=await refreshResponsePromise;
-  const expectedState=refreshResponse.status()===200?'READY':'ERROR';
-  await page.waitForFunction(({studio,expectedState})=>{const el=studio?document.querySelector('[data-r563-forecast-panel] [data-weather-state]'):document.querySelector('[data-omega7-native="earth.weather"] [data-earth-view="WEATHER"]');return el?.getAttribute('data-weather-state')===expectedState}, {studio:label.includes('studio'),expectedState},{timeout:45000});
-  const state=await widget.getAttribute('data-weather-state');
-  if(refreshResponse.status()===200){
-   if(state!=='READY')throw Error(label+': refresh HTTP 200 but widget state '+state);
-   console.log('R560 '+label+' provider recovered and refresh READY (HTTP 200)');
-   return;
-  }
-  if(refreshResponse.status()!==502)throw Error(label+': refresh unexpected HTTP '+refreshResponse.status()+'; state '+state);
-  const refreshPayload=await refreshResponse.json();
-  if(refreshPayload?.state!=='PROVIDER_UNAVAILABLE'||refreshPayload?.current!==null||!Array.isArray(refreshPayload?.hourly)||refreshPayload.hourly.length||!Array.isArray(refreshPayload?.daily)||refreshPayload.daily.length||refreshPayload?.canonicalMutation!==false||typeof refreshPayload?.evidenceHash!=='string'||!refreshPayload.evidenceHash)throw Error(label+': refresh 502 invalid outage envelope '+JSON.stringify(refreshPayload).slice(0,1000));
-  if(state!=='ERROR')throw Error(label+': refresh 502 did not render ERROR; state '+state);
-  if(!/OMEGA request failed \(502\)/.test(await widget.locator('.earth-r375-error').innerText()))throw Error(label+': refresh 502 error not visible');
-  if(await widget.locator('.earth-r375-hourly-card,.earth-r375-day-card').count())throw Error(label+': fabricated cards after refresh 502');
-  if(!/—/.test(await widget.locator('.earth-r375-head h3').innerText()))throw Error(label+': stale current temperature survived refresh 502');
-  console.log('R560 '+label+' refresh provider reverted to 502; truthful unavailable UI PASS');
-  return;
- }
- if(response.status()!==502)throw Error(label+': weather API unexpected HTTP '+response.status());
- const payload=await response.json();
- if(payload?.state!=='PROVIDER_UNAVAILABLE'||payload?.current!==null||!Array.isArray(payload?.hourly)||payload.hourly.length||!Array.isArray(payload?.daily)||payload.daily.length||payload?.canonicalMutation!==false||typeof payload?.evidenceHash!=='string'||!payload.evidenceHash)throw Error(label+': unproven provider-outage envelope '+JSON.stringify(payload).slice(0,1000));
- if(await widget.locator('.earth-r375-hourly-card,.earth-r375-day-card').count())throw Error(label+': fabricated forecast cards during provider outage');
- console.log('R560 '+label+' truthful provider outage PASS (502, hashed unavailable envelope, no fabricated forecast)');
+// Classify the exact browser weather response rather than a transient rendered state.
+// A separate API probe may recover while the original widget still displays a 502,
+// or the widget may remount after target changes. Neither is a valid production failure.
+function verifyUnavailableWeatherEnvelope(payload,label){
+ if(payload?.schema!=='OMEGA_EARTH_WEATHER_R375'||payload?.ok!==false||payload?.state!=='PROVIDER_UNAVAILABLE'||payload?.current!==null||!Array.isArray(payload?.hourly)||payload.hourly.length!==0||!Array.isArray(payload?.daily)||payload.daily.length!==0||payload?.canonicalMutation!==false||typeof payload?.evidenceHash!=='string'||!/^[0-9a-f]{64}$/i.test(payload.evidenceHash))throw Error(label+': invalid 502 weather truth envelope '+JSON.stringify(payload).slice(0,1000));
+ const attempts=payload?.sources?.openMeteo;
+ if(attempts?.ok!==false||Number(attempts.attemptCount)!==2||attempts.retried!==true||!Array.isArray(attempts.attempts)||attempts.attempts.length!==2)throw Error(label+': missing bounded weather-provider attempt scars');
 }
+async function assertRenderedWeatherTruth(widget,label,response){
+ const status=response.status(),state=status===200?'READY':status===502?'ERROR':null;
+ if(!state)throw Error(label+': weather API unexpected HTTP '+status);
+ const payload=await response.json();
+ if(state==='ERROR')verifyUnavailableWeatherEnvelope(payload,label);
+ else if(payload?.schema!=='OMEGA_EARTH_WEATHER_R375'||payload?.ok!==true||payload?.canonicalMutation!==false||!payload?.current||!Array.isArray(payload?.hourly)||payload.hourly.length<24||!Array.isArray(payload?.daily)||payload.daily.length<7)throw Error(label+': incomplete HTTP 200 weather evidence');
+ await widget.locator('[data-weather-state]').waitFor({state:'attached',timeout:30000});
+ await widget.locator('[data-weather-state="'+state+'"]').waitFor({state:'attached',timeout:30000});
+ if(state==='ERROR'){
+  const error=await widget.locator('.earth-r375-error').textContent({timeout:10000});
+  if(!error||!/OMEGA request failed \\(502\\)/.test(error))throw Error(label+': 502 missing explicit unavailable UI '+String(error));
+  if(await widget.locator('.earth-r375-hourly-card,.earth-r375-day-card').count())throw Error(label+': 502 fabricated forecast cards');
+  if(!/—/.test(await widget.locator('.earth-r375-head h3').innerText()))throw Error(label+': 502 retained stale temperature');
+ }else{
+  if(await widget.locator('.earth-r375-hourly-card').count()<24)throw Error(label+': HTTP 200 missing returned hourly cards');
+ }
+ return state;
+}
+async function verifyWeatherAfterSettled(page,widget,label){
+ // Observe the request triggered by an explicit refresh. The pre-existing
+ // widget's READY/ERROR state is not proof of the response that painted it.
+ await widget.locator('[data-weather-state]').waitFor({state:'attached'});
+ const weather=widget.locator('[data-weather-state]');
+ await page.waitForFunction(el=>el&&['READY','ERROR'].includes(el.getAttribute('data-weather-state')),await weather.elementHandle(),{timeout:30000});
+ const target=await widget.locator('.earth-r375-head small').innerText();
+ const match=target.match(/(-?\\d+\\.\\d+)°,\\s*(-?\\d+\\.\\d+)°/);
+ if(!match)throw Error(label+': weather target coordinates unavailable');
+ const lat=Number(match[1]),lon=Number(match[2]);
+ const responsePromise=page.waitForResponse(r=>{
+  if(r.request().method()!=='GET')return false;
+  const u=new URL(r.url());
+  return u.pathname==='/api/earth/weather'&&Math.abs(Number(u.searchParams.get('lat'))-lat)<.00011&&Math.abs(Number(u.searchParams.get('lon'))-lon)<.00011;
+ },{timeout:45000});
+ await widget.getByRole('button',{name:'Refresh weather'}).click();
+ const response=await responsePromise;
+ const state=await assertRenderedWeatherTruth(widget,label,response);
+ console.log('R560 '+label+' correlated refresh '+state+' HTTP '+response.status()+' · explicit provider truth');
+}
+
 const browser=await chromium.launch({headless:true});
 try{
  for(const [name,viewport] of [['desktop',{width:1440,height:900}],['mobile',{width:390,height:844}]]){
@@ -124,7 +134,7 @@ try{
    await forecastPanel.waitFor({state:'visible'});
    await page.waitForFunction(()=>{const s=document.querySelector('[data-r563-weather-studio]');return !!s&&s.querySelectorAll('select option').length>0},null,{timeout:30000});
    await page.waitForFunction(()=>['READY','ERROR'].includes(document.querySelector('[data-r563-forecast-panel] [data-weather-state]')?.getAttribute('data-weather-state')),null,{timeout:30000});
-   if(await forecastPanel.locator('[data-weather-state]').getAttribute('data-weather-state')!=='READY')await assertWeatherProviderUnavailable(page,forecastPanel.locator('[data-weather-state]'),name+' studio');
+   await verifyWeatherAfterSettled(page,forecastPanel,name+' studio');
    const observed=satPanel.locator('figure img');
    await observed.waitFor({state:'visible',timeout:30000});
    await page.waitForFunction(()=>{const img=document.querySelector('[data-r563-satellite-panel] figure img');return !!img&&img.complete},null,{timeout:30000});
@@ -137,7 +147,7 @@ try{
    const weather=workspace.locator('[data-earth-view="WEATHER"]');
    await weather.waitFor({state:'visible',timeout:30000});
    await page.waitForFunction(()=>{const el=document.querySelector('[data-earth-view="WEATHER"]');return el&&['READY','ERROR'].includes(el.getAttribute('data-weather-state'))},null,{timeout:30000});
-   if(await weather.getAttribute('data-weather-state')!=='READY')await assertWeatherProviderUnavailable(page,weather,name+' Earth weather');
+   await verifyWeatherAfterSettled(page,workspace,name+' Earth weather');
    await page.reload({waitUntil:'domcontentloaded'});
    await page.locator('.o7-nav-r519').getByRole('button',{name:'Explore'}).click();
    await page.locator('.o7-r519-portal[data-r519-visual-navigation="EXPLORE"] button[data-r519-direct="Earth Now"]').click();
