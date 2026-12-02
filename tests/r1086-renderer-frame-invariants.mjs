@@ -13,3 +13,7 @@ assert.equal(pickFramePointR1086([],0,0),null);
 assert.throws(()=>frameAddressIndicesR1086(20736,0,0),/INVALID/);
 assert.throws(()=>frameAddressIndicesR1086(20736,720,20736),/INVALID/);
 console.log('R1086 nine source profile bindings and exact rendered-frame picking across desktop/mobile widths PASS');
+
+assert.equal(pickFramePointR1086([null,{px:NaN,py:0},{px:Infinity,py:0}],0,0),null);
+const validPoint={px:3,py:4,address:37};
+assert.equal(pickFramePointR1086([null,{px:NaN,py:0},validPoint],3,4),validPoint);
