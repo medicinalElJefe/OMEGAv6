@@ -18,3 +18,5 @@ const lock1086=JSON.parse(fs.readFileSync(new URL('../package-lock.json',import.
 assert.equal(pkg1086.overrides.ws,'8.23.0');
 for(const [path,row] of Object.entries(lock1086.packages).filter(([p])=>p.endsWith('/ws'))){assert.equal(row.version,'8.23.0',path);assert.equal(row.integrity,'sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==',path)}
 console.log('R1086 locked ws security correction present; npm audit independently required.');
+
+await import('./r1086-renderer-frame-invariants.mjs');

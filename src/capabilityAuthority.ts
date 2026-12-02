@@ -84,3 +84,5 @@ export const CAPABILITY_AVAILABILITY_STATES=CAPABILITY_AVAILABILITY_STATES_R1086
 export function capabilityAvailability(name:string,observation:CapabilityAvailabilityObservation={}):CapabilityAvailability{
  return normalizeCapabilityAvailabilityR1086(capabilityReality(name),observation) as CapabilityAvailability;
 }
+
+export {OMEGA_RENDERER_CONTRACT} from './system/rendererFrameR1086.mjs';

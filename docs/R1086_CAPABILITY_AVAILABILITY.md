@@ -3,3 +3,7 @@ Preserves R168 reality and R143 route authority. The five availability states ar
 
 ## Dependency recovery
 GHSA-37g9-w4hg-h9qr (CVE-2026-140009) blocks the unchanged high-severity dependency audit. Preserve Wrangler and Miniflare while pinning their ws dependency to the upstream patched 8.23.0. The published archive integrity is corroborated by appwrite/sdk-generator at 628b92fff4f30ec443ec86da69446c3f521af972 and can1357/oh-my-pi at 8113bb7815e0196a30e170aa09e96325844c50c0. The runner must download the integrity-bound tarball and pass the existing npm audit and build; the editing environment cannot resolve the npm registry. No security checks are disabled.
+
+
+## Existing renderer recovery
+The Visual Instrument uses all nine canonical view profiles as distinct existing lens/spine combinations on its existing canvas, preserving manual custom reductions. Rendered-frame point coordinates are retained for selection, using exact CSS viewport dimensions and backing-store transform. Narrow-screen sampling includes the selected address and hit-testing is confined to actual rendered points. This is not a claim that the nine views complete every route, nor native/GPU validation or independently verified semantic visual fidelity.
