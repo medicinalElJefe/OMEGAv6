@@ -11,3 +11,10 @@ assert.equal(normalize('SOURCE_ACTIVE',{failed:true,degraded:true}).state,'FAILE
 assert.throws(()=>normalize('UNKNOWN'),/UNKNOWN/);assert.throws(()=>normalize('LOCAL_ACTIVE',{failed:'yes'}),/INVALID/);
 for(const r of ['RUNTIME_ACTIVE','SOURCE_ACTIVE','LOCAL_ACTIVE','EVIDENCE_GATED','DEVICE_GATED','PROVIDER_GATED','RESTORATION_DEBT','DONOR_ONLY']){const a=normalize(r);assert(states.includes(a.state));assert.equal(a.executionClaimed,false);assert.equal(a.canonicalMutation,false)}
 console.log('R1086 capability availability: exact reality mapping, current control degradation and no authority promotion PASS');
+
+const fs=await import('node:fs');
+const pkg1086=JSON.parse(fs.readFileSync(new URL('../package.json',import.meta.url),'utf8'));
+const lock1086=JSON.parse(fs.readFileSync(new URL('../package-lock.json',import.meta.url),'utf8'));
+assert.equal(pkg1086.overrides.ws,'8.23.0');
+for(const [path,row] of Object.entries(lock1086.packages).filter(([p])=>p.endsWith('/ws'))){assert.equal(row.version,'8.23.0',path);assert.equal(row.integrity,'sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==',path)}
+console.log('R1086 locked ws security correction present; npm audit independently required.');
