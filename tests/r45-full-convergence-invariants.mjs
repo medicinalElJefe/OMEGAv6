@@ -15,3 +15,5 @@ if(!home.includes("import SovereignCapabilityAtlasR61 from './SovereignCapabilit
 for(const token of ['.r61-capability-grid','grid-template-columns:repeat(3','@media(max-width:620px)','reality-source_active'])if(!capCss.includes(token))fail(`R61 responsive capability atlas CSS missing ${token}`);
 const combined=[op,work,shell,plugins,atlas,css,pkg,home,capAtlas,capCss].join('\n').toLowerCase();for(const forbidden of ['@appdeploy/client','omega-b021-max-convergence-iuv46o.v2.appdeploy.ai'])if(combined.includes(forbidden))fail(`forbidden builder/runtime dependency reference ${forbidden}`);
 console.log(`R45/R61 FULL CONVERGENCE PASS · ${surfaces.length}/44 registered · ${primary.length} primary + ${advanced.length} advanced = ${reachable.size}/44 reachable · operational command atlas truth-bound and mounted`);
+
+await import('./r1086-availability-invariants.mjs');
