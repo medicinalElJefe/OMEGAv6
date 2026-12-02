@@ -33,3 +33,20 @@ export function pickFramePointR1086(points,x,y){
  for(const p of points){if(!p||!Number.isFinite(p.px)||!Number.isFinite(p.py))continue;const distance=(p.px-x)**2+(p.py-y)**2;if(distance<best){best=distance;chosen=p}}
  return chosen;
 }
+
+ // Source-address stratification: preserve every twelve-cell parent block,
+ // retain its field extrema and the selected address. Full mode is lossless.
+ export function relationalFrameIndices(count,width,active,weight,detail='ADAPTIVE'){
+ if(!Number.isSafeInteger(count)||count<1||count>20736||!Number.isSafeInteger(active)||active<0||active>=count||!Number.isFinite(width)||width<=0||typeof weight!=='function'||!['ADAPTIVE','FULL'].includes(detail))throw Error('INVALID_RELATIONAL_FRAME');
+ if(detail==='FULL'||width>=720)return Array.from({length:count},(_,i)=>i);
+ const selected=new Set([active]);
+ const budget=width<360?2:4;
+ for(let start=0;start<count;start+=12){
+ const end=Math.min(count,start+12),rank=[];
+ for(let i=start;i<end;i++){const w=weight(i);if(!Number.isFinite(w))throw Error('INVALID_FRAME_WEIGHT');rank.push({i,w})}
+ rank.sort((a,b)=>a.w-b.w||a.i-b.i);
+ selected.add(rank[0].i);selected.add(rank[rank.length-1].i);
+ if(budget===4){selected.add(rank[Math.floor((rank.length-1)/3)].i);selected.add(rank[Math.ceil((rank.length-1)*2/3)].i)}
+ }
+ return [...selected].sort((a,b)=>a-b);
+ }
