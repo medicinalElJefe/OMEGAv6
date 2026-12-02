@@ -30,6 +30,6 @@ export function framePointR1086(x,y,z,{width,height,yaw,pitch,zoom}){
 export function pickFramePointR1086(points,x,y){
  if(!Number.isFinite(x)||!Number.isFinite(y)||!Array.isArray(points))return null;
  let chosen=null,best=Infinity;
- for(const p of points){const distance=(p.px-x)**2+(p.py-y)**2;if(distance<best){best=distance;chosen=p}}
+ for(const p of points){if(!p||!Number.isFinite(p.px)||!Number.isFinite(p.py))continue;const distance=(p.px-x)**2+(p.py-y)**2;if(distance<best){best=distance;chosen=p}}
  return chosen;
 }
