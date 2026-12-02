@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {exactRepositorySourceR1085} from '../cloudflare/lib/exactRepositorySourceR1085.mjs';
+const sha=s=>createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex'),head='a'.repeat(40),root='b'.repeat(40),sub='c'.repeat(40),body='export const recovered=37;\n',blob=sha(body);
+let reads=0,trees=0;
+const options={head,readCommit:async()=>({sha:head,tree:{sha:root}}),readTree:async h=>{trees++;return{tree:h===root?[{path:'src',sha:sub,type:'tree',mode:'040000'}]:[{path:'good.ts',sha:blob,type:'blob',mode:'100644'},{path:'link.ts',sha:blob,type:'blob',mode:'120000'}]}},readFile:async path=>{reads++;return{path,sha:blob,text:body}},blobSha:sha};
+const source=exactRepositorySourceR1085(options);
+assert.equal((await source.read('src/good.ts')).text,body);assert.equal((await source.read('src/good.ts')).sourceHead,head);assert.equal(reads,1);assert.equal(trees,2);
+assert.equal(await source.read('src/missing.ts'),null);await assert.rejects(source.read('src/link.ts'),/NON_REGULAR/);await assert.rejects(source.read('src/../good.ts'),/INVALID_PATH/);
+await assert.rejects(exactRepositorySourceR1085({...options,readFile:async path=>({path,sha:blob,text:body+'changed'})}).read('src/good.ts'),/BYTE_IDENTITY/);
+await assert.rejects(exactRepositorySourceR1085({...options,readTree:async()=>({truncated:true,tree:[]})}).read('src/good.ts'),/INCOMPLETE_TREE/);
+await assert.rejects(exactRepositorySourceR1085({...options,readCommit:async()=>({sha:'f'.repeat(40),tree:{sha:root}})}).read('src/good.ts'),/COMMIT_IDENTITY/);
+console.log('R1085 exact immutable source recovery, cache reuse and negative controls PASS');

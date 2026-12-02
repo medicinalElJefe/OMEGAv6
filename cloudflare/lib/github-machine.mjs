@@ -1,3 +1,4 @@
+import {exactRepositorySourceR1085} from './exactRepositorySourceR1085.mjs';
 import {R1084_TARGETS} from '../../src/system/selfBuildRecoveryR1084.mjs';
 import {AUTHORITY_BOUNDARIES,MACHINE_ID,decideCycle,reconcileObservedSource} from './evolution-policy.mjs';
 import {capsuleBody} from './generated-capsules.mjs';
@@ -99,33 +100,17 @@ async function collectCandidates(token,repo,policy){
   return candidates;
 }
 
-async function reconcileMainState(token,repo,mainSha,state,productionProof){
-  const observations=new Map(),treeCache=new Map();
-  // Walk the immutable Git tree, not Contents API path-presence (which may dereference symlinks).
-  const commit=await gh(token,`/repos/${repo}/git/commits/${mainSha}`);
-  async function tree(sha){
-   if(!/^[a-f0-9]{40}$/.test(String(sha)))throw Error('R1084 invalid tree SHA');
-   if(!treeCache.has(sha))treeCache.set(sha,await gh(token,`/repos/${repo}/git/trees/${sha}`));
-   const t=treeCache.get(sha);if(t?.truncated||!Array.isArray(t?.tree))throw Error('R1084 incomplete tree');return t.tree;
-  }
-  for(const capsule of state.roadmap||[]){
-   if(!Object.hasOwn(R1084_TARGETS,capsule?.id)||R1084_TARGETS[capsule.id]!==capsule.target)continue;
-   try{
-    const parts=capsule.target.split('/');let sha=commit.tree.sha,entry=null;
-    for(let i=0;i<parts.length;i++){
-     entry=(await tree(sha)).find(x=>x.path===parts[i]);
-     if(!entry)break;
-     if(i<parts.length-1){if(entry.type!=='tree'||entry.mode!=='040000')throw Error('R1084 non-directory');sha=entry.sha}
-     else if(entry.type!=='blob'||entry.mode!=='100644')throw Error('R1084 non-regular source');
-    }
-    if(!entry){observations.set(capsule.target,{status:'MISSING'});continue}
-    const file=await getRepoTextFile(token,repo,capsule.target,mainSha);
-    if(file.sha!==entry.sha||await gitBlobShaR430(file.text)!==entry.sha)throw Error('R1084 byte identity mismatch');
-    observations.set(capsule.target,{status:'READ',text:file.text});
-   }catch{observations.set(capsule.target,{status:'UNAVAILABLE'})}
-  }
-  const proof=productionProof?.head_sha===mainSha&&productionProof?.head_branch==='main'&&productionProof?.status==='completed'&&productionProof?.conclusion==='success'&&['push','workflow_dispatch'].includes(productionProof?.event)?{source:'CANONICAL_CI_CURRENT_MAIN',headSha:mainSha,runId:productionProof.id,event:productionProof.event}:null;
-  return reconcileObservedSource(state,observations,proof);
+function exactMainSourceR1085(token,repo,mainSha){
+ return exactRepositorySourceR1085({head:mainSha,readCommit:sha=>gh(token,`/repos/${repo}/git/commits/${sha}`),readTree:sha=>gh(token,`/repos/${repo}/git/trees/${sha}`),readFile:(path,ref)=>getRepoTextFile(token,repo,path,ref),blobSha:gitBlobShaR430});
+}
+async function reconcileMainState(token,repo,mainSha,state,productionProof,source=exactMainSourceR1085(token,repo,mainSha)){
+ const observations=new Map();
+ for(const capsule of state.roadmap||[]){
+  if(!Object.hasOwn(R1084_TARGETS,capsule?.id)||R1084_TARGETS[capsule.id]!==capsule.target)continue;
+  try{const file=await source.read(capsule.target);observations.set(capsule.target,file?{status:'READ',text:file.text}:{status:'MISSING'})}catch{observations.set(capsule.target,{status:'UNAVAILABLE'})}
+ }
+ const proof=productionProof?.head_sha===mainSha&&productionProof?.head_branch==='main'&&productionProof?.status==='completed'&&productionProof?.conclusion==='success'&&['push','workflow_dispatch'].includes(productionProof?.event)?{source:'CANONICAL_CI_CURRENT_MAIN',headSha:mainSha,runId:productionProof.id,event:productionProof.event}:null;
+ return reconcileObservedSource(state,observations,proof);
 }
 
 export function canonicalAdvancedItemIdsR465(state={}){
@@ -187,7 +172,8 @@ export async function inspectCycle({token,repo='medicinalElJefe/OMEGAv6',runtime
   const runs=await gh(token,`/repos/${repo}/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=30`);
   const productionProof=(runs.workflow_runs||[]).find(r=>r.head_sha===mainSha&&r.status==='completed'&&r.conclusion==='success')||null;
   const stateFile=await getRepoFile(token,repo,'public/omega-r170-selfbuild-state.json',mainSha);
-  const state=await reconcileMainState(token,repo,mainSha,stateFile.json,productionProof);
+  const source=exactMainSourceR1085(token,repo,mainSha);
+  const state=await reconcileMainState(token,repo,mainSha,stateFile.json,productionProof,source);
   const [capabilityR503,executionR503,heightenedR503,governedR503]=await Promise.all([
     getRepoTextFile(token,repo,'src/yearCorpusCapabilityGraphR474.ts',mainSha),
     getRepoTextFile(token,repo,'src/yearCorpusExecutionR473.ts',mainSha),
@@ -212,7 +198,9 @@ export async function inspectCycle({token,repo='medicinalElJefe/OMEGAv6',runtime
   const candidatePolicy=validateAutonomousCandidatePolicyR245(state.autonomousCandidatePolicy);
   const candidates=candidatePolicy.valid?await collectCandidates(token,repo,candidatePolicy.policy):[];
   let accuracyState={};try{accuracyState=(await getRepoFile(token,repo,'public/omega-r125-accuracy-state.json',mainSha)).json}catch{}
-  let convergenceMarkdown='';try{convergenceMarkdown=(await getRepoTextFile(token,repo,'docs/OMEGA_MISSING_CAPABILITY_CONVERGENCE_R386.md',mainSha)).text}catch{}
+  const convergenceSource=await source.read('docs/OMEGA_MISSING_CAPABILITY_CONVERGENCE_R386.md');
+  if(!convergenceSource)throw Error('R1085_CONVERGENCE_MATRIX_MISSING');
+  const convergenceMarkdown=convergenceSource.text;
   const recentDeclinedItemScars=(state.r388Receipts||[]).slice(-8)
     .flatMap(receipt=>(Array.isArray(receipt?.declinedItemScars)?receipt.declinedItemScars:[]))
     .map(row=>({
@@ -233,15 +221,12 @@ export async function inspectCycle({token,repo='medicinalElJefe/OMEGAv6',runtime
     const paths=[],sourceFiles=[];
     for(const candidate of item.affected||[]){
       const policy=repairPathPolicyR314(candidate);
-      if(policy.allowed&&await repoPathExists(token,repo,policy.path,mainSha)){
-        paths.push(policy.path);
-        sourceFiles.push(await getRepoTextFile(token,repo,policy.path,mainSha));
-      }
+      if(policy.allowed){const file=await source.read(policy.path);if(file){paths.push(policy.path);sourceFiles.push(file)}}
     }
     const proofPaths=[...new Set((item.acceptanceContract?.currentSourceProof?.requiredPathTokens||[]).map(row=>String(row?.path||'')).filter(Boolean))];
     const proofSourceFiles=[];
     for(const proofPath of proofPaths){
-      if(await repoPathExists(token,repo,proofPath,mainSha))proofSourceFiles.push(await getRepoTextFile(token,repo,proofPath,mainSha));
+      const file=await source.read(proofPath);if(file)proofSourceFiles.push(file);
     }
     const currentSourceProof=evaluateCurrentConvergenceSourceR507({item,sourceFiles:proofPaths.length?proofSourceFiles:sourceFiles});
     if(currentSourceProof.applicable&&currentSourceProof.satisfied){
@@ -293,7 +278,7 @@ async function ensureNoCompetingCandidate(token,repo,state,mainSha){
 async function proposeR314AiCycle({inspection,token,repo,ai,model}){
   const{mainSha,state,decision,r314}=inspection;const target=decision.repairTarget;
   if(!target?.targetable)return{...inspection,mutation:'NONE',reason:'R314 repair target is not targetable'};
-  const contextFiles=[];for(const path of target.paths)contextFiles.push(await getRepoTextFile(token,repo,path,mainSha));
+  const contextSource=exactMainSourceR1085(token,repo,mainSha),contextFiles=[];for(const path of target.paths){const file=await contextSource.read(path);if(!file||file.sourceHead!==mainSha)throw Error('R1085_REPAIR_SOURCE_MISSING_OR_WRONG_HEAD:'+path);contextFiles.push(file)}
   const stage={id:'CLOUD-01-R314-AI-REPAIR',baseSha:mainSha,residualFingerprint:r314.residualState.vector.fingerprint,repairId:target.repairId,paths:target.paths,calculusWorkerPacket:inspection.workerContextR503?.packet||null};
   const repair=await proposeAiRepairR314({ai,model:model||R314_AI_REPAIR_MODEL_DEFAULT,residual:target.residual,stage,contextFiles});
   if(!repair.ok)return{...inspection,mutation:'NONE',reason:repair.state,repair:{state:repair.state,reasons:repair.reasons||repair.validation?.reasons||[],attempts:repair.attempts||[],rejectionHistory:repair.rejectionHistory||[],reformulated:repair.reformulated===true}};
@@ -399,7 +384,7 @@ async function proposeR388BacklogCycle({inspection,token,repo,ai,model}){
   let chosen=null,lastRepair=null,lastItem=null;
   for(const target of targets){
     const item=target.item;lastItem=item;
-    const contextFiles=[];for(const path of target.paths)contextFiles.push(await getRepoTextFile(token,repo,path,mainSha));
+    const contextSource=exactMainSourceR1085(token,repo,mainSha),contextFiles=[];for(const path of target.paths){const file=await contextSource.read(path);if(!file||file.sourceHead!==mainSha)throw Error('R1085_REPAIR_SOURCE_MISSING_OR_WRONG_HEAD:'+path);contextFiles.push(file)}
     const stage={id:'CLOUD-01-R388-CONVERGENCE-BUILD',baseSha:mainSha,itemId:item.id,section:item.section,paths:target.paths,externalProofRequired:item.externalProofRequired===true,semanticAcceptanceContract:item.acceptanceContract||null,calculusWorkerPacket:inspection.workerContextR503?.packet||null};
     const repair=await proposeAiRepairR314({ai,model:model||R314_AI_REPAIR_MODEL_DEFAULT,residual:target.residual,stage,contextFiles});
     lastRepair=repair;

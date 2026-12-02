@@ -248,3 +248,11 @@ assert.equal(flockContext1005.context.canonicalMutation,false);
 const forgedField1005=JSON.parse(JSON.stringify(transfer1003.field));forgedField1005.result.values[0]+=.1;
 await assert.rejects(()=>attachSaiCloudR1005(base1005,forgedField1005,true,digest1003),/replay mismatch/);
 console.log('R1005 PASS: opt-in bounded SAI context for existing cloud dispatch, no local allocation or Canon mutation.');
+
+await import('./r1085-continuity-invariants.mjs');
+
+const conceptionUi1085=read('src/ConceptionInvestigationR1083.tsx');
+assert.ok(control.includes("tab==='INVESTIGATE'&&<ConceptionInvestigationR1083/>"));
+assert.ok(conceptionUi1085.includes("await post('/replay',raw,'OMEGA_SOURCE_CONCEPTION_RESOLUTION_R1083')"));
+assert.ok(conceptionUi1085.includes('Recover receipt</button>')&&conceptionUi1085.includes('Verify and retain</button>'));
+assert.ok(!runtime.includes('.slice(-500)'));
