@@ -1,3 +1,4 @@
+import {normalizeCapabilityAvailabilityR1086,CAPABILITY_AVAILABILITY_STATES_R1086} from './system/capabilityAvailabilityR1086.mjs';
 export const OMEGA_VIEW_LENSES=['FIELD','SURFACE','SKIN','GRAPH','ASSEMBLY','MATERIAL','EVIDENCE','CANON','TRAVERSAL'] as const;
 export type OmegaViewLens=typeof OMEGA_VIEW_LENSES[number];
 export type CapabilityImplementation='INLINE'|'SPECIALIST'|'SHARED_SUITE';
@@ -75,3 +76,13 @@ export function capabilityPredecessorReality(name:string):CapabilityReality{retu
 export function isPrimaryOperationalCapability(name:string){const r=capabilityReality(name);return r!=='DONOR_ONLY'&&r!=='RESTORATION_DEBT'}
 export const CAPABILITY_REALITY_LABEL:Record<CapabilityReality,string>={RUNTIME_ACTIVE:'LIVE',SOURCE_ACTIVE:'SOURCE',LOCAL_ACTIVE:'LOCAL',EVIDENCE_GATED:'EVIDENCE',DEVICE_GATED:'DEVICE',PROVIDER_GATED:'PROVIDER',RESTORATION_DEBT:'RESTORE',DONOR_ONLY:'DONOR'};
 export const CAPABILITY_BOUNDARY='R168 separates historical predecessor status from current successor reality. View lenses are alternate presentations/inspections of the same authoritative packet; they do not create new evidence, physical dimensions or state authorities. Current routing uses one capabilityReality authority. Gated means proof/provider/device work is still required, not broken. Local/source capability does not imply external native execution, and no capability promotes CanonState outside R125.';
+
+export type CapabilityAvailabilityState='READY'|'AVAILABLE_NOT_CONFIGURED'|'OPTIONAL_NOT_INSTALLED'|'DEGRADED'|'FAILED';
+export type CapabilityAvailabilityObservation={failed?:boolean;degraded?:boolean;optional?:boolean;installed?:boolean;configured?:boolean;controlMissing?:boolean};
+export type CapabilityAvailability={state:CapabilityAvailabilityState;reason:string;reality:CapabilityReality;executionClaimed:false;canonicalMutation:false};
+export const CAPABILITY_AVAILABILITY_STATES=CAPABILITY_AVAILABILITY_STATES_R1086 as readonly CapabilityAvailabilityState[];
+export function capabilityAvailability(name:string,observation:CapabilityAvailabilityObservation={}):CapabilityAvailability{
+ return normalizeCapabilityAvailabilityR1086(capabilityReality(name),observation) as CapabilityAvailability;
+}
+
+export {OMEGA_RENDERER_CONTRACT} from './system/rendererFrameR1086.mjs';

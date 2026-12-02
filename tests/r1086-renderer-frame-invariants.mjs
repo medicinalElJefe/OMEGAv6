@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {OMEGA_RENDERER_CONTRACT as profiles,rendererProfileR1086,frameAddressIndicesR1086,framePointR1086,pickFramePointR1086} from '../src/system/rendererFrameR1086.mjs';
+assert.deepEqual(Object.keys(profiles),['FIELD','SURFACE','SKIN','GRAPH','ASSEMBLY','MATERIAL','EVIDENCE','CANON','TRAVERSAL']);
+assert.equal(new Set(Object.values(profiles).map(p=>p.lens+':'+p.spine)).size,9);
+for(const p of Object.values(profiles)){assert.equal(rendererProfileR1086(p.lens,p.spine),p.id);assert.equal(p.canonicalMutation,false)}
+for(const width of [220,299,300,719,720,1280])for(const active of [0,1,10367,20735]){
+ const addresses=frameAddressIndicesR1086(20736,width,active);assert.equal(new Set(addresses).size,addresses.length);assert(addresses.includes(active));assert.equal(addresses.length,width<720?10368+(active%2):20736);
+ const frame={width,height:345,yaw:.4,pitch:.08,zoom:1};
+ const points=addresses.map(address=>({...framePointR1086(Math.sin(address*.001),Math.cos(address*.001),Math.sin(address*.0005)*.2,frame),address}));
+ const target=points.find(p=>p.address===active);assert.equal(pickFramePointR1086(points,target.px,target.py).address,active);
+}
+assert.equal(pickFramePointR1086([],0,0),null);
+assert.throws(()=>frameAddressIndicesR1086(20736,0,0),/INVALID/);
+assert.throws(()=>frameAddressIndicesR1086(20736,720,20736),/INVALID/);
+console.log('R1086 nine source profile bindings and exact rendered-frame picking across desktop/mobile widths PASS');
