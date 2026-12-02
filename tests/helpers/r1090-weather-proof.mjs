@@ -12,8 +12,12 @@ export async function assertRenderedWeatherTruth(widget,label,response){
  const payload=await response.json();
  if(state==='ERROR')verifyUnavailableWeatherEnvelope(payload,label);
  else if(payload?.schema!=='OMEGA_EARTH_WEATHER_R375'||payload?.ok!==true||payload?.canonicalMutation!==false||!payload?.current||!Array.isArray(payload?.hourly)||payload.hourly.length<24||!Array.isArray(payload?.daily)||payload.daily.length<7)throw Error(label+': incomplete HTTP 200 weather evidence');
- await widget.locator('[data-weather-state]').waitFor({state:'attached',timeout:30000});
- await widget.locator('[data-weather-state="'+state+'"]').waitFor({state:'attached',timeout:30000});
+ if(typeof payload?.evidenceHash!=='string'||!/^[0-9a-f]{64}$/i.test(payload.evidenceHash))throw Error(label+': weather response missing SHA-256 evidence receipt');
+ const lat=Number(payload?.target?.lat),lon=Number(payload?.target?.lon);
+ if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)throw Error(label+': returned weather target invalid');
+ // The actual rendered panel must be painted from this exact response; a
+ // previous READY/ERROR state, another target, or another request hash fails.
+ await widget.locator('[data-weather-state="'+state+'"][data-weather-evidence-hash="'+payload.evidenceHash+'"][data-weather-target="'+lat.toFixed(5)+','+lon.toFixed(5)+'"]').waitFor({state:'attached',timeout:30000});
  if(state==='ERROR'){
   const error=await widget.locator('.earth-r375-error').textContent({timeout:10000});
   if(!error||!/OMEGA request failed \(502\)/.test(error))throw Error(label+': 502 missing explicit unavailable UI '+String(error));
