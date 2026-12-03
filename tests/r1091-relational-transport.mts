@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {compileRelationalFieldR1091} from '../src/system/relationalFieldTransportR1091.mjs';
-import {relationalFieldCatalogR1091,sourceFieldTransportR1091} from '../src/relationalFieldRuntimeR1091';
+import {relationalFieldCatalogR1091,sourceFieldTransportR1091,parseRelationalActionsR1092,restoreRelationalReceiptR1092,RELATIONAL_RECEIPT_LIMIT_R1092} from '../src/relationalFieldRuntimeR1091';
 import {value} from '../src/corpusPack';
 const N=20736,synthetic=Float64Array.from({length:N},(_,i)=>Math.sin(i*.13)+i%12/7);
 for(const B of [12,144,1728]){
@@ -18,3 +18,23 @@ for(const descriptor of catalog){const data=Float64Array.from({length:N},(_,i)=>
 const source=await sourceFieldTransportR1091('predict.continuity',12),receipt=source.execute({origin:0,actions:[1,2,-1,-2]});assert(receipt.transport.passed);assert.equal(receipt.modeContext.origin.audit.sourceRecords,179);assert.equal(receipt.modeContext.destination.audit.canonLenses,62);assert.deepEqual(source.replay(receipt),receipt);assert.throws(()=>source.replay({...receipt,empirical:true}),/MISMATCH/);
 await assert.rejects(sourceFieldTransportR1091('invented',12),/UNKNOWN/);
 console.log('R1091 full release numerical fields:',catalog.length,'verified shift/group cases:',cases,'with source-bound mode context and replay');
+
+assert.deepEqual(parseRelationalActionsR1092('1, -2 2,-1'),[1,-2,2,-1]);
+assert.deepEqual(parseRelationalActionsR1092(''),[]);
+for(const bad of ['0','1.0','1e0','3','-3',Array(177).fill('1').join(',')])assert.throws(()=>parseRelationalActionsR1092(bad),/RELATIONAL_PATH/);
+const mappings=[[37,73],[37,-73],[-37,73],[-37,-73],[73,37],[73,-37],[-73,37],[-73,-37]];
+for(let mapping=0;mapping<mappings.length;mapping++){
+ const actions=[1,1,-2],origin=N-1,rho=.95,initial=2.5;
+ const candidate=source.execute({origin,actions,mapping,rho,initial});
+ assert(candidate.transport.passed);
+ const [a,b]=mappings[mapping];
+ assert.equal(candidate.transport.frames.at(-1).address,((origin+2*a-b)%N+N)%N);
+ const recovered=await restoreRelationalReceiptR1092(JSON.stringify(candidate,null,2),origin);
+ assert.deepEqual(recovered,candidate);
+}
+await assert.rejects(restoreRelationalReceiptR1092(JSON.stringify(receipt),1),/ORIGIN_MISMATCH/);
+await assert.rejects(restoreRelationalReceiptR1092(JSON.stringify({...receipt,empirical:true}),0),/MISMATCH/);
+await assert.rejects(restoreRelationalReceiptR1092(JSON.stringify({...receipt,transport:{...receipt.transport,mapping:1}}),0),/MISMATCH/);
+await assert.rejects(restoreRelationalReceiptR1092(JSON.stringify({schema:'untrusted'}),0),/SCHEMA/);
+await assert.rejects(restoreRelationalReceiptR1092(' '.repeat(RELATIONAL_RECEIPT_LIMIT_R1092+1),0),/BUDGET/);
+console.log('R1092: all eight signed mappings, custom ordered paths, exact receipt roundtrip, wrong-origin and tamper refusal');
