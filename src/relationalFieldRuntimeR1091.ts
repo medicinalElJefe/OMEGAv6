@@ -58,3 +58,38 @@ export async function recoverRelationalLedgerR1093(raw:string|null,origin:number
  const receipt=await restoreRelationalReceiptR1092(JSON.stringify(entry.payload.receipt),origin);
  return {receipt,entryHash:entry.entry_hash,ledgerHead:proof.head,entries:proof.entries};
 }
+
+export const RELATIONAL_COMPARISON_LIMIT_R1094=2*RELATIONAL_RECEIPT_LIMIT_R1092;
+export async function compareRelationalPathsR1094(primary:any,alternativeActions:number[],origin:number){
+ if(!Number.isInteger(origin)||origin<0||origin>=20736||primary?.transport?.origin!==origin)throw Error('RELATIONAL_COMPARISON_ORIGIN');
+ if(!Array.isArray(alternativeActions)||alternativeActions.length>176||!alternativeActions.every(a=>[1,-1,2,-2].includes(a)))throw Error('RELATIONAL_COMPARISON_PATH');
+ const verified=await restoreRelationalReceiptR1092(JSON.stringify(primary),origin);
+ const t=verified.transport;
+ const source=await sourceFieldTransportR1091(verified.provenance.field.name,t.groupSize);
+ const alternative=source.execute({origin,actions:alternativeActions,mapping:t.mapping,rho:t.rho,initial:t.initial});
+ if(!alternative.transport.passed)throw Error('RELATIONAL_COMPARISON_VERIFICATION_HELD');
+ const u=alternative.transport;
+ const a=t.frames.at(-1),b=u.frames.at(-1);
+ const delta=u.history.final-t.history.final;
+ if(!Number.isFinite(delta))throw Error('RELATIONAL_COMPARISON_OVERFLOW');
+ const summary={
+  sameEndpoint:a.address===b.address,
+  sameOrderedActions:JSON.stringify(t.actions)===JSON.stringify(u.actions),
+  sameObservationSequence:JSON.stringify(t.frames.slice(1).map((f:any)=>f.value))===JSON.stringify(u.frames.slice(1).map((f:any)=>f.value)),
+  sameFinalModeledMemory:t.history.final===u.history.final,
+  memoryDelta:delta,
+  primaryEndpoint:a.address,alternativeEndpoint:b.address,
+  primaryMemory:t.history.final,alternativeMemory:u.history.final,
+  sourceSha256:t.sourceSha256
+ };
+ const body={schema:'OMEGA_RELATIONAL_PATH_COMPARISON_R1094',primary:verified,alternative,summary,canonicalMutation:false,empirical:false,authority:'SHARED_RELEASE_SOURCE_ORDERED_MODEL_COMPARISON_NOT_INDEPENDENT_OBSERVATION'};
+ return {...body,comparisonSha256:hashText(JSON.stringify(body))};
+}
+export async function restoreRelationalComparisonR1094(text:string,origin:number){
+ if(typeof text!=='string'||text.length>RELATIONAL_COMPARISON_LIMIT_R1094||new TextEncoder().encode(text).byteLength>RELATIONAL_COMPARISON_LIMIT_R1094)throw Error('RELATIONAL_COMPARISON_BUDGET');
+ const raw=JSON.parse(text);
+ if(raw?.schema!=='OMEGA_RELATIONAL_PATH_COMPARISON_R1094')throw Error('RELATIONAL_COMPARISON_SCHEMA');
+ const expected=await compareRelationalPathsR1094(raw.primary,raw.alternative?.transport?.actions,origin);
+ if(JSON.stringify(expected)!==JSON.stringify(raw))throw Error('RELATIONAL_COMPARISON_MISMATCH');
+ return expected;
+}
