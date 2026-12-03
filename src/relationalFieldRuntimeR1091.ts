@@ -21,3 +21,24 @@ export async function sourceFieldTransportR1091(name:string,groupSize:number){
  };
  return {provenance,field,execute:(input:any)=>bind(field.receipt(input)),replay:(raw:any)=>{const expected=bind(field.replay(raw?.transport));if(JSON.stringify(expected)!==JSON.stringify(raw))throw Error('RELEASE_RELATIONAL_RECEIPT_MISMATCH');return expected}};
 }
+
+/** R1092: retain R1091 receipt schema and replay original source, not imported claims. */
+export const RELATIONAL_RECEIPT_LIMIT_R1092=1024*1024;
+export function parseRelationalActionsR1092(text:string):number[]{
+ if(typeof text!=='string'||text.length>2048)throw Error('RELATIONAL_PATH_BUDGET');
+ const clean=text.trim();
+ if(!clean)return [];
+ const parts=clean.split(/[,\s]+/);
+ if(parts.length>176||parts.some(p=>!['1','-1','2','-2'].includes(p)))throw Error('RELATIONAL_PATH_INVALID');
+ return parts.map(Number);
+}
+export async function restoreRelationalReceiptR1092(text:string,origin:number){
+ if(typeof text!=='string'||text.length>RELATIONAL_RECEIPT_LIMIT_R1092||new TextEncoder().encode(text).byteLength>RELATIONAL_RECEIPT_LIMIT_R1092)throw Error('RELATIONAL_RECEIPT_BUDGET');
+ const raw=JSON.parse(text);
+ if(raw?.schema!=='OMEGA_RELEASE_RELATIONAL_RECEIPT_R1091'||raw?.provenance?.kind!=='EMBEDDED_RELEASE_RECONSTRUCTION'||typeof raw?.provenance?.field?.name!=='string'||![12,144,1728].includes(raw?.transport?.groupSize))throw Error('RELATIONAL_RECEIPT_SCHEMA');
+ if(!Number.isInteger(origin)||origin<0||origin>=20736||raw.transport.origin!==origin)throw Error('RELATIONAL_RECEIPT_ORIGIN_MISMATCH');
+ const source=await sourceFieldTransportR1091(raw.provenance.field.name,raw.transport.groupSize);
+ const receipt=source.replay(raw);
+ if(!receipt.transport.passed)throw Error('RELATIONAL_RECEIPT_VERIFICATION_HELD');
+ return receipt;
+}
