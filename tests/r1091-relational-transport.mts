@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {compileRelationalFieldR1091} from '../src/system/relationalFieldTransportR1091.mjs';
-import {relationalFieldCatalogR1091,sourceFieldTransportR1091,parseRelationalActionsR1092,restoreRelationalReceiptR1092,RELATIONAL_RECEIPT_LIMIT_R1092} from '../src/relationalFieldRuntimeR1091';
+import {relationalFieldCatalogR1091,sourceFieldTransportR1091,parseRelationalActionsR1092,restoreRelationalReceiptR1092,RELATIONAL_RECEIPT_LIMIT_R1092,recoverRelationalLedgerR1093,RELATIONAL_SAI_EVENT_R1093} from '../src/relationalFieldRuntimeR1091';
+import {appendLedgerR1085,SAI_LEDGER_KEY_R1085} from '../src/saiLedgerContinuityR1085.mjs';
 import {value} from '../src/corpusPack';
 const N=20736,synthetic=Float64Array.from({length:N},(_,i)=>Math.sin(i*.13)+i%12/7);
 for(const B of [12,144,1728]){
@@ -38,3 +39,25 @@ await assert.rejects(restoreRelationalReceiptR1092(JSON.stringify({...receipt,tr
 await assert.rejects(restoreRelationalReceiptR1092(JSON.stringify({schema:'untrusted'}),0),/SCHEMA/);
 await assert.rejects(restoreRelationalReceiptR1092(' '.repeat(RELATIONAL_RECEIPT_LIMIT_R1092+1),0),/BUDGET/);
 console.log('R1092: all eight signed mappings, custom ordered paths, exact receipt roundtrip, wrong-origin and tamper refusal');
+
+const memory=new Map<string,string>();
+const storage={getItem:(k:string)=>memory.get(k)??null,setItem:(k:string,v:string)=>{memory.set(k,v)}};
+const retained=(r:any)=>({receipt:r,canonicalMutation:false,empirical:false});
+appendLedgerR1085(storage,RELATIONAL_SAI_EVENT_R1093,retained(receipt));
+const latest=source.execute({origin:0,actions:[2,1,-2,-1],mapping:2});
+const last=appendLedgerR1085(storage,RELATIONAL_SAI_EVENT_R1093,retained(latest));
+const other=source.execute({origin:1,actions:[1]});
+const head=appendLedgerR1085(storage,RELATIONAL_SAI_EVENT_R1093,retained(other));
+const raw=storage.getItem(SAI_LEDGER_KEY_R1085)!;
+const recovered=await recoverRelationalLedgerR1093(raw,0);
+assert.deepEqual(recovered.receipt,latest);
+assert.equal(recovered.entryHash,last.entry_hash);
+assert.equal(recovered.ledgerHead,head.entry_hash);
+assert.equal(recovered.entries,3);
+assert.equal(storage.getItem(SAI_LEDGER_KEY_R1085),raw);
+await assert.rejects(recoverRelationalLedgerR1093(raw,2),/NO_RECEIPT_FOR_ORIGIN/);
+const altered=JSON.parse(raw);altered[0].payload.empirical=true;
+await assert.rejects(recoverRelationalLedgerR1093(JSON.stringify(altered),0),/HASH_MISMATCH/);
+appendLedgerR1085(storage,RELATIONAL_SAI_EVENT_R1093,retained({...latest,receiptSha256:'0'.repeat(64)}));
+await assert.rejects(recoverRelationalLedgerR1093(storage.getItem(SAI_LEDGER_KEY_R1085),0),/MISMATCH/);
+console.log('R1093: whole-chain verification, latest matching origin, source replay, read-only recovery and invalid-chain refusal');
