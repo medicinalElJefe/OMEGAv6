@@ -384,6 +384,10 @@ jobs:
         env:
           OMEGA_E2E_URL: http://127.0.0.1:4173
         run: node tests/r741-directed-source-route-browser-e2e.mjs
+      - name: Prove R1093 signed relational Atlas controls and SAI recovery on desktop/mobile
+        env:
+          OMEGA_E2E_URL: http://127.0.0.1:4173
+        run: node tests/r1093-relational-browser-e2e.mjs
       - name: Prove R742 four-axis Atlas traversal on candidate desktop/mobile
         env:
           OMEGA_E2E_URL: http://127.0.0.1:4173
