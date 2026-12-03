@@ -1,3 +1,4 @@
+import RelationalTransportR1091 from './RelationalTransportR1091';
 import {useMemo,useState} from 'react';
 import {structuralDynamicFrame,structuralDynamicSvg,structuralDynamicFrameReceipt} from './system/structuralDynamicFrame.mjs';
 import {executeStructuralDynamic,verifyStructuralDynamic,cartesianAt,nestedAt,independentIndexFor,rankVisitation} from './system/structuralDynamicRelativity.mjs';
@@ -47,6 +48,7 @@ export default function StructuralDynamicWorkbench({entity}:{entity:number}){
   <div style={{display:'flex',flexWrap:'wrap',gap:10}}>{[{name:'Visitation weight',v:weight,set:setWeight},{name:'Attenuation',v:attenuation,set:setAttenuation},{name:'Historical carry',v:carry,set:setCarry}].map(c=><label key={c.name}>{c.name}<input type='range' min={0} max={1000000} step={10000} value={c.v} onChange={e=>c.set(Number(e.target.value))}/>{(c.v/1000000).toFixed(2)}</label>)}<label>Optional observed address<input value={observed} onChange={e=>setObserved(e.target.value)} placeholder='No observation'/></label></div>
   <div style={{display:'flex',flexWrap:'wrap',gap:8}}>{['U37','U73','U37_INVERSE','U73_INVERSE','UNIT','UNIT_INVERSE'].map(c=><button key={c} disabled={busy} onClick={()=>void execute(c)}>{c}</button>)}<button disabled={busy} onClick={()=>void load()}>Recover verified entity history</button></div>
   {state&&<><p>Position {state.traversal.position} · phase slip {state.phase.slip} · observed residual {state.phase.residual} · attenuation {state.attenuation.value/1000000} · memory {state.memory.carry/1000000} · contradictions {state.evidence.contradictions}/{state.evidence.observations}</p><div style={{display:'grid',gap:6}}>{[{label:'Attenuation',value:state.attenuation.value/1000000},{label:'Historical carry',value:state.memory.carry/1000000},{label:'Contradiction fraction',value:state.evidence.observations?state.evidence.contradictions/state.evidence.observations:0}].map(x=><label key={x.label}>{x.label} <meter min={0} max={1} value={x.value}/></label>)}</div><p>{state.memory.visits.length} sparse visited addresses · {receipt.journal.length} verified journal events</p><button onClick={()=>download('structural-dynamic-evidence.json',JSON.stringify(receipt,null,2),'application/json')}>Export verified evidence ledger</button>{priorities.length>0&&<p>Experimental priority order: {priorities.slice(0,4).map((c:any)=>c.address).join(', ')} (not an intelligence law)</p>}</>}
+  <RelationalTransportR1091 entity={entity}/>
   {error&&<p role='alert'>{error}</p>}
  </section>
 }
