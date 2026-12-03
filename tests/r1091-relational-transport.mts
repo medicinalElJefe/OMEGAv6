@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {compileRelationalFieldR1091} from '../src/system/relationalFieldTransportR1091.mjs';
-import {relationalFieldCatalogR1091,sourceFieldTransportR1091,parseRelationalActionsR1092,restoreRelationalReceiptR1092,RELATIONAL_RECEIPT_LIMIT_R1092,recoverRelationalLedgerR1093,RELATIONAL_SAI_EVENT_R1093} from '../src/relationalFieldRuntimeR1091';
+import {relationalFieldCatalogR1091,sourceFieldTransportR1091,parseRelationalActionsR1092,restoreRelationalReceiptR1092,RELATIONAL_RECEIPT_LIMIT_R1092,recoverRelationalLedgerR1093,RELATIONAL_SAI_EVENT_R1093,compareRelationalPathsR1094,restoreRelationalComparisonR1094,RELATIONAL_COMPARISON_LIMIT_R1094} from '../src/relationalFieldRuntimeR1091';
 import {appendLedgerR1085,SAI_LEDGER_KEY_R1085} from '../src/saiLedgerContinuityR1085.mjs';
 import {value} from '../src/corpusPack';
 const N=20736,synthetic=Float64Array.from({length:N},(_,i)=>Math.sin(i*.13)+i%12/7);
@@ -61,3 +61,32 @@ await assert.rejects(recoverRelationalLedgerR1093(JSON.stringify(altered),0),/HA
 appendLedgerR1085(storage,RELATIONAL_SAI_EVENT_R1093,retained({...latest,receiptSha256:'0'.repeat(64)}));
 await assert.rejects(recoverRelationalLedgerR1093(storage.getItem(SAI_LEDGER_KEY_R1085),0),/MISMATCH/);
 console.log('R1093: whole-chain verification, latest matching origin, source replay, read-only recovery and invalid-chain refusal');
+
+for(let mapping=0;mapping<8;mapping++){
+ const origin=N-1,rho=.972,initial=2;
+ const primary=source.execute({origin,actions:[1,2,-1,-2],mapping,rho,initial});
+ const pair=await compareRelationalPathsR1094(primary,[2,1,-2,-1],origin);
+ assert.equal(pair.summary.sameEndpoint,true);
+ assert.equal(pair.summary.sameOrderedActions,false);
+ assert.equal(pair.summary.primaryEndpoint,origin);
+ assert.equal(pair.summary.alternativeEndpoint,origin);
+ assert.equal(pair.primary.provenance.sourceSha256,pair.alternative.provenance.sourceSha256);
+ const independent=(r:any)=>r.transport.frames.slice(1).reduce((h:number,f:any)=>rho*h+value(f.address,'predict.continuity'),initial);
+ assert.equal(pair.summary.memoryDelta,independent(pair.alternative)-independent(pair.primary));
+ assert.equal(pair.summary.sameFinalModeledMemory,independent(pair.alternative)===independent(pair.primary));
+ assert.deepEqual(await restoreRelationalComparisonR1094(JSON.stringify(pair),origin),pair);
+}
+const identical=await compareRelationalPathsR1094(receipt,receipt.transport.actions,0);
+assert.equal(identical.summary.sameEndpoint,true);
+assert.equal(identical.summary.sameOrderedActions,true);
+assert.equal(identical.summary.sameObservationSequence,true);
+assert.equal(identical.summary.sameFinalModeledMemory,true);
+assert.equal(identical.summary.memoryDelta,0);
+const displaced=await compareRelationalPathsR1094(receipt,[1],0);
+assert.equal(displaced.summary.sameEndpoint,false);
+await assert.rejects(compareRelationalPathsR1094(receipt,[3],0),/COMPARISON_PATH/);
+await assert.rejects(compareRelationalPathsR1094(receipt,[1],1),/COMPARISON_ORIGIN/);
+await assert.rejects(restoreRelationalComparisonR1094(JSON.stringify({...identical,summary:{...identical.summary,memoryDelta:1}}),0),/COMPARISON_MISMATCH/);
+await assert.rejects(restoreRelationalComparisonR1094(JSON.stringify({...identical,alternative:{...identical.alternative,empirical:true}}),0),/COMPARISON_MISMATCH/);
+await assert.rejects(restoreRelationalComparisonR1094(' '.repeat(RELATIONAL_COMPARISON_LIMIT_R1094+1),0),/COMPARISON_BUDGET/);
+console.log('R1094: eight mappings, equal endpoints versus ordered histories, independent affine recurrence, paired replay and tamper refusal');
