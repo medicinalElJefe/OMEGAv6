@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {compileRelationalFieldR1091} from '../src/system/relationalFieldTransportR1091.mjs';
 import {relationalFieldCatalogR1091,sourceFieldTransportR1091,parseRelationalActionsR1092,restoreRelationalReceiptR1092,RELATIONAL_RECEIPT_LIMIT_R1092,recoverRelationalLedgerR1093,RELATIONAL_SAI_EVENT_R1093,compareRelationalPathsR1094,restoreRelationalComparisonR1094,RELATIONAL_COMPARISON_LIMIT_R1094,RELATIONAL_COMPARISON_EVENT_R1095,prepareRelationalComparisonR1095,recoverRelationalComparisonLedgerR1095} from '../src/relationalFieldRuntimeR1091';
-import {appendLedgerR1085,SAI_LEDGER_KEY_R1085} from '../src/saiLedgerContinuityR1085.mjs';
+import {appendLedgerR1085,SAI_LEDGER_KEY_R1085,exportLedgerArchiveR1096,previewLedgerArchiveR1096,restoreLedgerArchiveR1096,decodeLedgerR1085} from '../src/saiLedgerContinuityR1085.mjs';
 import {value} from '../src/corpusPack';
 const N=20736,synthetic=Float64Array.from({length:N},(_,i)=>Math.sin(i*.13)+i%12/7);
 for(const B of [12,144,1728]){
@@ -119,3 +119,25 @@ await assert.rejects(prepareRelationalComparisonR1095({...identical,comparisonSh
 appendLedgerR1085(comparisonStorage,RELATIONAL_COMPARISON_EVENT_R1095,{...newer,comparisonSha256:'0'.repeat(64)});
 await assert.rejects(recoverRelationalComparisonLedgerR1095(comparisonStorage.getItem(SAI_LEDGER_KEY_R1085),0),/RECIPE_MISMATCH/);
 console.log('R1095: compact recipe, both receipt commitments, latest-origin recovery, shared ledger preservation, read-only replay and corrupt recipe refusal');
+
+const archiveTarget=new Map<string,string>();
+const archiveStorage={getItem:(k:string)=>archiveTarget.get(k)??null,setItem:(k:string,v:string)=>{archiveTarget.set(k,v)}};
+const prefixRaw=JSON.stringify(decodeLedgerR1085(comparisonRaw).slice(0,2));
+const prefixArchive=JSON.stringify(exportLedgerArchiveR1096(prefixRaw));
+const initialTransfer=previewLedgerArchiveR1096(prefixArchive,null);
+restoreLedgerArchiveR1096(archiveStorage,prefixArchive,initialTransfer);
+assert.deepEqual((await recoverRelationalComparisonLedgerR1095(prefixRaw,0)).comparison,identical);
+const extensionArchive=JSON.stringify(exportLedgerArchiveR1096(comparisonRaw));
+const transfer=previewLedgerArchiveR1096(extensionArchive,archiveStorage.getItem(SAI_LEDGER_KEY_R1085));
+assert.equal(transfer.change.entryDelta,2);
+assert.equal(transfer.change.prefixEntriesPreserved,2);
+assert.equal(transfer.change.suffixEntriesHashed,2);
+assert.equal(transfer.change.duplicatePrefixEntriesHashed,0);
+restoreLedgerArchiveR1096(archiveStorage,extensionArchive,transfer);
+const restoredRaw=archiveStorage.getItem(SAI_LEDGER_KEY_R1085);
+assert.equal(restoredRaw,comparisonRaw);
+assert.deepEqual((await recoverRelationalComparisonLedgerR1095(restoredRaw,0)).comparison,displaced);
+assert.deepEqual((await recoverRelationalComparisonLedgerR1095(restoredRaw,1)).comparison,otherPair);
+assert.deepEqual((await recoverRelationalLedgerR1093(restoredRaw,0)).receipt,receipt);
+assert.equal(archiveStorage.getItem(SAI_LEDGER_KEY_R1085),comparisonRaw);
+console.log('R1096/R1095 convergence: measured two-entry extension restores original single receipt and both origin-specific comparison commitments');

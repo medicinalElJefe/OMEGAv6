@@ -1,9 +1,29 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
 import {evaluateSuccessorCycleR535} from '../src/system/selfBuildSuccessorAdmissionR535.js';
 import {verifySuccessorSourcesR542} from '../src/system/selfBuildSourceBytesProofR542.js';
 
 export const R812_SCHEMA='OMEGA_GOVERNED_SUCCESSOR_CYCLE_R812';
+const digestR1097=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
+// This measures advancement of verified proposal evidence, not source execution.
+// Each dependency is resolved from the retained frontier, and only the newly
+// verified source capsule contributes to the next commitment.
+function measureSuccessorSequenceR1097(priorState,manifest,source,admission){
+ const retained=new Set(priorState.admittedSourceCapsules);
+ const genesis={intent:'EXTEND_VERIFIED_SUCCESSOR_PROPOSAL',predecessorGeneration:priorState.generation,admittedIds:[...retained],canonicalMutation:false};
+ let head=digestR1097(genesis),verifiedBytes=0;
+ const steps=[];
+ for(const id of admission.executionOrder){
+  const capsule=manifest.capsules.find(c=>c.id===id),proof=source.checked.find(p=>p.capsuleId===id);
+  if(!proof||!Number.isSafeInteger(proof.sourceBytes)||proof.sourceBytes<0||retained.has(id)||capsule.prerequisites.some(p=>!retained.has(p)))throw Error('R1097_SUCCESSOR_FRONTIER_INVALID');
+  const before={resolvedCapsules:retained.size,verifiedNewSourceBytes:verifiedBytes};
+  retained.add(id);verifiedBytes+=proof.sourceBytes;
+  const body={intent:'RESOLVE_NEXT_SOURCE_VERIFIED_CAPSULE',capsuleId:id,target:proof.target,dependencies:[...capsule.prerequisites],sourceSha256:proof.actualSha256,previousHash:head,before,after:{resolvedCapsules:retained.size,verifiedNewSourceBytes:verifiedBytes},capsuleDelta:1,sourceByteDelta:proof.sourceBytes};
+  head=digestR1097(body);steps.push({...body,stepSha256:head});
+ }
+ return {schema:'OMEGA_MEASURED_SUCCESSOR_SEQUENCE_R1097',genesis,genesisSha256:digestR1097(genesis),steps,head,verifiedNewSourceBytes:verifiedBytes,verifiedNewCapsules:steps.length,sourceExecutionClaimed:false,sourceMutationAuthorized:false,canonicalMutation:false,productionAdmissionAuthorized:false};
+}
 /** Prepare a new bounded candidate cycle. Does not mutate the prior state or admit source. */
 export function prepareSuccessorCycleR812({priorState,manifest,root=process.cwd()}){
  const bytes=verifySuccessorSourcesR542(manifest,{root});
@@ -12,6 +32,7 @@ export function prepareSuccessorCycleR812({priorState,manifest,root=process.cwd(
  // A manifest-supplied deploymentProof is a claim, not an independently checked GitHub/Worker receipt.
  // Never issue a pipeline-ready decision from self-asserted production evidence.
  const sourceReady=bytes.valid&&admission.status==='READY_FOR_SEPARATE_GOVERNED_REVIEW';
+ const measuredSequence=sourceReady?measureSuccessorSequenceR1097(priorState,manifest,bytes,admission):null;
  const ready=false; // Source-only evaluation cannot authorize promotion.
  const cycle=ready?{
   schema:R812_SCHEMA,revision:'R812',active:true,generation:0,maxAutonomousGenerations:manifest.capsules.length,
@@ -25,7 +46,7 @@ export function prepareSuccessorCycleR812({priorState,manifest,root=process.cwd(
   sourceMutationAuthorized:false,canonicalAdmission:false,productionAdmissionAuthorized:false,
   requiresR245GeneratorExtension:true,requiresR503WorkerAdmission:true,requiresR164ResidualGate:true
  }:null;
- return{schema:R812_SCHEMA,status:sourceReady?'SOURCE_VERIFIED_AWAITING_INDEPENDENT_PRODUCTION_PROOF':'HELD',reasons:sourceReady?[...reasons,'INDEPENDENT_PRODUCTION_PROOF_REQUIRED']:reasons,sourceProof:bytes,admission,cycle};
+ return{schema:R812_SCHEMA,status:sourceReady?'SOURCE_VERIFIED_AWAITING_INDEPENDENT_PRODUCTION_PROOF':'HELD',reasons:sourceReady?[...reasons,'INDEPENDENT_PRODUCTION_PROOF_REQUIRED']:reasons,sourceProof:bytes,admission,measuredSequence,cycle};
 }
 
 /** Only a trusted external verifier may authorize the successor proposal.
@@ -57,7 +78,7 @@ export async function verifyAndPrepareSuccessorCycleR812({priorState,manifest,ro
   sourceMutationAuthorized:false,canonicalAdmission:false,productionAdmissionAuthorized:false,
   requiresR245GeneratorExtension:true,requiresR503WorkerAdmission:true,requiresR164ResidualGate:true
  };
- return{...source,status:'VERIFIED_FOR_SEPARATE_GOVERNED_REVIEW',reasons:[],cycle,independentProductionProof:{source:proof.source,exactPromotedSha:sha,liveRuntimeSha:proof.liveRuntimeSha,productionBrowserVerified:true,githubRunConclusion:'success',githubRunId:proof.githubRunId}};
+ return{...source,status:'VERIFIED_FOR_SEPARATE_GOVERNED_REVIEW',reasons:[],cycle:{...cycle,measuredSequence:source.measuredSequence},independentProductionProof:{source:proof.source,exactPromotedSha:sha,liveRuntimeSha:proof.liveRuntimeSha,productionBrowserVerified:true,githubRunConclusion:'success',githubRunId:proof.githubRunId}};
 }
 
 export function writeSuccessorProposalR812({priorState,manifest,root=process.cwd(),output}){

@@ -7,7 +7,7 @@ export function verifySuccessorSourcesR542(manifest,{root=process.cwd()}={}){
  const reasons=[],checked=[];
  const capsules=Array.isArray(manifest?.capsules)?manifest.capsules:[];
  const proofs=Array.isArray(manifest?.sourceProofs)?manifest.sourceProofs:[];
- const ids=new Set(),proofIds=new Set();
+ const ids=new Set(),proofIds=new Set(),targets=new Set();
  const trustedRoot=path.resolve(root);
  for(const proof of proofs){
   const id=String(proof?.capsuleId||'');
@@ -22,11 +22,13 @@ export function verifySuccessorSourcesR542(manifest,{root=process.cwd()}={}){
   if(!target.startsWith('src/generated/selfbuildR535/') || !/^[A-Za-z0-9_-]+\.(ts|js)$/.test(target.slice('src/generated/selfbuildR535/'.length))){
    reasons.push('UNSAFE_TARGET:'+id);continue;
   }
+  if(targets.has(target)){reasons.push('DUPLICATE_SOURCE_TARGET:'+id);continue}
+  targets.add(target);
   const absolute=path.resolve(trustedRoot,target);
   if(!absolute.startsWith(trustedRoot+path.sep)){
    reasons.push('UNSAFE_TARGET:'+id);continue;
   }
-  let sha;
+  let sha,sourceBytes;
   try{
    let current=absolute;
    while(current!==trustedRoot){
@@ -36,12 +38,14 @@ export function verifySuccessorSourcesR542(manifest,{root=process.cwd()}={}){
     if(current!==absolute&&!stat.isDirectory())throw Error('not directory');
     current=path.dirname(current);
    }
-   sha=createHash('sha256').update(fs.readFileSync(absolute)).digest('hex');
+   const bytes=fs.readFileSync(absolute);
+   sourceBytes=bytes.byteLength;
+   sha=createHash('sha256').update(bytes).digest('hex');
   }catch{reasons.push('SOURCE_UNAVAILABLE:'+id);continue}
   if(proof?.status!=='SOURCE_HASH_VERIFIED'||proof.actualSha256!==sha){
    reasons.push('SOURCE_HASH_MISMATCH:'+id);continue;
   }
-  checked.push({capsuleId:id,target,actualSha256:sha});
+  checked.push({capsuleId:id,target,actualSha256:sha,sourceBytes});
  }
  for(const id of proofIds)if(!ids.has(id))reasons.push('ORPHAN_SOURCE_PROOF:'+id);
  return{schema:'OMEGA_R542_SOURCE_BYTES_PROOF',valid:reasons.length===0&&capsules.length>0,reasons,checked,canonicalAdmission:false};
