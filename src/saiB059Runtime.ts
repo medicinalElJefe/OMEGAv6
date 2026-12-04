@@ -1,4 +1,4 @@
-import {SAI_LEDGER_KEY_R1085,decodeLedgerR1085,appendLedgerR1085,verifyLedgerR1085} from './saiLedgerContinuityR1085.mjs';
+import {SAI_LEDGER_KEY_R1085,decodeLedgerR1085,appendLedgerR1085,verifyLedgerR1085,exportLedgerArchiveR1096,previewLedgerArchiveR1096,restoreLedgerArchiveR1096,SAI_LEDGER_ARCHIVE_LIMIT_R1096} from './saiLedgerContinuityR1085.mjs';
 import {corpusState} from './corpusRuntime';
 
 export const SAI_B059_RELEASE='OMEGA SAI B059';
@@ -73,7 +73,19 @@ export function readSaiLedgerRaw(){return localStorage.getItem(SAI_LEDGER_KEY_R1
 export async function appendSaiLedger(event:string,payload:any):Promise<SaiLedgerEntry>{
  // All new writers serialize across tabs. No unsafe fallback when locks are absent.
  if(!navigator.locks)throw Error('SAI_LEDGER_EXCLUSIVE_LOCK_REQUIRED');
- return navigator.locks.request(SAI_LEDGER_KEY_R1085,()=>appendLedgerR1085(localStorage,event,payload));
+ const row=await navigator.locks.request(SAI_LEDGER_KEY_R1085,()=>appendLedgerR1085(localStorage,event,payload));
+ window.dispatchEvent(new Event(SAI_LEDGER_CHANGED_R1096));
+ return row;
+}
+export const SAI_LEDGER_CHANGED_R1096='omega:sai-ledger-changed';
+export {SAI_LEDGER_ARCHIVE_LIMIT_R1096};
+export function exportSaiLedgerArchive(){return exportLedgerArchiveR1096(readSaiLedgerRaw())}
+export function previewSaiLedgerArchive(text:string){return previewLedgerArchiveR1096(text,readSaiLedgerRaw())}
+export async function restoreSaiLedgerArchive(text:string,preview:ReturnType<typeof previewSaiLedgerArchive>){
+ if(!navigator.locks)throw Error('SAI_LEDGER_EXCLUSIVE_LOCK_REQUIRED');
+ const result=await navigator.locks.request(SAI_LEDGER_KEY_R1085,()=>restoreLedgerArchiveR1096(localStorage,text,preview));
+ if(result.added)window.dispatchEvent(new Event(SAI_LEDGER_CHANGED_R1096));
+ return result;
 }
 export async function verifySaiLedger(rows:SaiLedgerEntry[]){return verifyLedgerR1085(rows)}
 export async function verifyStoredSaiLedger(){try{return verifyLedgerR1085(decodeLedgerR1085(readSaiLedgerRaw()))}catch{return{passed:false,entries:0,head:null,reason:'STORED_LEDGER_UNREADABLE'}}}
