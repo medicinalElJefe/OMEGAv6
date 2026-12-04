@@ -116,21 +116,7 @@ export async function executeSourceBackedLemmaWorkersR816({
  if(!Number.isInteger(workerTimeoutMs)||workerTimeoutMs<1000||workerTimeoutMs>120000)throw Error('INVALID_WORKER_TIMEOUT');
  const {evidence,observations}=deriveSourceBackedLemmasR816({root,manifest,priorState,independentProductionProof});
  const atlas=compileLemmaAtlasR815({evidence});
- const groups=Array.from({length:parallelism},()=>[]);
- for(const p of atlas.partitions){
-  groups[p.worker%parallelism].push({partition:p,stage:atlas.stages[p.worker%12]});
- }
- const threads=groups.map(assignments=>new Promise((resolve,reject)=>{
-  const worker=new Worker(new URL(import.meta.url),{workerData:{assignments}});
-  const timeout=setTimeout(()=>{worker.terminate();reject(Error('R816_WORKER_TIMEOUT'))},workerTimeoutMs);
-  let settled=false;
-  const finish=(error,value)=>{if(settled)return;settled=true;clearTimeout(timeout);
-   worker.terminate();if(error)reject(error);else resolve(value)};
-  worker.once('message',msg=>msg?.ok?finish(null,msg.receipts):finish(Error('R816_WORKER_FAILED:'+msg?.error)));
-  worker.once('error',error=>finish(error));
-  worker.once('exit',code=>{if(code!==0)finish(Error('R816_WORKER_EXIT:'+code))});
- }));
- const receipts=(await Promise.all(threads)).flat().sort((a,b)=>a.worker-b.worker);
+ const {receipts}=await dispatchLemmaPartitionsR1098(atlas,atlas.partitions,parallelism,workerTimeoutMs);
  const audit=verifyExecutedLemmaReceiptsR816({atlas,receipts});
  const passed=audit.valid;
  return{
@@ -146,4 +132,84 @@ export async function executeSourceBackedLemmaWorkersR816({
    admissionReasons:observations.admission?.reasons??[]
   }
  };
+}
+
+async function dispatchLemmaPartitionsR1098(atlas,partitions,parallelism,workerTimeoutMs){
+ const groups=Array.from({length:parallelism},()=>[]);
+ for(const [i,p] of partitions.entries()){
+  groups[i%parallelism].push({partition:p,stage:atlas.stages[p.worker%12]});
+ }
+ const threads=groups.filter(assignments=>assignments.length).map(assignments=>new Promise((resolve,reject)=>{
+  const worker=new Worker(new URL(import.meta.url),{workerData:{assignments}});
+  const timeout=setTimeout(()=>{worker.terminate();reject(Error('R816_WORKER_TIMEOUT'))},workerTimeoutMs);
+  let settled=false;
+  const finish=(error,value)=>{if(settled)return;settled=true;clearTimeout(timeout);
+   worker.terminate();if(error)reject(error);else resolve(value)};
+  worker.once('message',msg=>msg?.ok?finish(null,msg.receipts):finish(Error('R816_WORKER_FAILED:'+msg?.error)));
+  worker.once('error',error=>finish(error));
+  worker.once('exit',code=>{if(!settled)finish(Error('R816_WORKER_EXIT_BEFORE_RETURN:'+code))});
+ }));
+ const receipts=(await Promise.all(threads)).flat().sort((a,b)=>a.worker-b.worker);
+ return {receipts,actualNodeWorkerThreads:threads.length};
+}
+function validateExecutionOptionsR1098(parallelism,workerTimeoutMs){
+ if(!isMainThread)throw Error('R816_CONTROLLER_MUST_RUN_ON_MAIN_THREAD');
+ if(!Number.isInteger(parallelism)||parallelism<1||parallelism>12)throw Error('INVALID_PARALLELISM');
+ if(!Number.isInteger(workerTimeoutMs)||workerTimeoutMs<1000||workerTimeoutMs>120000)throw Error('INVALID_WORKER_TIMEOUT');
+}
+const summarizeObservationsR1098=observations=>({
+ sourceValid:observations.source?.valid??null,
+ sourceReasons:observations.source?.reasons??[],
+ admissionStatus:observations.admission?.status??null,
+ admissionReasons:observations.admission?.reasons??[]
+});
+const snapshotDigestR1098=({atlas,receipts})=>digest({atlas,receipts});
+// Trust is confined to this session's private verified snapshot, never caller
+// supplied receipts or a claimed audit flag. New evidence is always derived
+// through the original R542/R535 source and admission checks.
+export async function createMeasuredLemmaSessionR1098(options={}){
+ const initial=await executeSourceBackedLemmaWorkersR816(options);
+ if(!initial.audit.valid||initial.executedCellCount!==CELLS)throw Error('R1098_BASELINE_VERIFICATION_FAILED');
+ let current=structuredClone(initial),step=0,head=snapshotDigestR1098(current),busy=false;
+ const initialHead=head;
+ const snapshot=()=>structuredClone({schema:'OMEGA_R1098_MEASURED_LEMMA_SNAPSHOT',step,initialHead,head,atlas:current.atlas,receipts:current.receipts,coveredCellCount:CELLS,decision:current.atlas.decision,sourceMutationAuthorized:false,productionAdmissionAuthorized:false,actualCloudWorkersDispatched:0,observationalSummary:current.observationalSummary});
+ async function advance({root=process.cwd(),manifest,priorState,independentProductionProof=null,parallelism=12,workerTimeoutMs=60000}={}){
+  validateExecutionOptionsR1098(parallelism,workerTimeoutMs);
+  if(busy)throw Error('R1098_CONCURRENT_TRANSFORMATION_REFUSED');
+  busy=true;
+  try{
+   const {evidence,observations}=deriveSourceBackedLemmasR816({root,manifest,priorState,independentProductionProof});
+   const atlas=compileLemmaAtlasR815({evidence});
+   const changedStages=atlas.stages.filter((s,i)=>JSON.stringify(s)!==JSON.stringify(current.atlas.stages[i]));
+   const changedIndices=new Set(changedStages.map(s=>s.index));
+   const changed=atlas.partitions.filter(p=>changedIndices.has(p.worker%12));
+   const {receipts:fresh,actualNodeWorkerThreads}=await dispatchLemmaPartitionsR1098(atlas,changed,parallelism,workerTimeoutMs);
+   const expectedIds=new Set(changed.map(p=>p.worker)),seen=new Set();
+   if(fresh.length!==changed.length)throw Error('R1098_CHANGED_PARTITION_COUNT');
+   const nextReceipts=current.receipts.slice();
+   for(const r of fresh){
+    const id=r?.worker;
+    if(!expectedIds.has(id)||seen.has(id))throw Error('R1098_CHANGED_PARTITION_IDENTITY');
+    const expected=computePartition(atlas.partitions[id],atlas.stages[id%12]);
+    if(JSON.stringify(r)!==JSON.stringify(expected))throw Error('R1098_CHANGED_PARTITION_MISMATCH:'+id);
+    seen.add(id);nextReceipts[id]=r;
+   }
+   // Cell-chain receipts do not depend on R815's upstream partition hash.
+   // R815 global continuity is freshly derived for all 144 partitions;
+   // only unchanged local cell chains are carried from private verified state.
+   const next={atlas,receipts:nextReceipts,observationalSummary:summarizeObservationsR1098(observations)};
+   const cells=changed.length*CELLS_PER_WORKER;
+   const change={schema:'OMEGA_R1098_MEASURED_LEMMA_TRANSFORMATION',intent:'RECOMPUTE_ONLY_CHANGED_LEMMA_CELL_CHAINS',step:step+1,previousTransformationSha256:head,
+    before:{atlasChainRoot:current.atlas.chainRoot,snapshotSha256:snapshotDigestR1098(current),decision:current.atlas.decision,counts:current.atlas.counts},
+    after:{atlasChainRoot:atlas.chainRoot,snapshotSha256:snapshotDigestR1098(next),decision:atlas.decision,counts:atlas.counts},
+    changedLemmas:changedStages.map(s=>({lemma:s.lemma,before:current.atlas.stages[s.index],after:s})),
+    changedPartitionIds:changed.map(p=>p.worker),freshlyExecutedCellCount:cells,independentlyRecomputedCellCount:cells,retainedVerifiedCellCount:CELLS-cells,coveredCellCount:CELLS,
+    rebuiltAtlasPartitionCount:WORKERS,actualNodeWorkerThreads,actualCloudWorkersDispatched:0,
+    sourceMutationAuthorized:false,productionAdmissionAuthorized:false,canonicalMutation:false};
+   const changeSha256=digest(change);
+   current=next;step++;head=changeSha256;
+   return structuredClone({change:{...change,changeSha256},snapshot:snapshot()});
+  }finally{busy=false}
+ }
+ return Object.freeze({snapshot,advance});
 }
