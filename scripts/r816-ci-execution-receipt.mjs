@@ -5,13 +5,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {executeSourceBackedLemmaWorkersR816,createMeasuredLemmaSessionR1098} from './r816-executed-lemma-workers.mjs';
+import {createMeasuredLemmaSessionR1098} from './r816-executed-lemma-workers.mjs';
 const root=path.resolve(fileURLToPath(new URL('..',import.meta.url)));
 const output=path.join(root,'artifacts/r816-ci-cell-execution-receipt.json');
 if(fs.existsSync(output))throw Error('R816_RECEIPT_OVERWRITE_REFUSED');
 const priorState=JSON.parse(fs.readFileSync(path.join(root,'public/omega-r170-selfbuild-state.json'),'utf8'));
-const execution=await executeSourceBackedLemmaWorkersR816({root,priorState,parallelism:12});
 const session=await createMeasuredLemmaSessionR1098({root,priorState,parallelism:12});
+const execution=session.baselineExecution();
 const unchanged=await session.advance({root,priorState,parallelism:12});
 if(unchanged.change.freshlyExecutedCellCount!==0||unchanged.change.independentlyRecomputedCellCount!==0||
  unchanged.change.retainedVerifiedCellCount!==20736||unchanged.change.actualNodeWorkerThreads!==0||
