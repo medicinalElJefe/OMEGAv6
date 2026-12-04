@@ -5,12 +5,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {executeSourceBackedLemmaWorkersR816} from './r816-executed-lemma-workers.mjs';
+import {executeSourceBackedLemmaWorkersR816,createMeasuredLemmaSessionR1098} from './r816-executed-lemma-workers.mjs';
 const root=path.resolve(fileURLToPath(new URL('..',import.meta.url)));
 const output=path.join(root,'artifacts/r816-ci-cell-execution-receipt.json');
 if(fs.existsSync(output))throw Error('R816_RECEIPT_OVERWRITE_REFUSED');
 const priorState=JSON.parse(fs.readFileSync(path.join(root,'public/omega-r170-selfbuild-state.json'),'utf8'));
 const execution=await executeSourceBackedLemmaWorkersR816({root,priorState,parallelism:12});
+const session=await createMeasuredLemmaSessionR1098({root,priorState,parallelism:12});
+const unchanged=await session.advance({root,priorState,parallelism:12});
+if(unchanged.change.freshlyExecutedCellCount!==0||unchanged.change.independentlyRecomputedCellCount!==0||
+ unchanged.change.retainedVerifiedCellCount!==20736||unchanged.change.actualNodeWorkerThreads!==0||
+ unchanged.change.before.snapshotSha256!==unchanged.change.after.snapshotSha256||
+ JSON.stringify(unchanged.snapshot.atlas)!==JSON.stringify(execution.atlas)||
+ JSON.stringify(unchanged.snapshot.receipts)!==JSON.stringify(execution.receipts))throw Error('R1098_CI_INCREMENTAL_PROOF_FAILED');
 if(!execution.audit.valid||execution.executedCellCount!==20736||execution.actualCloudWorkersDispatched!==0||
  execution.decision!=='HELD')throw Error('R816_CI_PROOF_BOUNDARY_FAILED');
 const receipt={
@@ -21,10 +28,13 @@ const receipt={
  sourceBytesProven:false,
  productionProven:false,
  r503WorkerProven:false,
- ...execution
+ ...execution,
+ measuredTransformationR1098:unchanged.change
 };
 fs.mkdirSync(path.dirname(output),{recursive:true});
 fs.writeFileSync(output,JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});
 console.log('R816 CI CELL EXECUTION VERIFIED: '+receipt.executedCellCount+
  ' addresses; '+receipt.receipts.length+' recomputable partition receipts; '+
  receipt.actualNodeWorkerThreads+' real local threads; production/source UNKNOWN; decision HELD');
+
+console.log('R1098 CI MEASURED NO-OP: '+unchanged.change.freshlyExecutedCellCount+' newly executed cells, '+unchanged.change.retainedVerifiedCellCount+' retained verified cells, '+unchanged.change.actualNodeWorkerThreads+' new worker threads');
