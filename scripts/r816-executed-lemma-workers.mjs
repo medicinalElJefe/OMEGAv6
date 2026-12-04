@@ -211,5 +211,5 @@ export async function createMeasuredLemmaSessionR1098(options={}){
    return structuredClone({change:{...change,changeSha256},snapshot:snapshot()});
   }finally{busy=false}
  }
- return Object.freeze({snapshot,advance});
+ return Object.freeze({baselineExecution:()=>structuredClone(initial),snapshot,advance});
 }
