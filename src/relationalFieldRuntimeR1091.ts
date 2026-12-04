@@ -93,3 +93,33 @@ export async function restoreRelationalComparisonR1094(text:string,origin:number
  if(JSON.stringify(expected)!==JSON.stringify(raw))throw Error('RELATIONAL_COMPARISON_MISMATCH');
  return expected;
 }
+
+export const RELATIONAL_COMPARISON_EVENT_R1095='R1095_RELATIONAL_COMPARISON_REPLAY_VERIFIED';
+// Store a compact replay recipe and both original receipt commitments, not a
+// duplicate of every frame. Recovery depends on the same release source.
+function comparisonRecipeR1095(pair:any){
+ const t=pair.primary.transport;
+ return {schema:'OMEGA_RELATIONAL_COMPARISON_RECIPE_R1095',provenance:pair.primary.provenance,
+  request:{origin:t.origin,groupSize:t.groupSize,mapping:t.mapping,rho:t.rho,initial:t.initial,primaryActions:t.actions,alternativeActions:pair.alternative.transport.actions},
+  primarySha256:pair.primary.receiptSha256,alternativeSha256:pair.alternative.receiptSha256,comparisonSha256:pair.comparisonSha256,
+  canonicalMutation:false,empirical:false};
+}
+export async function prepareRelationalComparisonR1095(pair:any,origin:number){
+ const verified=await restoreRelationalComparisonR1094(JSON.stringify(pair),origin);
+ return comparisonRecipeR1095(verified);
+}
+export async function recoverRelationalComparisonLedgerR1095(raw:string|null,origin:number){
+ if(!Number.isInteger(origin)||origin<0||origin>=20736)throw Error('RELATIONAL_COMPARISON_ORIGIN');
+ if(raw!==null&&(raw.length>SAI_LEDGER_LIMIT_R1085||new TextEncoder().encode(raw).byteLength>SAI_LEDGER_LIMIT_R1085))throw Error('RELATIONAL_LEDGER_BUDGET');
+ const rows=decodeLedgerR1085(raw),proof=verifyLedgerR1085(rows);
+ if(!proof.passed)throw Error('RELATIONAL_LEDGER_'+proof.reason);
+ const entry=[...rows].reverse().find((r:any)=>r.event===RELATIONAL_COMPARISON_EVENT_R1095&&r.payload?.request?.origin===origin);
+ if(!entry)throw Error('RELATIONAL_LEDGER_NO_COMPARISON_FOR_ORIGIN');
+ const recipe=entry.payload,q=recipe.request;
+ if(recipe.schema!=='OMEGA_RELATIONAL_COMPARISON_RECIPE_R1095'||recipe.canonicalMutation!==false||recipe.empirical!==false||recipe.provenance?.kind!=='EMBEDDED_RELEASE_RECONSTRUCTION'||typeof recipe.provenance.field?.name!=='string'||![12,144,1728].includes(q.groupSize))throw Error('RELATIONAL_COMPARISON_RECIPE_INVALID');
+ const source=await sourceFieldTransportR1091(recipe.provenance.field.name,q.groupSize);
+ const primary=source.execute({origin,actions:q.primaryActions,mapping:q.mapping,rho:q.rho,initial:q.initial});
+ const comparison=await compareRelationalPathsR1094(primary,q.alternativeActions,origin);
+ if(JSON.stringify(comparisonRecipeR1095(comparison))!==JSON.stringify(recipe))throw Error('RELATIONAL_COMPARISON_RECIPE_MISMATCH');
+ return {comparison,entryHash:entry.entry_hash,ledgerHead:proof.head,entries:proof.entries};
+}
