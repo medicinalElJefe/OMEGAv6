@@ -33,3 +33,42 @@ export function appendLedgerR1085(storage,event,payload,timestamp=new Date().toI
  if(storage.getItem(SAI_LEDGER_KEY_R1085)!==next)throw Error('SAI_LEDGER_WRITE_NOT_CONFIRMED');
  return row;
 }
+
+export const SAI_LEDGER_ARCHIVE_LIMIT_R1096=16*1024*1024;
+const byteLengthR1096=s=>new TextEncoder().encode(s).byteLength;
+export function exportLedgerArchiveR1096(raw){
+ // Even damaged raw evidence remains exportable for forensic inspection.
+ let verification;
+ try{verification=verifyLedgerR1085(decodeLedgerR1085(raw))}catch{verification={passed:false,entries:0,head:null,reason:'STORED_LEDGER_UNREADABLE'}}
+ return {schema:'OMEGA_SAI_LEDGER_ARCHIVE_R1096',raw,rawSha256:hashText(JSON.stringify(raw)),verification,canonicalMutation:false,authority:'LOCAL_CHAIN_INTEGRITY_NOT_SOURCE_ADMISSION'};
+}
+function boundedRowsR1096(raw){
+ if(raw!==null&&(typeof raw!=='string'||raw.length>SAI_LEDGER_LIMIT_R1085||byteLengthR1096(raw)>SAI_LEDGER_LIMIT_R1085))throw Error('SAI_LEDGER_ARCHIVE_RAW_BUDGET');
+ const rows=decodeLedgerR1085(raw),proof=verifyLedgerR1085(rows);
+ if(!proof.passed)throw Error('SAI_LEDGER_ARCHIVE_'+proof.reason);
+ return {rows,proof};
+}
+export function previewLedgerArchiveR1096(text,localRaw){
+ if(typeof text!=='string'||text.length>SAI_LEDGER_ARCHIVE_LIMIT_R1096||byteLengthR1096(text)>SAI_LEDGER_ARCHIVE_LIMIT_R1096)throw Error('SAI_LEDGER_ARCHIVE_BUDGET');
+ const envelope=JSON.parse(text);
+ if(!envelope||typeof envelope!=='object'||!Object.hasOwn(envelope,'raw')||envelope.canonicalMutation!==false)throw Error('SAI_LEDGER_ARCHIVE_SCHEMA');
+ if(envelope.schema!==undefined&&envelope.schema!=='OMEGA_SAI_LEDGER_ARCHIVE_R1096')throw Error('SAI_LEDGER_ARCHIVE_SCHEMA');
+ const incoming=boundedRowsR1096(envelope.raw),local=boundedRowsR1096(localRaw);
+ if(envelope.schema&& (envelope.rawSha256!==hashText(JSON.stringify(envelope.raw))||envelope.authority!=='LOCAL_CHAIN_INTEGRITY_NOT_SOURCE_ADMISSION'))throw Error('SAI_LEDGER_ARCHIVE_DIGEST');
+ if(envelope.verification?.passed!==true||envelope.verification.entries!==incoming.proof.entries||envelope.verification.head!==incoming.proof.head)throw Error('SAI_LEDGER_ARCHIVE_VERIFICATION_MISMATCH');
+ if(incoming.rows.length<local.rows.length)throw Error('SAI_LEDGER_ARCHIVE_ROLLBACK_REFUSED');
+ for(let i=0;i<local.rows.length;i++)if(canonical(local.rows[i])!==canonical(incoming.rows[i]))throw Error('SAI_LEDGER_ARCHIVE_DIVERGENT_HISTORY');
+ const added=incoming.rows.length-local.rows.length;
+ return {status:added?'VERIFIED_EXTENSION':'ALREADY_CURRENT',localEntries:local.rows.length,incomingEntries:incoming.rows.length,added,head:incoming.proof.head,localRawSha256:hashText(JSON.stringify(localRaw)),archiveSha256:hashText(text),canonicalMutation:false};
+}
+export function restoreLedgerArchiveR1096(storage,text,preview){
+ const prior=storage.getItem(SAI_LEDGER_KEY_R1085);
+ const current=previewLedgerArchiveR1096(text,prior);
+ if(JSON.stringify(current)!==JSON.stringify(preview))throw Error('SAI_LEDGER_ARCHIVE_PREVIEW_CHANGED');
+ if(!current.added)return current;
+ const next=JSON.parse(text).raw;
+ if(storage.getItem(SAI_LEDGER_KEY_R1085)!==prior)throw Error('SAI_LEDGER_CONCURRENT_CHANGE');
+ storage.setItem(SAI_LEDGER_KEY_R1085,next);
+ if(storage.getItem(SAI_LEDGER_KEY_R1085)!==next)throw Error('SAI_LEDGER_WRITE_NOT_CONFIRMED');
+ return current;
+}
