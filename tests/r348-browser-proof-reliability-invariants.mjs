@@ -17,7 +17,17 @@ assert.ok(!r237.includes("waitUntil:'networkidle'"),'R237 browser proof must not
 assert.ok(r237.includes("waitUntil:'domcontentloaded'"),'R237 must use deterministic DOM readiness');
 assert.ok(r237.includes('timeout --signal=TERM --kill-after=15s 180s'),'R237 command proof must be hard-bounded');
 assert.ok(r237.includes('timeout --signal=TERM --kill-after=15s 150s'),'R243 motion proof must be hard-bounded');
-assert.ok(r237.includes('timeout-minutes: 12'),'R237 local browser job needs a job-level fail-closed ceiling');
+// R1096: observed dependency installation exhausted the original 12/14-minute
+// outer jobs before the strictly bounded browser commands could finish.
+// Keep exact finite ceilings per job and retain the independent child deadlines.
+const localR237=(r237.match(/^  local-browser-proof:\n([\s\S]*?)(?=^  menu-browser-proof:)/m)||[])[1]||'';
+const menuR237=(r237.match(/^  menu-browser-proof:\n([\s\S]*)/m)||[])[1]||'';
+assert.match(localR237,/^    timeout-minutes: 30$/m,'R237 local browser job must retain the evidence-calibrated finite 30-minute ceiling');
+assert.match(menuR237,/^    timeout-minutes: 35$/m,'R237 full menu job must retain the evidence-calibrated finite 35-minute ceiling');
+assert.ok(localR237.includes('timeout --signal=TERM --kill-after=15s 180s')&&localR237.includes('timeout --signal=TERM --kill-after=15s 150s'),'R237 local proof retains both independent child deadlines');
+assert.ok(menuR237.includes('timeout --signal=TERM --kill-after=15s 600s')&&menuR237.includes('node tests/r884-all-44-menu-browser-e2e.mjs'),'R237 menu proof must retain the complete bounded 44-route executable census');
+assert.ok(localR237.includes('exit "$browser_status"')&&localR237.includes('exit "$motion_status"')&&menuR237.includes('exit "$browser_status"'),'R237 failed child results must propagate fail-closed');
+
 
 assert.ok(r241.includes('timeout-minutes: 50'),'R241 exhaustive sweep needs the evidence-calibrated 50-minute job ceiling');
 assert.ok(r241.includes('group: r241-archive-convergence-${{ github.event.pull_request.number || github.ref }}-${{ github.event.pull_request.head.sha || github.sha }}'),'R241 concurrency must be exact-head scoped so a stale-head rerun cannot cancel the current candidate proof');
