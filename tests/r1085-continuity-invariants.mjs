@@ -50,3 +50,32 @@ assert.equal(target.getItem(SAI_LEDGER_KEY_R1085),nextRaw);
 assert.throws(()=>previewLedgerArchiveR1096(' '.repeat(SAI_LEDGER_ARCHIVE_LIMIT_R1096+1),null),/ARCHIVE_BUDGET/);
 assert.equal(exportLedgerArchiveR1096('not json').verification.passed,false);
 console.log('R1096: portable ledger verified extension, legacy compatibility, rollback/fork/corruption/stale preview refusal and forensic export');
+
+assert.equal(extension.change.intent,'EXTEND_VERIFIED_LEDGER_WITHOUT_REWRITING_PREFIX');
+assert.equal(extension.change.prefixEntriesPreserved,1);
+assert.equal(extension.change.prefixEntriesHashed,1);
+assert.equal(extension.change.suffixEntriesHashed,1);
+assert.equal(extension.change.duplicatePrefixEntriesHashed,0);
+assert.equal(extension.change.entryDelta,1);
+assert.equal(extension.change.before.head,verifyLedgerR1085(decodeLedgerR1085(baseRaw)).head);
+assert.equal(extension.change.after.head,verifyLedgerR1085(decodeLedgerR1085(nextRaw)).head);
+assert.equal(extension.change.byteDelta,new TextEncoder().encode(nextRaw).byteLength-new TextEncoder().encode(baseRaw).byteLength);
+assert.deepEqual(extension.change.appendedEntryHashes,[decodeLedgerR1085(nextRaw)[1].entry_hash]);
+assert.match(extension.change.changeSha256,/^[0-9a-f]{64}$/);
+assert.equal(same.change.entryDelta,0);assert.equal(same.change.byteDelta,0);assert.equal(same.change.suffixEntriesHashed,0);
+const badSuffix=decodeLedgerR1085(nextRaw);badSuffix[1].payload.n=700;
+assert.throws(()=>previewLedgerArchiveR1096(JSON.stringify(exportLedgerArchiveR1096(JSON.stringify(badSuffix))),baseRaw),/HASH_MISMATCH/);
+const sequenceStore=makeStore(),sequenceTarget=makeStore();
+for(let i=0;i<12;i++){
+ const retained=sequenceTarget.getItem(SAI_LEDGER_KEY_R1085);
+ appendLedgerR1085(sequenceStore,'GOVERNED_TRANSFORMATION',{step:i},stamp);
+ const packet=JSON.stringify(exportLedgerArchiveR1096(sequenceStore.getItem(SAI_LEDGER_KEY_R1085)));
+ const measured=previewLedgerArchiveR1096(packet,retained);
+ assert.equal(measured.change.before.entries,i);
+ assert.equal(measured.change.entryDelta,1);
+ assert.equal(measured.change.suffixEntriesHashed,1);
+ assert.equal(measured.change.duplicatePrefixEntriesHashed,0);
+ assert.equal(restoreLedgerArchiveR1096(sequenceTarget,packet,measured).change.after.entries,i+1);
+}
+assert.equal(sequenceTarget.getItem(SAI_LEDGER_KEY_R1085),sequenceStore.getItem(SAI_LEDGER_KEY_R1085));
+console.log('R1096 measured construction: 12 successive intended append-only transformations, one new entry verified per step, exact final chain');
