@@ -1,15 +1,20 @@
 import {useEffect,useRef,useState} from 'react';
-import {APPLIED_FOCUS,executeAppliedFocus,replayAppliedFocus,resolveDirectedFocus,replayDirectedFocus,type AppliedFocus} from './appliedFocusRuntime';
+import {APPLIED_FOCUS,executeAppliedFocus,replayAppliedFocus,resolveDirectedFocus,replayDirectedFocus,discoverDirectedPaths,type AppliedFocus} from './appliedFocusRuntime';
 import {parseRelationalActionsR1092} from './relationalFieldRuntimeR1091';
 export default function AppliedFocusStudio({entity}:{entity:number}){
  const [focus,setFocus]=useState<AppliedFocus>('explore'),[path,setPath]=useState('1,2,-1,-2'),[result,setResult]=useState<any>(null),[frame,setFrame]=useState(0),[angle,setAngle]=useState(0),[status,setStatus]=useState(''),[busy,setBusy]=useState(false);
  const [target,setTarget]=useState(''),[alternatives,setAlternatives]=useState('2,1,-2,-1'),[minMemory,setMinMemory]=useState(''),[minValue,setMinValue]=useState(''),[maxQ,setMaxQ]=useState(''),[stay,setStay]=useState(false),[resolution,setResolution]=useState<any>(null),[inspect,setInspect]=useState(0);
+ const [depth,setDepth]=useState(8),[census,setCensus]=useState<any>(null);
  const epoch=useRef(0);
  const needEpoch=useRef(0);
- useEffect(()=>{needEpoch.current++;setResolution(null);setBusy(false);return()=>{needEpoch.current++}},[entity,focus,path,target,alternatives,minMemory,minValue,maxQ,stay]);
- const resolve=async()=>{const token=++needEpoch.current;setBusy(true);setResolution(null);setStatus('');try{
+ useEffect(()=>{needEpoch.current++;setResolution(null);setCensus(null);setBusy(false);return()=>{needEpoch.current++}},[entity,focus,path,target,alternatives,minMemory,minValue,maxQ,stay,depth]);
+ const resolve=async(auto=false)=>{const token=++needEpoch.current;setBusy(true);setResolution(null);setStatus('');try{
   const address=target.trim()===''?entity:Number(target);
-  const result=await resolveDirectedFocus({origin:entity,focus,mapping:0,rho:.972,initial:0,candidates:[parseRelationalActionsR1092(path),...alternatives.split(';').filter(a=>a.trim()).map(parseRelationalActionsR1092)],target:{address,...(minMemory.trim()?{minimumMemory:Number(minMemory)}:{}),...(minValue.trim()?{minimumValue:Number(minValue)}:{}),...(maxQ.trim()?{maximumContradiction:Number(maxQ)}:{}),requireStay:stay}});
+  const found=auto?await discoverDirectedPaths(entity,address,0,depth):null;
+  if(token!==needEpoch.current)return;
+  setCensus(found);
+  if(found&&found.total===0){setStatus('No signed path reaches target within declared depth');return}
+  const result=await resolveDirectedFocus({origin:entity,focus,mapping:0,rho:.972,initial:0,candidates:found?found.candidates:[parseRelationalActionsR1092(path),...alternatives.split(';').filter(a=>a.trim()).map(parseRelationalActionsR1092)],target:{address,...(minMemory.trim()?{minimumMemory:Number(minMemory)}:{}),...(minValue.trim()?{minimumValue:Number(minValue)}:{}),...(maxQ.trim()?{maximumContradiction:Number(maxQ)}:{}),requireStay:stay}});
   if(token===needEpoch.current){setResolution(result);setInspect(0);setStatus(result.resolution.status)}
  }catch(e){if(token===needEpoch.current)setStatus(String(e))}finally{if(token===needEpoch.current)setBusy(false)}};
  const exportDirected=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(resolution)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='omega-directed-focus.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
@@ -40,7 +45,8 @@ export default function AppliedFocusStudio({entity}:{entity:number}){
  <label>Minimum modeled memory <input type="number" step="any" value={minMemory} onChange={e=>setMinMemory(e.target.value)}/></label>
  <label>Maximum contradiction <input type="number" step="any" value={maxQ} onChange={e=>setMaxQ(e.target.value)}/></label>
  <label><input type="checkbox" checked={stay} onChange={e=>setStay(e.target.checked)}/> Require both source gates STAY</label></div>
- <label>Alternative paths (semicolon separated) <input maxLength={2048} value={alternatives} onChange={e=>setAlternatives(e.target.value)}/></label> <button disabled={busy} onClick={()=>void resolve()}>Resolve stated need</button>
+ <label>Alternative paths (semicolon separated) <input maxLength={2048} value={alternatives} onChange={e=>setAlternatives(e.target.value)}/></label> <button disabled={busy} onClick={()=>void resolve()}>Resolve stated need</button> <label>Discovery depth <input type="number" min="0" max="12" value={depth} onChange={e=>setDepth(Number(e.target.value))}/></label> <button disabled={busy} onClick={()=>void resolve(true)}>Discover and evaluate paths</button>
+ {census&&<p>{census.total.toLocaleString()} ordered endpoint paths within depth {census.depth}; {census.candidates.length} evaluated candidates. {census.complete?'All paths in scope evaluated.':'Bounded prefix only; other histories remain unresolved.'}</p>}
  {resolution&&<><p>{resolution.resolution.status} · {resolution.resolution.qualifying.length}/{resolution.candidates.length} candidates · {resolution.modeContexts.length} distinct source addresses</p>
  <div style={{display:'grid',gap:8,gridTemplateColumns:'repeat(auto-fit,minmax(min(220px,100%),1fr))'}}>{resolution.candidates.map((c:any)=><div key={c.index} style={{border:'1px solid '+(c.qualifies?'#73b9a3':'#665657'),padding:10,borderRadius:10}}><strong>Path {c.index+1} · {c.qualifies?'qualifies':'excluded'}</strong><p>{c.actions.join(', ')||'Identity'} → {c.endpoint}</p><p>Memory {c.memory.toPrecision(6)} · value {c.sourceValue.toPrecision(6)}</p><small>{Object.entries(c.conditions).map(([k,v])=>k+': '+(v?'pass':'fail')).join(' · ')}</small><div><button disabled={busy} onClick={()=>{setPath(c.actions.join(','));}}>Inspect path in studio</button></div></div>)}</div>
  <label>Mode context <select value={inspect} onChange={e=>setInspect(Number(e.target.value))}>{resolution.modeContexts.map((m:any,i:number)=><option value={i} key={m.address}>Address {m.address}</option>)}</select></label>
