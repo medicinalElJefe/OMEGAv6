@@ -47,7 +47,7 @@ assert.ok(r787Browser.includes('return Boolean(lemma||native)},null,{timeout:450
 
 for(const token of ["sourceLayer='MODIS_Terra_CorrectedReflectance_TrueColor'","Promise.allSettled([loadFirstImage(current),loadFirstImage(previous)])","currentResult.status!=='fulfilled'||previousResult.status!=='fulfilled'","src:row.src+'&layer='+sourceLayer","sourceLayer,evidenceBound:Boolean(evidenceHash)","'NASA GIBS '+sourceLayer"])
  assert.ok(lemma.includes(token),'R788 exact paired real NASA sensor fallback/provenance missing '+token);
-assert.ok(lemma.includes('catch(secondaryError){throw new Error('),'R788 fail-closed when every NASA sensor is non-material');
+assert.ok(lemma.includes('catch(secondaryError){')&&lemma.includes("if(!selected)throw new Error('NASA GIBS SNPP "),'R788 fail-closed when every NASA sensor is non-material');
 assert.ok(lemma.includes('try{[aAnchor,bAnchor]=await paired(currentCandidates,previousCandidates)}'),'R788 must prefer existing NASA VIIRS source before switching sensor');
 assert.ok(!lemma.includes('Math.random()'),'R788 must not substitute artificial observed satellite samples');
 
@@ -59,3 +59,7 @@ for(const token of ['getAttribute(\'data-r790-source-layer\')','getAttribute(\'d
  assert.ok(r787Browser.includes(token),'R790 live source provenance acceptance missing '+token);
 
 console.log('R356.5 SATELLITE CHAIN LEMMA PASS · bounded concurrent recent GIBS current/previous anchors + returned evidence triangulated under R487 latency control · 12 derived proxy fields visible before native SAR closure · explicit DERIVED_TRIANGULATED truth class · no measurement authority inflation');
+
+// R1102 live recovery: both contemporary sensors may be tried, but only one complete pair is admitted.
+for(const token of ['VIIRS_NOAA21_CorrectedReflectance_TrueColor','VIIRS_NOAA20_CorrectedReflectance_TrueColor','Promise.allSettled(alternatives.map','paired(bind(newer),bind(older))','sourceLayer=selected.value.layer;[aAnchor,bAnchor]=selected.value.pair','mk(-6)','mk(-13)'])assert.ok(lemma.includes(token),'paired source recovery missing '+token);
+assert.ok(r787Browser.includes('source pair identity drift')&&r787Browser.includes('source dates must be chronologically ordered'),'live proof must bind both real source URLs to exact same sensor and dates');
