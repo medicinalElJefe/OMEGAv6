@@ -4,7 +4,7 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {verifyIndependentProductionR813} from './r813-independent-production-verifier.mjs';
 import {verifyAndPrepareSuccessorCycleR812} from './r812-selfbuild-successor-cycle.mjs';
-import {executeSourceBackedLemmaWorkersR816} from './r816-executed-lemma-workers.mjs';
+import {createMeasuredLemmaSessionR1098} from './r816-executed-lemma-workers.mjs';
 const exec=promisify(execFile);
 const [manifestPath,outputPath]=process.argv.slice(2);
 if(!manifestPath||!outputPath)throw Error('Usage: node scripts/r814-verify-production-and-review.mjs manifest.json output.json');
@@ -42,13 +42,15 @@ if(!verified){
  console.error(JSON.stringify({status:result.status,reasons:result.reasons}));
  process.exitCode=2;
 }else{
- const execution=await executeSourceBackedLemmaWorkersR816({
+ const session=await createMeasuredLemmaSessionR1098({
   root,manifest,priorState,independentProductionProof:result.independentProductionProof,parallelism:12
  });
+ const execution=session.baselineExecution();
+ const checkpoint=session.checkpoint();
  if(!execution.audit.valid||execution.executedCellCount!==20736){
   throw Error('R816_EXECUTION_RECEIPT_VERIFICATION_FAILED');
  }
  fs.mkdirSync(path.dirname(target),{recursive:true});
- fs.writeFileSync(target,JSON.stringify({schema:'OMEGA_R814_VERIFIED_SUCCESSOR_REVIEW',cycle:result.cycle,proof:result.independentProductionProof,lemmaAtlasR815:execution.atlas,executedLemmaWorkersR816:execution},null,2)+'\n',{flag:'wx'});
+ fs.writeFileSync(target,JSON.stringify({schema:'OMEGA_R814_VERIFIED_SUCCESSOR_REVIEW',cycle:result.cycle,proof:result.independentProductionProof,lemmaAtlasR815:execution.atlas,executedLemmaWorkersR816:execution,measuredLemmaCheckpointR1099:checkpoint},null,2)+'\n',{flag:'wx'});
  console.log(JSON.stringify({status:result.status,output:target,active:result.cycle.active,sourceMutationAuthorized:result.cycle.sourceMutationAuthorized,executedCellCount:execution.executedCellCount,lemmaDecision:execution.decision}));
 }

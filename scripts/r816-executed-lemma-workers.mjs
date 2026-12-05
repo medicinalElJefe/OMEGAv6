@@ -170,9 +170,18 @@ const snapshotDigestR1098=({atlas,receipts})=>digest({atlas,receipts});
 export async function createMeasuredLemmaSessionR1098(options={}){
  const initial=await executeSourceBackedLemmaWorkersR816(options);
  if(!initial.audit.valid||initial.executedCellCount!==CELLS)throw Error('R1098_BASELINE_VERIFICATION_FAILED');
+ return buildMeasuredLemmaSessionR1099(initial);
+}
+function buildMeasuredLemmaSessionR1099(initial,{recoveredFrom=null}={}){
  let current=structuredClone(initial),step=0,head=snapshotDigestR1098(current),busy=false;
  const initialHead=head;
  const snapshot=()=>structuredClone({schema:'OMEGA_R1098_MEASURED_LEMMA_SNAPSHOT',step,initialHead,head,atlas:current.atlas,receipts:current.receipts,coveredCellCount:CELLS,decision:current.atlas.decision,sourceMutationAuthorized:false,productionAdmissionAuthorized:false,actualCloudWorkersDispatched:0,observationalSummary:current.observationalSummary});
+ const checkpoint=()=>{
+  if(busy)throw Error('R1099_CHECKPOINT_BUSY');
+  const state=snapshot();
+  const body={schema:'OMEGA_R1099_MEASURED_LEMMA_CHECKPOINT',authority:'RECOMPUTABLE_LOCAL_STATE_NOT_HISTORICAL_ATTESTATION',state,recoveredFrom,sourceMutationAuthorized:false,productionAdmissionAuthorized:false};
+  return structuredClone({...body,checkpointSha256:digest(body)});
+ };
  async function advance({root=process.cwd(),manifest,priorState,independentProductionProof=null,parallelism=12,workerTimeoutMs=60000}={}){
   validateExecutionOptionsR1098(parallelism,workerTimeoutMs);
   if(busy)throw Error('R1098_CONCURRENT_TRANSFORMATION_REFUSED');
@@ -211,5 +220,40 @@ export async function createMeasuredLemmaSessionR1098(options={}){
    return structuredClone({change:{...change,changeSha256},snapshot:snapshot()});
   }finally{busy=false}
  }
- return Object.freeze({baselineExecution:()=>structuredClone(initial),snapshot,advance});
+ return Object.freeze({baselineExecution:()=>structuredClone(initial),snapshot,advance,checkpoint,recovery:()=>structuredClone(recoveredFrom)});
+}
+
+// External checkpoints are not trusted execution history. Recover by exact
+// current evidence binding, full independent cell recomputation and a new
+// session genesis. Preserve the old commitment only as an untrusted referent.
+export const R1099_CHECKPOINT_MAX_BYTES=512*1024;
+export function restoreMeasuredLemmaSessionR1099(text,options={}){
+ if(typeof text!=='string'||Buffer.byteLength(text,'utf8')>R1099_CHECKPOINT_MAX_BYTES)throw Error('R1099_CHECKPOINT_SIZE');
+ const {parallelism=12,workerTimeoutMs=60000}=options;
+ validateExecutionOptionsR1098(parallelism,workerTimeoutMs);
+ let envelope;
+ try{envelope=JSON.parse(text)}catch{throw Error('R1099_CHECKPOINT_JSON')}
+ if(!envelope||typeof envelope!=='object'||Array.isArray(envelope))throw Error('R1099_CHECKPOINT_SCHEMA');
+ const {checkpointSha256,...body}=envelope;
+ if(body.schema!=='OMEGA_R1099_MEASURED_LEMMA_CHECKPOINT'||body.authority!=='RECOMPUTABLE_LOCAL_STATE_NOT_HISTORICAL_ATTESTATION'||
+ body.sourceMutationAuthorized!==false||body.productionAdmissionAuthorized!==false||checkpointSha256!==digest(body))throw Error('R1099_CHECKPOINT_COMMITMENT');
+ const state=body.state;
+ const isHash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+ if(state?.schema!=='OMEGA_R1098_MEASURED_LEMMA_SNAPSHOT'||!Number.isSafeInteger(state.step)||state.step<0||!isHash(state.initialHead)||!isHash(state.head)||
+ state.coveredCellCount!==CELLS||state.sourceMutationAuthorized!==false||state.productionAdmissionAuthorized!==false||state.actualCloudWorkersDispatched!==0)throw Error('R1099_CHECKPOINT_STATE');
+ const {evidence,observations}=deriveSourceBackedLemmasR816(options);
+ const atlas=compileLemmaAtlasR815({evidence});
+ // Comparing the whole canonical atlas also binds fixed address layout, status,
+ // chain root and authority flags. No checkpoint evidence may promote a lemma.
+ if(JSON.stringify(state.atlas)!==JSON.stringify(atlas)||state.decision!==atlas.decision)throw Error('R1099_CHECKPOINT_CURRENT_EVIDENCE_MISMATCH');
+ const audit=verifyExecutedLemmaReceiptsR816({atlas,receipts:state.receipts});
+ if(!audit.valid||audit.verifiedCells!==CELLS)throw Error('R1099_CHECKPOINT_CELL_VERIFICATION_FAILED');
+ const receipts=structuredClone(state.receipts).sort((a,b)=>a.worker-b.worker);
+ const recoveredFrom={checkpointSha256,claimedPriorHead:state.head,claimedPriorStep:state.step,
+  snapshotSha256:snapshotDigestR1098({atlas,receipts}),independentlyRecomputedCellCount:CELLS,actualNodeWorkerThreads:0,
+  historicalContinuityAuthenticated:false,sourceMutationAuthorized:false,productionAdmissionAuthorized:false};
+ const initial={schema:'OMEGA_R1099_RECOVERED_LEMMA_BASELINE',atlas,receipts,audit,actualNodeWorkerThreads:0,actualCloudWorkersDispatched:0,
+  executedCellCount:0,coveredCellCount:CELLS,decision:atlas.decision,sourceMutationAuthorized:false,productionAdmissionAuthorized:false,
+  observationalSummary:summarizeObservationsR1098(observations)};
+ return buildMeasuredLemmaSessionR1099(initial,{recoveredFrom});
 }
