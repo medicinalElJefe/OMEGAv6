@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {conceptionDevelopmentR14 as f} from '../src/conceptionDevelopmentR14.mjs';
+import {conceptionDevelopmentR14 as f,modeDevelopmentCensusR14} from '../src/conceptionDevelopmentR14.mjs';
 const make=()=>({canonicalMutation:false,lane:0,modeFusion:{sourceCount:179,canonCount:62},manifestSha256:'a'.repeat(64),regionSha256:'b'.repeat(64),sourceDecision:'STAY',driveGate:{decision:'TURN'},sourceContracts:Array.from({length:20},(_,i)=>['M0'+String(i+1).padStart(2,'0'),i<5?'EXECUTED_EXACT':i<10?'SOURCE_PACKET':i<15?'DERIVED_RUNTIME':'GATED_MISSING_INPUTS',i<15?i:null,i<15?[]:['measurement']])});
 const p=make(),v=f(p);
 assert.equal(v.established.length,10);assert.equal(v.conceivable.length,5);assert.equal(v.unresolved.length,5);
@@ -10,3 +10,20 @@ for(const mutate of [q=>q.sourceContracts[19][2]=3,q=>q.sourceContracts[19][3]=[
  const q=make();mutate(q);assert.throws(()=>f(q));
 }
 console.log('R14 conception classification, exact missing dependencies, invariance, and rejection controls passed');
+
+const formulas=p.sourceContracts.map(([id,state,value,missing])=>({id,state,value,missing}));
+const resolutionContract={independentEmpiricalWeight:0,admissionAuthority:'R125_UNCHANGED'};
+const catalog=Array.from({length:179},(_,i)=>{
+ const id='catalog-'+i,f=i<20?formulas[i]:null;
+ return {id:'SRC:'+id,name:i===20||i===21?'Duplicate':'Mode '+i,provenance:'CATALOG_LENS',resolutionContract,recordContract:{recordId:id,candidateFormulaIds:f?[f.id]:[],siblingIds:i===20||i===21?['catalog-20','catalog-21']:[id],sourceFormulaId:f?.id??null,binding:f?'UNIQUE_NAME_LINK_NOT_IDENTITY_PROOF':'NO_EXPLICIT_FORMULA_LINK',formulaStatus:f?.state??null,missing:f?.missing??[]}};
+});
+const canon=Array.from({length:62},(_,i)=>({id:'CANON:'+i,name:'Lens '+i,provenance:'CANON_AUTHORITY_LENS',resolutionContract,recordContract:{scoreAuthority:'CANON_LENS_ACTIVATION_NOT_FORMULA_VALUE'}}));
+const fusion={schema:'OMEGA_ALL_MODES_TRUTH_FUSION_R151',canonicalMutation:false,canonicalAdmissionAuthority:'R125',address:0,fingerprint:'fixture',channels:[...catalog,...canon],sourceFormulaContracts:formulas};
+const census=modeDevelopmentCensusR14(fusion);
+assert.deepEqual(census.counts,{recordedIdentities:241,conceivable:77,unresolved:164});
+assert.deepEqual(modeDevelopmentCensusR14({...fusion,channels:[...fusion.channels].reverse()}),census);
+assert.equal(census.records.filter(x=>x.name==='Duplicate').length,2);
+assert(census.records.every(x=>x.independentEmpiricalWeight===0));
+const bad=structuredClone(fusion);bad.channels[0].recordContract.sourceFormulaId='M020';assert.throws(()=>modeDevelopmentCensusR14(bad));
+const forgedWeight=structuredClone(fusion);forgedWeight.channels[0].resolutionContract.independentEmpiricalWeight=1;assert.throws(()=>modeDevelopmentCensusR14(forgedWeight));
+console.log('R14 individual 241-channel census, identity and authority checks passed');
