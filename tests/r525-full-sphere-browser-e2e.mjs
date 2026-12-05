@@ -83,6 +83,7 @@ async function prove(browser,label,viewport){
   await resident.getByLabel('Resident resolution').selectOption('144');
   if(await resident.getAttribute('data-r1101-count')!=='144')throw Error(label+': resolution selection failed');
   await resident.getByLabel('Resident field channel').selectOption('scar');
+  await resident.getByLabel('Resident topology').selectOption('SURFACE');
   await resident.getByLabel('Resident yaw').fill('1.2');
   await resident.locator('summary').click();
   await resident.getByLabel('Import original visual donor').setInputFiles({name:'tampered.json',mimeType:'application/json',buffer:Buffer.from('{}')});

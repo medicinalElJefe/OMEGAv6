@@ -48,3 +48,22 @@ export function recoverVisualDonorR1101(raw){
  }else if(d.data.length!==1034||d.phaseNames.length!==12||d.data.some((r,i)=>!Number.isFinite(r.t)||i>0&&r.t<=d.data[i-1].t||d.phaseNames[r.phase_idx-1]!==r.phase_name))throw Error('DONOR_TEMPORAL_INVALID');
  return {kind,sha256,source:parsed.source,data:d,audit:parsed.audit,authority:'HISTORICAL_DONOR_NOT_CANON_ADMISSION'};
 }
+
+/** Explicit chart topology: regulation/layer coordinate faces, not measured surfaces or donor TIT equivalence.
+ * The base-12 chart already supplies these structural neighbors. Retain boundary relations without drawing a face outside the selected region. */
+export function sourceSceneTopologyR1101(frame){
+ const {start,end,count}=frame;
+ if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||end-start!==count||start<0||end>20736)throw Error('SOURCE_SCENE_TOPOLOGY');
+ const edges=[],triangles=[];
+ for(let a=start;a<end;a++){
+  const r=Math.floor(a/12)%12,l=a%12,base=a-r*12-l;
+  const nr=base+((r+1)%12)*12+l,nl=base+r*12+(l+1)%12,diagonal=base+((r+1)%12)*12+(l+1)%12;
+  const i=a-start;
+  if(nr>=start&&nr<end)edges.push([i,nr-start]);
+  if(nl>=start&&nl<end)edges.push([i,nl-start]);
+  if([nr,nl,diagonal].every(x=>x>=start&&x<end)){
+   triangles.push([i,nr-start,diagonal-start],[i,diagonal-start,nl-start]);
+  }
+ }
+ return {edges,triangles,authority:'DECLARED_REGULATION_LAYER_CHART_TOPOLOGY'};
+}
