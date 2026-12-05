@@ -299,7 +299,7 @@
     "test:r862": "npx --yes tsx tests/r862-artifact-spine.mts",
     "test:r864": "npx --yes tsx tests/r864-shared-artifact-library.mts && node tests/r874-saved-trace-deletion.mjs",
     "test:r865": "npx --yes tsx tests/r865-atlas-artifact-executor.mts",
-    "test:conception": "node tests/source-conception-r1083.mjs",
+    "test:conception": "node tests/source-conception-r1083.mjs && node tests/conception-development-r14.mjs",
     "test:r1090": "node tests/r1090-weather-proof-regressions.mjs"
   },
   "dependencies": {
