@@ -46,18 +46,25 @@ function sourceEdgesR884(points:readonly Pos[]):number[]{
  }
  return edges;
 }
-// One camera contract for SVG, Canvas, WebGL and picking. Coordinates are a
-// definitional projection, not a measurement. Front is positive camera z.
-export function studioCameraR1103(p:Pick<Pos,'x'|'y'|'z'>,rotation:number,width=1000,height=660){
- const a=rotation*Math.PI/180,c=Math.cos(a),s=Math.sin(a),x=p.x*c+p.z*s,z=-p.x*s+p.z*c;
- const scale=Math.min(width,height)*.76/(1.7-z*.35);
- return {x:width/2+x*scale,y:height/2-p.y*scale,depth:z};
-}
+// Preserve the R965 logical viewport projection. Depth is a separate ordering
+// coordinate; resizing the presentation must not redefine source geometry.
 function project(p:Pick<Pos,'x'|'y'|'z'>,rotation:number):[number,number]{
- const q=studioCameraR1103(p,rotation);return[q.x,q.y];
+ const a=rotation*Math.PI/180,c=Math.cos(a),s=Math.sin(a),x=p.x*c+p.z*s,z=-p.x*s+p.z*c;
+ const scale=1/(1.7-z*.35);
+ return[500+x*scale*500,330-p.y*scale*330];
+}
+function cameraDepthR1103(p:Pick<Pos,'x'|'y'|'z'>,rotation:number){
+ const a=rotation*Math.PI/180;return -p.x*Math.sin(a)+p.z*Math.cos(a);
+}
+export function studioCameraR1103(p:Pick<Pos,'x'|'y'|'z'>,rotation:number,width=1000,height=660){
+ const [x,y]=project(p,rotation);
+ return {x:x*width/1000,y:y*height/660,depth:cameraDepthR1103(p,rotation)};
 }
 function cameraOrderedR1103(points:readonly Pos[],mode:Mode,rotation:number){
- return points.map(p=>({p,q:studioCameraR1103(visualPositionR884(p,mode),rotation)})).sort((a,b)=>a.q.depth-b.q.depth||a.p.rowId-b.p.rowId);
+ return points.map(p=>{
+  const [x,y]=project(visualPositionR884(p,mode),rotation);
+  return {p,q:{x,y,depth:cameraDepthR1103(visualPositionR884(p,mode),rotation)}};
+ }).sort((a,b)=>a.q.depth-b.q.depth||a.p.rowId-b.p.rowId);
 }
 const studioGraphicsR1103=new WeakMap<HTMLCanvasElement,HTMLCanvasElement>();
 function releaseStudioGraphicsR1103(target:HTMLCanvasElement){
@@ -112,12 +119,12 @@ function renderWebGL(canvas:HTMLCanvasElement,points:readonly Pos[],rotation:num
  if(!gl||gl.isContextLost())return false;
  const resources:{buffers:WebGLBuffer[];shaders:WebGLShader[];programs:WebGLProgram[]}={buffers:[],shaders:[],programs:[]};
  try{
- const vert='#version 300 es\nin vec3 position;in vec3 materialColor;out mediump vec3 vTint;uniform float angle;uniform float size;uniform vec2 viewport;void main(){vTint=materialColor;float c=cos(angle),s=sin(angle);vec3 p=vec3(position.x*c+position.z*s,position.y,-position.x*s+position.z*c);float scale=min(viewport.x,viewport.y)*1.52/(1.7-p.z*.35);gl_Position=vec4(p.xy*scale/viewport,-p.z*.45,1.0);gl_PointSize=size;}';
+ const vert='#version 300 es\nin vec3 position;in vec3 materialColor;out mediump vec3 vTint;uniform float angle;uniform float size;void main(){vTint=materialColor;float c=cos(angle),s=sin(angle);vec3 p=vec3(position.x*c+position.z*s,position.y,-position.x*s+position.z*c);float scale=1.0/(1.7-p.z*.35);gl_Position=vec4(p.xy*scale,-p.z*.45,1.0);gl_PointSize=size;}';
  const frag='#version 300 es\nprecision mediump float;in mediump vec3 vTint;uniform float isLine;out vec4 outColor;void main(){if(isLine<.5){vec2 xy=gl_PointCoord-vec2(.5);if(dot(xy,xy)>.25)discard;}outColor=vec4(vTint,1.0);}';
  const shader=(type:number,source:string)=>{const s=gl.createShader(type);if(!s)return null;resources.shaders.push(s);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))return null;return s};
  const vs=shader(gl.VERTEX_SHADER,vert),fs=shader(gl.FRAGMENT_SHADER,frag);if(!vs||!fs)return false;
  const program=gl.createProgram();if(!program)return false;resources.programs.push(program);gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))return false;
- gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.025,.066,.116,1);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearDepth(1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);gl.uniform2f(gl.getUniformLocation(program,'viewport'),canvas.width,canvas.height);
+ gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.025,.066,.116,1);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearDepth(1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);
  const isLine=mode==='tessellation',edges=isLine?sourceEdgesR884(points):null;
  const positions=new Float32Array((isLine?(edges?.length||0):points.length)*3);
  if(isLine&&edges){edges.forEach((sourceId,i)=>{const p=points[sourceId];positions[i*3]=p.x;positions[i*3+1]=p.y;positions[i*3+2]=p.z})}
