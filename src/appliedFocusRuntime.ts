@@ -119,3 +119,40 @@ export async function discoverDirectedPaths(origin:number,target:number,mapping:
  for(let n=0;n<=depth&&candidates.length<limit;n++)walk(origin,n,[]);
  return {origin,target,mapping,depth,limit,byLength,total,candidates,complete:candidates.length===total,scope:'ORDERED_SIGNED_PATHS_WITHIN_DECLARED_DEPTH',canonicalMutation:false};
 }
+
+export type AffineNeedRequest=Omit<DirectedFocusRequest,'candidates'>&{depth:number};
+export async function resolveAffineNeed(input:AffineNeedRequest){
+ const {origin,focus,mapping,rho,initial,depth,target}=input;
+ if(!Object.hasOwn(APPLIED_FOCUS,focus)||!target||
+ (target.minimumValue!==undefined&&!Number.isFinite(target.minimumValue))||
+ (target.maximumContradiction!==undefined&&!Number.isFinite(target.maximumContradiction))||
+ (target.minimumMemory!==undefined&&!Number.isFinite(target.minimumMemory))||
+ (target.requireStay!==undefined&&typeof target.requireStay!=='boolean'))throw Error('AFFINE_NEED_INPUT');
+ const {affinePathExtrema}=await import('./system/affinePathExtremaR1101.mjs');
+ const {initCorpusPack,value}=await import('./corpusPack');
+ await initCorpusPack();
+ const request={origin,focus,mapping,rho,initial,depth,target:{address:target.address,...(target.minimumValue!==undefined?{minimumValue:target.minimumValue}:{}),...(target.maximumContradiction!==undefined?{maximumContradiction:target.maximumContradiction}:{}),...(target.minimumMemory!==undefined?{minimumMemory:target.minimumMemory}:{}),...(target.requireStay!==undefined?{requireStay:target.requireStay}:{})}};
+ const spec=APPLIED_FOCUS[focus],values=Float64Array.from({length:20736},(_,a)=>value(a,spec.field));
+ const extrema=affinePathExtrema(values,{origin,target:target.address,mapping,depth,rho,initial});
+ const source=await sourceFieldTransportR1091(spec.field,spec.group);
+ let witness=null,status='NO_ENDPOINT_PATH_IN_SCOPE';
+ if(extrema.max){
+  const candidates=[extrema.max.actions];
+  if(JSON.stringify(extrema.min.actions)!==JSON.stringify(extrema.max.actions))candidates.push(extrema.min.actions);
+  witness=await resolveDirectedFocus({...request,candidates});
+  const best=witness.candidates[0];
+  if(best.endpoint!==target.address||best.memory!==extrema.max.memory||witness.source.sourceSha256!==source.provenance.sourceSha256)throw Error('AFFINE_WITNESS_MISMATCH');
+  // Endpoint conditions are independent of path. Maximum memory proves feasibility
+  // or infeasibility of the declared lower bound, not a count of qualifying histories.
+  if(!best.conditions.address||!best.conditions.value||!best.conditions.contradiction||!best.conditions.gate||!best.conditions.memory)status='NO_MODEL_PATH_MEETS_NEED_IN_SCOPE';
+  else status=best.conditions.transport?'VERIFIED_WITNESS_MEETS_NEED':'MODEL_WITNESS_TRANSPORT_HELD';
+ }
+ const body={schema:'OMEGA_AFFINE_NEED_R1101',request,source:source.provenance,extrema,witness,status,qualifyingHistoryCount:null,globalOptimalityBeyondDepth:false,canonicalMutation:false,empirical:false};
+ return {...body,sha256:hashText(JSON.stringify(body))};
+}
+export async function replayAffineNeed(raw:any){
+ if(raw?.schema!=='OMEGA_AFFINE_NEED_R1101')throw Error('AFFINE_NEED_SCHEMA');
+ const result=await resolveAffineNeed(raw.request);
+ if(JSON.stringify(result)!==JSON.stringify(raw))throw Error('AFFINE_NEED_REPLAY_MISMATCH');
+ return result;
+}

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {executeAppliedFocus,replayAppliedFocus,APPLIED_FOCUS,resolveDirectedFocus,replayDirectedFocus,discoverDirectedPaths} from '../src/appliedFocusRuntime';
+import {executeAppliedFocus,replayAppliedFocus,APPLIED_FOCUS,resolveDirectedFocus,replayDirectedFocus,discoverDirectedPaths,resolveAffineNeed,replayAffineNeed} from '../src/appliedFocusRuntime';
 for(const focus of Object.keys(APPLIED_FOCUS) as (keyof typeof APPLIED_FOCUS)[]){
  const r=await executeAppliedFocus({origin:20735,focus,actions:[1,2,-1,-2],mapping:0,rho:.972,initial:0});
  assert.equal(r.frames[0].address,20735);
@@ -52,3 +52,28 @@ assert.equal(unit.complete,true);
 const capped=await discoverDirectedPaths(0,0,0,12,1);
 assert(capped.total>1&&!capped.complete);
 console.log('Exact bounded path census compared to exhaustive ordered enumeration');
+
+const {affinePathExtrema}=await import('../src/system/affinePathExtremaR1101.mjs');
+const fieldValues=Float64Array.from({length:20736},(_,i)=>Math.sin(i*.13)+i%12/7);
+for(let mapping=0;mapping<8;mapping++){
+ const [a,b]=signed[mapping],mod=(x:number)=>((x%20736)+20736)%20736;
+ for(const rho of [.972,1,.25]){
+  let frontier=[{a:20735,h:-2.5}],all=frontier.slice();
+  for(let depth=1;depth<=6;depth++){frontier=frontier.flatMap(f=>[a,-a,b,-b].map(d=>{const x=mod(f.a+d);return {a:x,h:rho*f.h+fieldValues[x]}}));all.push(...frontier)}
+  for(const target of [20735,0,36,72,1234]){
+   const actual=all.filter(x=>x.a===target),found=affinePathExtrema(fieldValues,{origin:20735,target,mapping,depth:6,rho,initial:-2.5});
+   assert.equal(found.total,actual.length);
+   if(actual.length){assert.equal(found.min.memory,Math.min(...actual.map(x=>x.h)));assert.equal(found.max.memory,Math.max(...actual.map(x=>x.h)))}
+  }
+ }
+}
+const allNeed=await resolveAffineNeed({origin:0,focus:'explore',mapping:0,rho:.972,initial:0,depth:12,target:{address:0}});
+assert.equal(allNeed.status,'VERIFIED_WITNESS_MEETS_NEED');
+assert.equal(allNeed.extrema.total,(await discoverDirectedPaths(0,0,0,12)).total);
+assert.equal(allNeed.witness.candidates[0].memory,allNeed.extrema.max.memory);
+assert.equal(allNeed.qualifyingHistoryCount,null);
+assert.deepEqual(await replayAffineNeed(allNeed),allNeed);
+const rejected=await resolveAffineNeed({...allNeed.request,target:{address:0,minimumMemory:allNeed.extrema.max.memory+1}});
+assert.equal(rejected.status,'NO_MODEL_PATH_MEETS_NEED_IN_SCOPE');
+await assert.rejects(()=>replayAffineNeed({...allNeed,status:'fake'}),/MISMATCH/);
+console.log('Affine target resolution: all bounded paths, exact extrema, replayed release witness');
