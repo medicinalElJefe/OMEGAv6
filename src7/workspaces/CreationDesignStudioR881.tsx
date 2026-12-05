@@ -1,3 +1,4 @@
+import {studioCameraShaderR1103,studioPickR1103} from '../../src/system/studioCameraR1103.mjs';
 import {isLandscapeR1055,landscapeSamplesR1055,landscapeSvgR1055,landscapeAddressR1055,LANDSCAPE_MODES_R1055} from '../../src/system/landscapeRepresentationR1055.mjs';
 import {retainCreationZipR1049} from '../../src/creationBundleStoreR1049.mjs';
 import {executeCreationWorkflowR1045,verifyCreationBundleR1045,readCreationHandoffR1045,CREATION_HANDOFF_R1045} from '../../src/system/creationWorkflowR1045.mjs';
@@ -119,7 +120,7 @@ function renderWebGL(canvas:HTMLCanvasElement,points:readonly Pos[],rotation:num
  if(!gl||gl.isContextLost())return false;
  const resources:{buffers:WebGLBuffer[];shaders:WebGLShader[];programs:WebGLProgram[]}={buffers:[],shaders:[],programs:[]};
  try{
- const vert='#version 300 es\nin vec3 position;in vec3 materialColor;out mediump vec3 vTint;uniform float angle;uniform float size;void main(){vTint=materialColor;float c=cos(angle),s=sin(angle);vec3 p=vec3(position.x*c+position.z*s,position.y,-position.x*s+position.z*c);float scale=1.0/(1.7-p.z*.35);gl_Position=vec4(p.xy*scale,-p.z*.45,1.0);gl_PointSize=size;}';
+ const vert=studioCameraShaderR1103();
  const frag='#version 300 es\nprecision mediump float;in mediump vec3 vTint;uniform float isLine;out vec4 outColor;void main(){if(isLine<.5){vec2 xy=gl_PointCoord-vec2(.5);if(dot(xy,xy)>.25)discard;}outColor=vec4(vTint,1.0);}';
  const shader=(type:number,source:string)=>{const s=gl.createShader(type);if(!s)return null;resources.shaders.push(s);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))return null;return s};
  const vs=shader(gl.VERTEX_SHADER,vert),fs=shader(gl.FRAGMENT_SHADER,frag);if(!vs||!fs)return false;
@@ -195,12 +196,7 @@ export default function CreationDesignStudioR881({address,onAddress}:{address:nu
   const rect=el.getBoundingClientRect(),px=(clientX-rect.left)*el.width/rect.width,py=(clientY-rect.top)*el.height/rect.height;
   if(!Number.isFinite(px)||!Number.isFinite(py))return;
   if(landscape){try{const row=landscapeAddressR1055(px,py,el.width,el.height),p=landscapePoints[row];onAddress(row);setMessage('Scene sample '+row+' · '+p.object+' · depth '+p.depth.toFixed(3)+(p.reflected?' · reflection: '+p.reflected:''))}catch{}return}
-  let bestRow=-1,bestDistance=18*18,bestDepth=-Infinity;
-  for(const item of points){
-   const screen=studioCameraR1103(visualPositionR884(item,mode),rotation,el.width,el.height);
-   const dx=screen.x-px,dy=screen.y-py,d2=dx*dx+dy*dy;
-   if(d2<bestDistance||(d2===bestDistance&&screen.depth>bestDepth)){bestDistance=d2;bestRow=item.rowId;bestDepth=screen.depth}
-  }
+  const bestRow=studioPickR1103(points.map(p=>visualPositionR884(p,mode)),rotation,el.width,el.height,px,py);
   if(bestRow>=0){onAddress(bestRow);setMessage('Atlas node '+bestRow+' selected from the scene; source-defined coordinates '+JSON.stringify(coordinatesR881(bestRow)))}
  };
  const geometrySource=landscape?'R1055_AUTHORED_SCENE_RAY_SAMPLES':mode==='dodecahedron'?'CF-D0001/2/3 + R988_FORMAL_SHELL_PROJECTION':'CF-D0001/2/3';
