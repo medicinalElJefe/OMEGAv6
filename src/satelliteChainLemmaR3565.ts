@@ -51,7 +51,21 @@ export function useSatelliteChainLemmaR3565(lat:number,lon:number,evidence?:any,
     sourceLayer='MODIS_Terra_CorrectedReflectance_TrueColor';
     const switchLayer=(rows:typeof currentCandidates)=>rows.map(row=>({...row,src:row.src+'&layer='+sourceLayer}));
     try{[aAnchor,bAnchor]=await paired(switchLayer(currentCandidates),switchLayer(previousCandidates))}
-    catch(secondaryError){throw new Error('NASA GIBS SNPP '+String(primaryError)+'; MODIS Terra '+String(secondaryError))}
+    catch(secondaryError){
+     // Third bounded wave: the already supported contemporary globe sensor
+     // families, with a modest extended lookback. All dates stay explicit.
+     // A complete pair must originate from ONE layer; never join half-pairs.
+     const alternatives=['VIIRS_NOAA21_CorrectedReflectance_TrueColor','VIIRS_NOAA20_CorrectedReflectance_TrueColor'] as const;
+     const newer=[...currentCandidates,mk(-4),mk(-5),mk(-6)],older=[...previousCandidates,mk(-11),mk(-12),mk(-13)];
+     const results=await Promise.allSettled(alternatives.map(async layer=>{
+      const bind=(rows:typeof currentCandidates)=>rows.map(row=>({...row,src:row.src+'&layer='+layer}));
+      const pair=await paired(bind(newer),bind(older));
+      return {layer,pair};
+     }));
+     const selected=results.find((r):r is PromiseFulfilledResult<{layer:typeof alternatives[number];pair:Awaited<ReturnType<typeof paired>>}>=>r.status==='fulfilled');
+     if(!selected)throw new Error('NASA GIBS SNPP '+String(primaryError)+'; MODIS Terra '+String(secondaryError)+'; '+results.map((r,i)=>alternatives[i]+': '+(r.status==='rejected'?String(r.reason):'READY')).join('; '));
+     sourceLayer=selected.value.layer;[aAnchor,bAnchor]=selected.value.pair;
+    }
    }
    const aPix=pixels(aAnchor.img,n),bPix=pixels(bAnchor.img,n),N=n*n;
    const L0=new Array<number>(N),L1=new Array<number>(N),spread=new Array<number>(N);

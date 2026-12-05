@@ -56,8 +56,13 @@ try{
   if(state.kind==='DERIVED_TRIANGULATED'){
    for(const token of ['CHAIN LEMMA','DERIVED','OBSERVED NASA GIBS','DERIVED OPTICAL PROXY, NOT SAR MEASUREMENT'])if(!sarText.includes(token))throw new Error(`${name}: R790 derived truth/source disclosure missing ${token}`);
    const sensor=await sarInstrument.getAttribute('data-r790-source-layer'),currentDate=await sarInstrument.getAttribute('data-r790-current-date'),previousDate=await sarInstrument.getAttribute('data-r790-previous-date');
-   if(!['VIIRS_SNPP_CorrectedReflectance_TrueColor','MODIS_Terra_CorrectedReflectance_TrueColor'].includes(sensor||''))throw new Error(`${name}: R790 derived optical sensor identity not admitted ${sensor}`);
+   if(!['VIIRS_SNPP_CorrectedReflectance_TrueColor','MODIS_Terra_CorrectedReflectance_TrueColor','VIIRS_NOAA21_CorrectedReflectance_TrueColor','VIIRS_NOAA20_CorrectedReflectance_TrueColor'].includes(sensor||''))throw new Error(`${name}: R790 derived optical sensor identity not admitted ${sensor}`);
    for(const [key,date] of [['current',currentDate],['previous',previousDate]])if(!/^\d{4}-\d{2}-\d{2}$/.test(date||''))throw new Error(`${name}: R790 ${key} observed-date identity unavailable ${date}`);
+   if(Date.parse(currentDate+'T00:00:00Z')<=Date.parse(previousDate+'T00:00:00Z'))throw Error(name+': source dates must be chronologically ordered');
+   for(const [attr,date] of [['data-r787-current-anchor',currentDate],['data-r787-previous-anchor',previousDate]]){
+    const anchor=new URL(await sarInstrument.getAttribute(attr),base);
+    if(anchor.searchParams.get('date')!==date||(anchor.searchParams.get('layer')||'VIIRS_SNPP_CorrectedReflectance_TrueColor')!==sensor)throw Error(name+': source pair identity drift '+attr);
+   }
    if(!sarText.includes(sensor||'')||!sarText.includes(currentDate||'')||!sarText.includes(previousDate||''))throw new Error(`${name}: R790 source/date DOM receipt not visible to user`);
   }else if(!sarText.includes('MEASUREMENT-LINKED RENDERING')&&!sarText.includes('BOUND MEASUREMENT FIELD'))throw new Error(`${name}: R356.5 native-bound truth surface is not explicitly identified`);
   const minSarWidth=name==='desktop'?260:viewport.width*.60;if(!state.rect||state.rect.width<minSarWidth||state.rect.height<260)throw new Error(`${name}: R356.5 analytical field unusable ${JSON.stringify({state,minSarWidth})}`);
