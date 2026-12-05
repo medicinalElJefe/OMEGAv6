@@ -240,7 +240,7 @@ for(const e of wire989){
  assert.ok(Object.isFrozen(e)&&Object.isFrozen(e.from)&&Object.isFrozen(e.to));
 }
 assert.ok(Object.isFrozen(wire989));
-for(const marker of ['for(const edge of dodecaShellEdgesR989())','wirePositions','gl.drawArrays(gl.LINES,0,wirePositions.length/3)','data-shell=','meshEdgeCount:mode','R988_FORMAL_SHELL_PROJECTION','makeXlsx(points,geometrySource)'])assert.ok(studio.includes(marker),'R989 renderer or export topology binding missing '+marker);
+for(const marker of ['for(const edge of dodecaShellEdgesR989())','wirePositions','wire.count=wirePositions.length/3','gl.drawArrays(gl.LINES,0,wire.count)','data-shell=','meshEdgeCount:mode','R988_FORMAL_SHELL_PROJECTION','makeXlsx(points,geometrySource)'])assert.ok(studio.includes(marker),'R989 renderer or export topology binding missing '+marker);
 console.log('R989 PASS: 360 shell edges share exact OBJ coordinates, 1,728 immutable unit samples, renderer integration markers.');
 
 // R1070 native operator surface uses the same bounded R881 operation and job authority.
@@ -283,3 +283,7 @@ assert.equal(studioPickR1103([far1103,near1103],0,1000,660,0,0),-1);
 assert.ok(studioCameraShaderR1103().includes('-p.z*0.45'));
 assert.ok(studio.includes('studioCameraShaderR1103()')&&studio.includes('studioPickR1103(points.map'));
 console.log('R1103 CAMERA PASS: '+projections1103+' source projection comparisons, front/back selection, order independence and out-of-range refusal.');
+
+assert.ok(studio.includes('state.points!==points||state.mode!==mode'));
+assert.ok(studio.includes('state.material!==material'));
+assert.ok(studio.includes('disposeStudioGpuR1103(target)'));
