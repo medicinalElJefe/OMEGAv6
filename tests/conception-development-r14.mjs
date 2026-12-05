@@ -1,3 +1,4 @@
+import {planDevelopmentR15,replayDevelopmentR15} from '../src/conceptionInvestigationPlanR15.mjs';
 import assert from 'node:assert/strict';
 import {conceptionDevelopmentR14 as f,modeDevelopmentCensusR14} from '../src/conceptionDevelopmentR14.mjs';
 const make=()=>({canonicalMutation:false,lane:0,modeFusion:{sourceCount:179,canonCount:62},manifestSha256:'a'.repeat(64),regionSha256:'b'.repeat(64),sourceDecision:'STAY',driveGate:{decision:'TURN'},sourceContracts:Array.from({length:20},(_,i)=>['M0'+String(i+1).padStart(2,'0'),i<5?'EXECUTED_EXACT':i<10?'SOURCE_PACKET':i<15?'DERIVED_RUNTIME':'GATED_MISSING_INPUTS',i<15?i:null,i<15?[]:['measurement']])});
@@ -27,3 +28,32 @@ assert(census.records.every(x=>x.independentEmpiricalWeight===0));
 const bad=structuredClone(fusion);bad.channels[0].recordContract.sourceFormulaId='M020';assert.throws(()=>modeDevelopmentCensusR14(bad));
 const forgedWeight=structuredClone(fusion);forgedWeight.channels[0].resolutionContract.independentEmpiricalWeight=1;assert.throws(()=>modeDevelopmentCensusR14(forgedWeight));
 console.log('R14 individual 241-channel census, identity and authority checks passed');
+
+const fullFixture=structuredClone(fusion);
+for(const f of fullFixture.sourceFormulaContracts){f.formula='fixture:'+f.id;f.source='fixture/source/'+f.id;f.inputs=['declared input'];}
+for(const row of fullFixture.channels){if(row.id.startsWith('SRC:')){row.recordContract.scoreAuthority='SEMANTIC_ROUTING_SCORE_NOT_FORMULA_VALUE';row.recordContract.canonicalMutation=false;}else row.recordContract.canonicalMutation=false;}
+const plan=planDevelopmentR15(fullFixture,{budget:12});
+assert.equal(plan.proposals.length,12);
+assert.equal(plan.considered,251);
+assert.equal(plan.omitted,239);
+assert.equal(plan.executionAuthorized,false);
+assert.equal(plan.proposals.filter(x=>x.kind==='RECOVER_FORMULA_INPUT').length,5);
+assert.equal(new Set(plan.proposals.filter(x=>x.kind==='RECOVER_FORMULA_INPUT').map(x=>x.id)).size,5);
+assert.deepEqual(replayDevelopmentR15(fullFixture,plan),plan);
+assert.deepEqual(planDevelopmentR15({...fullFixture,channels:[...fullFixture.channels].reverse(),sourceFormulaContracts:[...fullFixture.sourceFormulaContracts].reverse()},{budget:12}),plan);
+const scoped=planDevelopmentR15(fullFixture,{target:'SRC:catalog-19',budget:64});
+assert.deepEqual(scoped.proposals.map(x=>x.kind),['RECOVER_FORMULA_INPUT','VERIFY_ASSOCIATION']);
+const duplicatePlan=planDevelopmentR15(fullFixture,{target:'SRC:catalog-20'});
+assert.equal(duplicatePlan.proposals.length,1);
+assert.deepEqual(duplicatePlan.proposals[0].modeIds,['SRC:catalog-20']);
+assert.throws(()=>planDevelopmentR15(fullFixture,{target:'UNKNOWN'}),/PLAN_SCOPE/);
+assert.throws(()=>planDevelopmentR15(fullFixture,{budget:0}),/PLAN_SCOPE/);
+assert.throws(()=>planDevelopmentR15(fullFixture,{budget:65}),/PLAN_SCOPE/);
+for(const mutate of [q=>q.proposals[0].expectedEvidence='forged',q=>q.executionAuthorized=true,q=>q.omitted=0,q=>q.receiptSha256='0'.repeat(64)]){
+ const q=structuredClone(plan);mutate(q);assert.throws(()=>replayDevelopmentR15(fullFixture,q),/REPLAY_MISMATCH/);
+}
+const changedSource=structuredClone(fullFixture);changedSource.sourceFormulaContracts[0].source='changed';
+assert.throws(()=>replayDevelopmentR15(changedSource,plan),/REPLAY_MISMATCH/);
+const changedProof=structuredClone(fullFixture);changedProof.channels[0].recordContract.proof='changed';
+assert.throws(()=>replayDevelopmentR15(changedProof,plan),/REPLAY_MISMATCH/);
+console.log('R15 bounded planner, source-contract receipt, scoped identity, and tamper rejection passed');
