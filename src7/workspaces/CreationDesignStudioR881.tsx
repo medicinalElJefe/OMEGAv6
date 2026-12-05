@@ -69,6 +69,7 @@ function cameraOrderedR1103(points:readonly Pos[],mode:Mode,rotation:number){
 }
 const studioGraphicsR1103=new WeakMap<HTMLCanvasElement,HTMLCanvasElement>();
 function releaseStudioGraphicsR1103(target:HTMLCanvasElement){
+ disposeStudioGpuR1103(target);
  const scratch=studioGraphicsR1103.get(target);
  if(scratch){scratch.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();studioGraphicsR1103.delete(target)}
 }
@@ -111,49 +112,80 @@ function makeXlsx(points:readonly Pos[],geometrySource='CF-D0001/2/3'){
  };
  return zipSync(files,{level:0});
 }
+type StudioGpuBatchR1103={position:WebGLBuffer;color:WebGLBuffer;count:number};
+type StudioGpuR1103={gl:WebGL2RenderingContext;program:WebGLProgram;point:StudioGpuBatchR1103;wire:StudioGpuBatchR1103;points:readonly Pos[]|null;mode:Mode|null;material:string};
+const studioGpuR1103=new WeakMap<HTMLCanvasElement,StudioGpuR1103>();
+function disposeStudioGpuR1103(canvas:HTMLCanvasElement){
+ const state=studioGpuR1103.get(canvas);if(!state)return;
+ const {gl,program,point,wire}=state;
+ for(const b of [point.position,point.color,wire.position,wire.color])gl.deleteBuffer(b);
+ gl.deleteProgram(program);studioGpuR1103.delete(canvas);
+}
 function renderWebGL(canvas:HTMLCanvasElement,points:readonly Pos[],rotation:number,mode:Mode,color:string,spiral=false,phase=0){
  let scratch=studioGraphicsR1103.get(canvas);
  if(!scratch){scratch=document.createElement('canvas');studioGraphicsR1103.set(canvas,scratch)}
  if(scratch.width!==canvas.width)scratch.width=canvas.width;
  if(scratch.height!==canvas.height)scratch.height=canvas.height;
  const gl=scratch.getContext('webgl2',{preserveDrawingBuffer:true,antialias:true,depth:true});
- if(!gl||gl.isContextLost())return false;
- const resources:{buffers:WebGLBuffer[];shaders:WebGLShader[];programs:WebGLProgram[]}={buffers:[],shaders:[],programs:[]};
- try{
- const vert=studioCameraShaderR1103();
- const frag='#version 300 es\nprecision mediump float;in mediump vec3 vTint;uniform float isLine;out vec4 outColor;void main(){if(isLine<.5){vec2 xy=gl_PointCoord-vec2(.5);if(dot(xy,xy)>.25)discard;}outColor=vec4(vTint,1.0);}';
- const shader=(type:number,source:string)=>{const s=gl.createShader(type);if(!s)return null;resources.shaders.push(s);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))return null;return s};
- const vs=shader(gl.VERTEX_SHADER,vert),fs=shader(gl.FRAGMENT_SHADER,frag);if(!vs||!fs)return false;
- const program=gl.createProgram();if(!program)return false;resources.programs.push(program);gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))return false;
- gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.025,.066,.116,1);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearDepth(1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);
- const isLine=mode==='tessellation',edges=isLine?sourceEdgesR884(points):null;
- const positions=new Float32Array((isLine?(edges?.length||0):points.length)*3);
- if(isLine&&edges){edges.forEach((sourceId,i)=>{const p=points[sourceId];positions[i*3]=p.x;positions[i*3+1]=p.y;positions[i*3+2]=p.z})}
- else points.forEach((p,i)=>{const pos=visualPositionR884(p,mode);positions[i*3]=pos.x;positions[i*3+1]=pos.y;positions[i*3+2]=pos.z});
- const buffer=gl.createBuffer();if(!buffer)return false;resources.buffers.push(buffer);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,positions,gl.STATIC_DRAW);
- const loc=gl.getAttribLocation(program,'position');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,0,0);
- gl.uniform1f(gl.getUniformLocation(program,'angle'),rotation*Math.PI/180);gl.uniform1f(gl.getUniformLocation(program,'size'),mode==='pointillism'?2:mode==='mandala'?4:3);
- const colors=new Float32Array(positions.length);
- for(let i=0;i<positions.length/3;i++){const p=isLine&&edges?points[edges[i-i%2]]:points[i];const tint=materialColorR976(color,p,spiral,phase);for(let j=0;j<3;j++)colors[i*3+j]=parseInt(tint.slice(1+2*j,3+2*j),16)/255;}
- const colorBuffer=gl.createBuffer();if(!colorBuffer)return false;resources.buffers.push(colorBuffer);gl.bindBuffer(gl.ARRAY_BUFFER,colorBuffer);gl.bufferData(gl.ARRAY_BUFFER,colors,gl.STATIC_DRAW);const colorLoc=gl.getAttribLocation(program,'materialColor');gl.enableVertexAttribArray(colorLoc);gl.vertexAttribPointer(colorLoc,3,gl.FLOAT,false,0,0);
- gl.uniform1f(gl.getUniformLocation(program,'isLine'),isLine?1:0);
- gl.drawArrays(isLine?gl.LINES:gl.POINTS,0,positions.length/3);
- if(mode==='dodecahedron'){
-  const shellEdges=dodecaShellEdgesR989(),wirePositions=new Float32Array(shellEdges.length*6),wireColors=new Float32Array(shellEdges.length*6);
-  shellEdges.forEach((edge,i)=>{
-   wirePositions.set([edge.from.x,edge.from.y,edge.from.z,edge.to.x,edge.to.y,edge.to.z],i*6);
-   const tint=materialColorR976(color,edge.from,spiral,phase),rgb=[0,1,2].map(j=>parseInt(tint.slice(1+2*j,3+2*j),16)/255);
-   wireColors.set([...rgb,...rgb],i*6);
-  });
-  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,wirePositions,gl.STATIC_DRAW);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,0,0);
-  gl.bindBuffer(gl.ARRAY_BUFFER,colorBuffer);gl.bufferData(gl.ARRAY_BUFFER,wireColors,gl.STATIC_DRAW);gl.vertexAttribPointer(colorLoc,3,gl.FLOAT,false,0,0);
-  gl.uniform1f(gl.getUniformLocation(program,'isLine'),1);gl.drawArrays(gl.LINES,0,wirePositions.length/3);
+ if(!gl||gl.isContextLost()){disposeStudioGpuR1103(canvas);return false}
+ let state=studioGpuR1103.get(canvas);
+ if(!state){
+  const shaders:WebGLShader[]=[],buffers:WebGLBuffer[]=[];let program:WebGLProgram|null=null,complete=false;
+  try{
+   const vert=studioCameraShaderR1103();
+   const frag='#version 300 es\nprecision mediump float;in mediump vec3 vTint;uniform float isLine;out vec4 outColor;void main(){if(isLine<.5){vec2 xy=gl_PointCoord-vec2(.5);if(dot(xy,xy)>.25)discard;}outColor=vec4(vTint,1.0);}';
+   const shader=(type:number,source:string)=>{const v=gl.createShader(type);if(!v)throw Error('STUDIO_SHADER_ALLOC');shaders.push(v);gl.shaderSource(v,source);gl.compileShader(v);if(!gl.getShaderParameter(v,gl.COMPILE_STATUS))throw Error('STUDIO_SHADER_COMPILE');return v};
+   const vs=shader(gl.VERTEX_SHADER,vert),fs=shader(gl.FRAGMENT_SHADER,frag);
+   program=gl.createProgram();if(!program)throw Error('STUDIO_PROGRAM_ALLOC');
+   gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('STUDIO_PROGRAM_LINK');
+   const buffer=()=>{const b=gl.createBuffer();if(!b)throw Error('STUDIO_BUFFER_ALLOC');buffers.push(b);return b};
+   const batch=()=>({position:buffer(),color:buffer(),count:0});
+   state={gl,program,point:batch(),wire:batch(),points:null,mode:null,material:''};studioGpuR1103.set(canvas,state);complete=true;
+  }finally{for(const shader of shaders)gl.deleteShader(shader);if(!complete){for(const b of buffers)gl.deleteBuffer(b);if(program)gl.deleteProgram(program)}}
  }
+ const {program,point,wire}=state;
+ const isLine=mode==='tessellation',material=color+':'+spiral+':'+phase;
+ const geometryChanged=state.points!==points||state.mode!==mode;
+ const colorChanged=geometryChanged||state.material!==material;
+ const upload=(buffer:WebGLBuffer,values:Float32Array)=>{gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,values,gl.STATIC_DRAW)};
+ if(geometryChanged||colorChanged){
+  const edges=isLine?sourceEdgesR884(points):null,count=edges?edges.length:points.length;
+  if(geometryChanged){
+   const positions=new Float32Array(count*3);
+   for(let i=0;i<count;i++){const p=edges?points[edges[i]]:visualPositionR884(points[i],mode);positions.set([p.x,p.y,p.z],i*3)}
+   upload(point.position,positions);point.count=count;
+  }
+  if(colorChanged){
+   const colors=new Float32Array(count*3);
+   for(let i=0;i<count;i++){const p=edges?points[edges[i-i%2]]:points[i],tint=materialColorR976(color,p,spiral,phase);for(let j=0;j<3;j++)colors[i*3+j]=parseInt(tint.slice(1+2*j,3+2*j),16)/255}
+   upload(point.color,colors);
+  }
+  if(mode==='dodecahedron'){
+   const shellEdges=dodecaShellEdgesR989(),wirePositions=new Float32Array(shellEdges.length*6),wireColors=new Float32Array(shellEdges.length*6);
+   shellEdges.forEach((edge,i)=>{
+    if(geometryChanged)wirePositions.set([edge.from.x,edge.from.y,edge.from.z,edge.to.x,edge.to.y,edge.to.z],i*6);
+    const tint=materialColorR976(color,edge.from,spiral,phase),rgb=[0,1,2].map(j=>parseInt(tint.slice(1+2*j,3+2*j),16)/255);wireColors.set([...rgb,...rgb],i*6);
+   });
+   if(geometryChanged){upload(wire.position,wirePositions);wire.count=wirePositions.length/3}
+   if(colorChanged)upload(wire.color,wireColors);
+  }else wire.count=0;
+  if(gl.getError()!==gl.NO_ERROR){disposeStudioGpuR1103(canvas);return false}
+  state.points=points;state.mode=mode;state.material=material;
+ }
+ gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.025,.066,.116,1);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearDepth(1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);
+ const loc=gl.getAttribLocation(program,'position'),colorLoc=gl.getAttribLocation(program,'materialColor');
+ const bind=(b:StudioGpuBatchR1103)=>{
+  gl.bindBuffer(gl.ARRAY_BUFFER,b.position);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,b.color);gl.enableVertexAttribArray(colorLoc);gl.vertexAttribPointer(colorLoc,3,gl.FLOAT,false,0,0);
+ };
+ gl.uniform1f(gl.getUniformLocation(program,'angle'),rotation*Math.PI/180);gl.uniform1f(gl.getUniformLocation(program,'size'),mode==='pointillism'?2:mode==='mandala'?4:3);
+ bind(point);gl.uniform1f(gl.getUniformLocation(program,'isLine'),isLine?1:0);gl.drawArrays(isLine?gl.LINES:gl.POINTS,0,point.count);
+ if(mode==='dodecahedron'&&wire.count){bind(wire);gl.uniform1f(gl.getUniformLocation(program,'isLine'),1);gl.drawArrays(gl.LINES,0,wire.count)}
+ if(gl.getError()!==gl.NO_ERROR){disposeStudioGpuR1103(canvas);return false}
  const target=canvas.getContext('2d');if(!target)return false;
- target.clearRect(0,0,canvas.width,canvas.height);target.drawImage(scratch,0,0);
- return true;
- }finally{for(const b of resources.buffers)gl.deleteBuffer(b);for(const p of resources.programs)gl.deleteProgram(p);for(const s of resources.shaders)gl.deleteShader(s);}
+ target.clearRect(0,0,canvas.width,canvas.height);target.drawImage(scratch,0,0);return true;
 }
+
 const panel:React.CSSProperties={background:'#101f32',border:'1px solid #405a72',padding:'14px',borderRadius:12};
 const input:React.CSSProperties={background:'#152940',color:'#e9f5ff',border:'1px solid #55738f',padding:'7px',borderRadius:6,width:'100%'};
 export default function CreationDesignStudioR881({address,onAddress}:{address:number;onAddress:(n:number)=>void}){
