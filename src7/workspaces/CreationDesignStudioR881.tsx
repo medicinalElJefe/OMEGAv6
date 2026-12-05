@@ -46,10 +46,23 @@ function sourceEdgesR884(points:readonly Pos[]):number[]{
  }
  return edges;
 }
-function project(p:Pick<Pos,'x'|'y'|'z'>,rotation:number):[number,number]{
+// One camera contract for SVG, Canvas, WebGL and picking. Coordinates are a
+// definitional projection, not a measurement. Front is positive camera z.
+export function studioCameraR1103(p:Pick<Pos,'x'|'y'|'z'>,rotation:number,width=1000,height=660){
  const a=rotation*Math.PI/180,c=Math.cos(a),s=Math.sin(a),x=p.x*c+p.z*s,z=-p.x*s+p.z*c;
- const scale=1/(1.7-z*.35);
- return[500+x*scale*500,330-p.y*scale*330];
+ const scale=Math.min(width,height)*.76/(1.7-z*.35);
+ return {x:width/2+x*scale,y:height/2-p.y*scale,depth:z};
+}
+function project(p:Pick<Pos,'x'|'y'|'z'>,rotation:number):[number,number]{
+ const q=studioCameraR1103(p,rotation);return[q.x,q.y];
+}
+function cameraOrderedR1103(points:readonly Pos[],mode:Mode,rotation:number){
+ return points.map(p=>({p,q:studioCameraR1103(visualPositionR884(p,mode),rotation)})).sort((a,b)=>a.q.depth-b.q.depth||a.p.rowId-b.p.rowId);
+}
+const studioGraphicsR1103=new WeakMap<HTMLCanvasElement,HTMLCanvasElement>();
+function releaseStudioGraphicsR1103(target:HTMLCanvasElement){
+ const scratch=studioGraphicsR1103.get(target);
+ if(scratch){scratch.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();studioGraphicsR1103.delete(target)}
 }
 const materialColorR976=(color:string,p:Pick<Pos,'x'|'y'|'z'>,spiral:boolean,phase:number)=>spiral?spiralChromaR976(color,p.x,p.y,phase):color;
 export function svgSource(points:readonly Pos[],mode:Mode,rotation:number,color:string,title:string,spiral=false,phase=0){
@@ -62,8 +75,8 @@ export function svgSource(points:readonly Pos[],mode:Mode,rotation:number,color:
    contents+='<path d="M'+ax.toFixed(3)+' '+ay.toFixed(3)+' L'+bx.toFixed(3)+' '+by.toFixed(3)+'" fill="none" stroke="'+materialColorR976(color,points[edges[i]],spiral,phase)+'" stroke-opacity=".4" stroke-width=".45" data-src="'+edges[i]+'" data-dst="'+edges[i+1]+'"/>';
   }
  }else{
-  contents=points.map(p=>{
-   const [x,y]=project(visualPositionR884(p,mode),rotation),radius=mode==='pointillism'?.58:mode==='atlas3d'?1.25:.95;
+  contents=cameraOrderedR1103(points,mode,rotation).map(({p,q})=>{
+   const {x,y}=q,radius=mode==='pointillism'?.58:mode==='atlas3d'?1.25:.95;
    return '<circle cx="'+x.toFixed(3)+'" cy="'+y.toFixed(3)+'" r="'+radius+'" fill="'+materialColorR976(color,p,spiral,phase)+'" fill-opacity=".75" data-row="'+p.rowId+'"/>';
   }).join('');
  }
@@ -91,26 +104,30 @@ function makeXlsx(points:readonly Pos[],geometrySource='CF-D0001/2/3'){
  return zipSync(files,{level:0});
 }
 function renderWebGL(canvas:HTMLCanvasElement,points:readonly Pos[],rotation:number,mode:Mode,color:string,spiral=false,phase=0){
- const scratch=document.createElement('canvas');scratch.width=canvas.width;scratch.height=canvas.height;
- const gl=scratch.getContext('webgl2',{preserveDrawingBuffer:true,antialias:false});
- if(!gl)return false;
+ let scratch=studioGraphicsR1103.get(canvas);
+ if(!scratch){scratch=document.createElement('canvas');studioGraphicsR1103.set(canvas,scratch)}
+ if(scratch.width!==canvas.width)scratch.width=canvas.width;
+ if(scratch.height!==canvas.height)scratch.height=canvas.height;
+ const gl=scratch.getContext('webgl2',{preserveDrawingBuffer:true,antialias:true,depth:true});
+ if(!gl||gl.isContextLost())return false;
+ const resources:{buffers:WebGLBuffer[];shaders:WebGLShader[];programs:WebGLProgram[]}={buffers:[],shaders:[],programs:[]};
  try{
- const vert='#version 300 es\nin vec3 position;in vec3 materialColor;out mediump vec3 vTint;uniform float angle;uniform float size;void main(){vTint=materialColor;float c=cos(angle),s=sin(angle);vec3 p=vec3(position.x*c+position.z*s,position.y,-position.x*s+position.z*c);float scale=1.0/(1.7-p.z*.35);gl_Position=vec4(p.x*scale,p.y*scale,.0,1.0);gl_PointSize=size;}';
- const frag='#version 300 es\nprecision mediump float;in mediump vec3 vTint;uniform float isLine;out vec4 outColor;void main(){if(isLine<.5){vec2 xy=gl_PointCoord-vec2(.5);if(dot(xy,xy)>.25)discard;}outColor=vec4(vTint,.8);}';
- const shader=(type:number,source:string)=>{const s=gl.createShader(type);if(!s)return null;gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))return null;return s};
+ const vert='#version 300 es\nin vec3 position;in vec3 materialColor;out mediump vec3 vTint;uniform float angle;uniform float size;uniform vec2 viewport;void main(){vTint=materialColor;float c=cos(angle),s=sin(angle);vec3 p=vec3(position.x*c+position.z*s,position.y,-position.x*s+position.z*c);float scale=min(viewport.x,viewport.y)*1.52/(1.7-p.z*.35);gl_Position=vec4(p.xy*scale/viewport,-p.z*.45,1.0);gl_PointSize=size;}';
+ const frag='#version 300 es\nprecision mediump float;in mediump vec3 vTint;uniform float isLine;out vec4 outColor;void main(){if(isLine<.5){vec2 xy=gl_PointCoord-vec2(.5);if(dot(xy,xy)>.25)discard;}outColor=vec4(vTint,1.0);}';
+ const shader=(type:number,source:string)=>{const s=gl.createShader(type);if(!s)return null;resources.shaders.push(s);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))return null;return s};
  const vs=shader(gl.VERTEX_SHADER,vert),fs=shader(gl.FRAGMENT_SHADER,frag);if(!vs||!fs)return false;
- const program=gl.createProgram();if(!program)return false;gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))return false;
- gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.025,.066,.116,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(program);
+ const program=gl.createProgram();if(!program)return false;resources.programs.push(program);gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))return false;
+ gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.025,.066,.116,1);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearDepth(1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);gl.uniform2f(gl.getUniformLocation(program,'viewport'),canvas.width,canvas.height);
  const isLine=mode==='tessellation',edges=isLine?sourceEdgesR884(points):null;
  const positions=new Float32Array((isLine?(edges?.length||0):points.length)*3);
  if(isLine&&edges){edges.forEach((sourceId,i)=>{const p=points[sourceId];positions[i*3]=p.x;positions[i*3+1]=p.y;positions[i*3+2]=p.z})}
  else points.forEach((p,i)=>{const pos=visualPositionR884(p,mode);positions[i*3]=pos.x;positions[i*3+1]=pos.y;positions[i*3+2]=pos.z});
- const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,positions,gl.STATIC_DRAW);
+ const buffer=gl.createBuffer();if(!buffer)return false;resources.buffers.push(buffer);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,positions,gl.STATIC_DRAW);
  const loc=gl.getAttribLocation(program,'position');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,0,0);
  gl.uniform1f(gl.getUniformLocation(program,'angle'),rotation*Math.PI/180);gl.uniform1f(gl.getUniformLocation(program,'size'),mode==='pointillism'?2:mode==='mandala'?4:3);
  const colors=new Float32Array(positions.length);
  for(let i=0;i<positions.length/3;i++){const p=isLine&&edges?points[edges[i-i%2]]:points[i];const tint=materialColorR976(color,p,spiral,phase);for(let j=0;j<3;j++)colors[i*3+j]=parseInt(tint.slice(1+2*j,3+2*j),16)/255;}
- const colorBuffer=gl.createBuffer();if(!colorBuffer)return false;gl.bindBuffer(gl.ARRAY_BUFFER,colorBuffer);gl.bufferData(gl.ARRAY_BUFFER,colors,gl.STATIC_DRAW);const colorLoc=gl.getAttribLocation(program,'materialColor');gl.enableVertexAttribArray(colorLoc);gl.vertexAttribPointer(colorLoc,3,gl.FLOAT,false,0,0);
+ const colorBuffer=gl.createBuffer();if(!colorBuffer)return false;resources.buffers.push(colorBuffer);gl.bindBuffer(gl.ARRAY_BUFFER,colorBuffer);gl.bufferData(gl.ARRAY_BUFFER,colors,gl.STATIC_DRAW);const colorLoc=gl.getAttribLocation(program,'materialColor');gl.enableVertexAttribArray(colorLoc);gl.vertexAttribPointer(colorLoc,3,gl.FLOAT,false,0,0);
  gl.uniform1f(gl.getUniformLocation(program,'isLine'),isLine?1:0);
  gl.drawArrays(isLine?gl.LINES:gl.POINTS,0,positions.length/3);
  if(mode==='dodecahedron'){
@@ -124,16 +141,16 @@ function renderWebGL(canvas:HTMLCanvasElement,points:readonly Pos[],rotation:num
   gl.bindBuffer(gl.ARRAY_BUFFER,colorBuffer);gl.bufferData(gl.ARRAY_BUFFER,wireColors,gl.STATIC_DRAW);gl.vertexAttribPointer(colorLoc,3,gl.FLOAT,false,0,0);
   gl.uniform1f(gl.getUniformLocation(program,'isLine'),1);gl.drawArrays(gl.LINES,0,wirePositions.length/3);
  }
- gl.finish();const target=canvas.getContext('2d');if(!target)return false;
+ const target=canvas.getContext('2d');if(!target)return false;
  target.clearRect(0,0,canvas.width,canvas.height);target.drawImage(scratch,0,0);
- gl.deleteBuffer(colorBuffer);gl.deleteBuffer(buffer);gl.deleteProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
  return true;
- }finally{gl.getExtension('WEBGL_lose_context')?.loseContext();}
+ }finally{for(const b of resources.buffers)gl.deleteBuffer(b);for(const p of resources.programs)gl.deleteProgram(p);for(const s of resources.shaders)gl.deleteShader(s);}
 }
 const panel:React.CSSProperties={background:'#101f32',border:'1px solid #405a72',padding:'14px',borderRadius:12};
 const input:React.CSSProperties={background:'#152940',color:'#e9f5ff',border:'1px solid #55738f',padding:'7px',borderRadius:6,width:'100%'};
 export default function CreationDesignStudioR881({address,onAddress}:{address:number;onAddress:(n:number)=>void}){
  const canvas=useRef<HTMLCanvasElement>(null);
+ useEffect(()=>{const target=canvas.current;return()=>{if(target)releaseStudioGraphicsR1103(target)}},[]);
  const sphericalPoints=useMemo(()=>Array.from({length:20736},(_,i)=>pointFromAddress(i)),[]);
  const [mode,setMode]=useState<Mode>('atlas3d'),[rotation,setRotation]=useState(22),[color,setColor]=useState('#5fcecb');
  const [landscapeEdits,setLandscapeEdits]=useState<ReturnType<typeof validateLandscapeEditsR1056>|undefined>(undefined);
@@ -156,7 +173,7 @@ export default function CreationDesignStudioR881({address,onAddress}:{address:nu
  useEffect(()=>{if(!canvas.current)return;if(landscape){const target=canvas.current,ctx=target.getContext('2d');if(!ctx)return;let active=true;const url=URL.createObjectURL(new Blob([landscapeSvgR1055(points,mode,rotation,color,spiral,materialPhase)],{type:'image/svg+xml'})),img=new Image();rendererIsWebgl.current=false;setRenderer('LANDSCAPE_SVG_RASTER');img.onload=()=>{if(active){ctx.clearRect(0,0,target.width,target.height);ctx.drawImage(img,0,0,target.width,target.height)}};img.onerror=()=>{if(active)setMessage('Landscape raster failed; SVG export remains available')};img.src=url;return()=>{active=false;URL.revokeObjectURL(url)}}let ok=false;try{ok=renderWebGL(canvas.current,points,rotation,mode,color,spiral,materialPhase)}catch{ok=false}rendererIsWebgl.current=ok;setRenderer(ok?'BROWSER_WEBGL2_RENDER':'BROWSER_CANVAS2D_RENDER');
   if(!ok){const ctx=canvas.current.getContext('2d');if(ctx){ctx.fillStyle='#07111e';ctx.fillRect(0,0,canvas.current.width,canvas.current.height);ctx.fillStyle=color;ctx.strokeStyle=color;ctx.lineWidth=.45;ctx.globalAlpha=.75;
    if(mode==='tessellation'){const edges=sourceEdgesR884(points);ctx.beginPath();for(let i=0;i<edges.length;i+=2){const [ax,ay]=project(points[edges[i]],rotation),[bx,by]=project(points[edges[i+1]],rotation);if(spiral){ctx.beginPath();ctx.strokeStyle=materialColorR976(color,points[edges[i]],true,materialPhase)}ctx.moveTo(ax,ay);ctx.lineTo(bx,by);if(spiral)ctx.stroke()}if(!spiral)ctx.stroke()}
-   else{const radius=mode==='pointillism'?.58:mode==='atlas3d'?1.25:.95;ctx.beginPath();for(const p of points){const [x,y]=project(visualPositionR884(p,mode),rotation);if(spiral){ctx.beginPath();ctx.fillStyle=materialColorR976(color,p,true,materialPhase)}ctx.moveTo(x+radius,y);ctx.arc(x,y,radius,0,2*Math.PI);if(spiral)ctx.fill()}if(!spiral)ctx.fill()}
+   else{const radius=mode==='pointillism'?.58:mode==='atlas3d'?1.25:.95;ctx.globalAlpha=1;for(const {p,q:{x,y}} of cameraOrderedR1103(points,mode,rotation)){ctx.beginPath();if(spiral)ctx.fillStyle=materialColorR976(color,p,true,materialPhase);ctx.arc(x,y,radius,0,2*Math.PI);ctx.fill()}}
    if(mode==='dodecahedron'){ctx.lineWidth=.7;ctx.globalAlpha=1;for(const edge of dodecaShellEdgesR989()){const [ax,ay]=project(edge.from,rotation),[bx,by]=project(edge.to,rotation);ctx.beginPath();ctx.strokeStyle=materialColorR976(color,edge.from,spiral,materialPhase);ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke()}}
    ctx.globalAlpha=1;}}
  },[points,rotation,mode,color,spiral,materialPhase,landscape]);
@@ -171,15 +188,11 @@ export default function CreationDesignStudioR881({address,onAddress}:{address:nu
   const rect=el.getBoundingClientRect(),px=(clientX-rect.left)*el.width/rect.width,py=(clientY-rect.top)*el.height/rect.height;
   if(!Number.isFinite(px)||!Number.isFinite(py))return;
   if(landscape){try{const row=landscapeAddressR1055(px,py,el.width,el.height),p=landscapePoints[row];onAddress(row);setMessage('Scene sample '+row+' · '+p.object+' · depth '+p.depth.toFixed(3)+(p.reflected?' · reflection: '+p.reflected:''))}catch{}return}
-  const theta=rotation*Math.PI/180,c=Math.cos(theta),sn=Math.sin(theta);
-  let bestRow=-1,bestDistance=18*18;
+  let bestRow=-1,bestDistance=18*18,bestDepth=-Infinity;
   for(const item of points){
-   const p=visualPositionR884(item,mode),screen=rendererIsWebgl.current?(()=>{
-    const x=p.x*c+p.z*sn,z=-p.x*sn+p.z*c,k=1/(1.7-z*.35);
-    return [(1+x*k)*el.width/2,(1-p.y*k)*el.height/2] as const;
-   })():project(p,rotation);
-   const dx=screen[0]-px,dy=screen[1]-py,d2=dx*dx+dy*dy;
-   if(d2<bestDistance){bestDistance=d2;bestRow=item.rowId}
+   const screen=studioCameraR1103(visualPositionR884(item,mode),rotation,el.width,el.height);
+   const dx=screen.x-px,dy=screen.y-py,d2=dx*dx+dy*dy;
+   if(d2<bestDistance||(d2===bestDistance&&screen.depth>bestDepth)){bestDistance=d2;bestRow=item.rowId;bestDepth=screen.depth}
   }
   if(bestRow>=0){onAddress(bestRow);setMessage('Atlas node '+bestRow+' selected from the scene; source-defined coordinates '+JSON.stringify(coordinatesR881(bestRow)))}
  };
@@ -203,9 +216,10 @@ export default function CreationDesignStudioR881({address,onAddress}:{address:nu
  const exportProject=()=>void projectOperation(async()=>{await log('omega-creation-project-r977.json',await encodeStudioProjectR977(snapshotProject()),'application/json','STUDIO_PROJECT_PACKET')});
  const importProject=(file:File|null)=>{if(!file)return;void projectOperation(async()=>{if(file.size>STUDIO_PROJECT_MAX_BYTES_R977)throw new Error('Project exceeds 2 MiB');const scene=await decodeStudioProjectR977(await file.text());applyProject(scene);setMessage('Imported integrity-checked project: '+scene.project+' · asset references only; save locally to retain')})};
  const pickFiles=(e:React.ChangeEvent<HTMLInputElement>)=>{const list=Array.from(e.currentTarget.files||[]);e.currentTarget.value='';if(!list.length)return;void projectOperation(async()=>{const rows=await readStudioAssetsR1025(list,assets.length);setAssets(old=>[...old,...rows] as typeof old);setMessage('Attached '+rows.length+' local asset checksum references; bytes are not embedded.')})};
- return <section data-r881-creation-studio='REAL_COMPUTED_20736' style={{...panel,color:'#e9f5ff'}}>
+ return <section data-r881-creation-studio='REAL_COMPUTED_20736' data-r1103-camera='unified-depth' style={{color:'#e9f5ff',minWidth:0}}>
+  <style>{'.r1103-studio-layout{display:grid;grid-template-columns:minmax(230px,290px) minmax(0,1fr);gap:16px;align-items:start}.r1103-studio-layout>div:last-child{grid-column:2;grid-row:1}.r1103-studio-layout>div:first-child{grid-column:1;grid-row:1;max-height:80vh;overflow:auto}@media(max-width:850px){.r1103-studio-layout{grid-template-columns:minmax(0,1fr)}.r1103-studio-layout>div:last-child{grid-column:1;grid-row:1}.r1103-studio-layout>div:first-child{grid-column:1;grid-row:2;max-height:none}}'}</style>
   <header><b>Creation & Design Studio · 20,736-address instrument</b><p>Source-defined directional geometry · all 20,736 points computed · WebGL2 with Canvas fallback · DER, not measured physics. R237 no promotion beyond evidence.</p></header>
-  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,290px),1fr))',gap:14}}>
+  <div className='r1103-studio-layout'>
    <div style={{...panel,display:'grid',gap:8,alignContent:'start'}}>
     <label>Project name<input style={input} maxLength={256} value={project} onChange={e=>setProject(e.target.value)}/></label><label>Saved local projects<select aria-label='Saved local projects' data-r1025-project-directory style={input} disabled={projectBusy||exportBusy} value='' onChange={e=>{if(e.target.value)loadProject(e.target.value)}}><option value=''>{savedProjects.length?savedProjects.length+' saved projects · select to open':'No saved local projects'}</option>{savedProjects.map(name=><option key={name} value={name}>{name}</option>)}</select></label>
     <label>Composition title<input style={input} maxLength={1024} value={title} onChange={e=>setTitle(e.target.value)}/></label>
@@ -227,7 +241,7 @@ export default function CreationDesignStudioR881({address,onAddress}:{address:nu
     <small>Asset bytes remain with you; only filename, length, and hash are stored as project metadata. Attach up to 64 MiB per selection, 1,024 references per project.</small>
    </div>
    <div style={{minWidth:0}}>
-    <canvas ref={canvas} width={1000} height={660} onClick={e=>pickPoint(e.clientX,e.clientY,e.currentTarget)} tabIndex={0} aria-label='Interactive computed 20,736-node definitional atlas' style={{width:'100%',maxHeight:480,background:'#07111e',borderRadius:0,border:0,outline:'1px solid #405a72'}}/>
+    <canvas ref={canvas} width={1000} height={660} onClick={e=>pickPoint(e.clientX,e.clientY,e.currentTarget)} tabIndex={0} aria-label='Interactive computed 20,736-node definitional atlas' style={{display:'block',width:'100%',height:'auto',aspectRatio:'1000 / 660',background:'#07111e',borderRadius:8,border:0,outline:'1px solid #405a72'}}/>
     <div style={{display:'flex',flexWrap:'wrap',gap:8,marginTop:10}}>
      <button disabled={exportBusy||projectBusy} onClick={()=>void runExport(exportSvg)}>SVG</button><button disabled={exportBusy||projectBusy} onClick={()=>void runExport(exportPng)}>PNG</button><button disabled={exportBusy||projectBusy} onClick={()=>void runExport(exportCsv)}>CSV</button><button disabled={exportBusy||projectBusy} onClick={()=>void runExport(exportJson)}>JSON</button><button disabled={exportBusy||projectBusy} onClick={()=>void runExport(exportXlsx)}>XLSX</button>{mode==='dodecahedron'&&<button disabled={exportBusy||projectBusy} onClick={()=>void runExport(()=>log('omega-r988-dodecahedron-shells.obj',dodecaShellObjR988(),'text/plain','R988_REGULAR_DODECAHEDRON_SHELLS'))}>OBJ shell mesh</button>}<button disabled={exportBusy||projectBusy} onClick={()=>void runExport(exportManifest)}>Proof manifest</button>
     </div>
