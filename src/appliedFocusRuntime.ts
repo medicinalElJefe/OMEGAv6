@@ -34,3 +34,60 @@ export async function replayAppliedFocus(raw:any){
  if(JSON.stringify(expected)!==JSON.stringify(raw))throw Error('FOCUS_REPLAY_MISMATCH');
  return expected;
 }
+
+/** Directed resolution over a declared finite candidate set. Source gates are read,
+ * never changed. A target can be resolved without all candidate histories being equal.
+ * All-mode readings share one source; they are not independent observations. */
+export type DirectedFocusRequest={
+ origin:number;focus:AppliedFocus;mapping:number;rho:number;initial:number;
+ candidates:number[][];
+ target:{address:number;minimumValue?:number;maximumContradiction?:number;requireStay?:boolean};
+};
+export async function resolveDirectedFocus(input:DirectedFocusRequest){
+ const {origin,focus,mapping,rho,initial,target}=input;
+ if(!Number.isSafeInteger(origin)||origin<0||origin>=20736||!Object.hasOwn(APPLIED_FOCUS,focus)||
+ !target||!Number.isSafeInteger(target.address)||target.address<0||target.address>=20736||
+ (target.minimumValue!==undefined&&!Number.isFinite(target.minimumValue))||
+ (target.maximumContradiction!==undefined&&!Number.isFinite(target.maximumContradiction))||
+ (target.requireStay!==undefined&&typeof target.requireStay!=='boolean')||
+ !Array.isArray(input.candidates)||input.candidates.length<1||input.candidates.length>16||
+ input.candidates.some(a=>!Array.isArray(a)||a.length>12||a.some(v=>![1,-1,2,-2].includes(v)))||
+ new Set(input.candidates.map(a=>JSON.stringify(a))).size!==input.candidates.length)throw Error('DIRECTED_FOCUS_INPUT');
+ const request={origin,focus,mapping,rho,initial,candidates:input.candidates.map(a=>[...a]),target:{address:target.address,...(target.minimumValue!==undefined?{minimumValue:target.minimumValue}:{}),...(target.maximumContradiction!==undefined?{maximumContradiction:target.maximumContradiction}:{}),...(target.requireStay!==undefined?{requireStay:target.requireStay}:{})}};
+ const spec=APPLIED_FOCUS[focus];
+ const [{corpusState},{compileAllModesTruthFusionR151},{validateModeBuildR1083},{compactFusionR1075}]=await Promise.all([
+ import('./corpusRuntime'),import('./allModesTruthFusionR151'),import('./sourceConceptionR1083.mjs'),import('./sourceModeMissionR1075.mjs')]);
+ const source=await sourceFieldTransportR1091(spec.field,spec.group);
+ const context=new Map<number,any>();
+ const modeAt=(address:number)=>{
+  if(!context.has(address)){
+   const record=corpusState(address),fusion=compileAllModesTruthFusionR151(record);
+   context.set(address,{address,decision:record.metrics.decision,mode188:record.metrics.mode188,contradiction:record.metrics.contradiction,
+    fusion:compactFusionR1075(fusion),audit:validateModeBuildR1083(fusion),
+    readings:fusion.channels.map(c=>({id:c.id,provenance:c.provenance,gate:c.gate,score:c.score}))});
+  }return context.get(address);
+ };
+ const candidates=request.candidates.map((actions,index)=>{
+  const receipt=source.execute({origin,actions,mapping,rho,initial});
+  source.replay(receipt);
+  const t=receipt.transport,addresses=t.frames.map((f:any)=>f.address),last=t.frames.at(-1),mode=modeAt(last.address);
+  addresses.forEach(modeAt);
+  const conditions={transport:t.passed===true,address:last.address===target.address,
+   value:target.minimumValue===undefined||last.value>=target.minimumValue,
+   contradiction:target.maximumContradiction===undefined||mode.contradiction<=target.maximumContradiction,
+   gate:!target.requireStay||(mode.decision==='STAY'&&mode.mode188==='STAY')};
+  return {index,actions,addresses,endpoint:last.address,sourceValue:last.value,memory:t.history.final,conditions,qualifies:Object.values(conditions).every(Boolean),receipt};
+ });
+ const qualified=candidates.filter(c=>c.qualifies);
+ // No fabricated optimization score: every qualifying history survives.
+ const resolution={status:qualified.length===0?'NO_QUALIFYING_CANDIDATE':qualified.length===1?'UNIQUE_QUALIFYING_CANDIDATE':'MULTIPLE_QUALIFYING_HISTORIES',
+  qualifying:qualified.map(c=>c.index),candidateCount:candidates.length,scope:'DECLARED_CANDIDATES_ONLY',globalOptimality:false};
+ const body={schema:'OMEGA_DIRECTED_FOCUS_V1',request,source:source.provenance,candidates,modeContexts:[...context.values()].sort((a,b)=>a.address-b.address),resolution,canonicalMutation:false,empirical:false};
+ return {...body,sha256:hashText(JSON.stringify(body))};
+}
+export async function replayDirectedFocus(raw:any){
+ if(raw?.schema!=='OMEGA_DIRECTED_FOCUS_V1')throw Error('DIRECTED_FOCUS_SCHEMA');
+ const expected=await resolveDirectedFocus(raw.request);
+ if(JSON.stringify(expected)!==JSON.stringify(raw))throw Error('DIRECTED_FOCUS_REPLAY_MISMATCH');
+ return expected;
+}
