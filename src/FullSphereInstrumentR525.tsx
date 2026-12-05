@@ -10,6 +10,7 @@ const TEMPORAL:readonly R525TimeLens[]=['HISTORY','NOW','FORECAST'];
 const FIELDS:readonly R525FieldLens[]=['CONTINUITY','SCAR','CONTRADICTION','FOLD'];
 const round=(v:number)=>Math.round(v*1000)/1000;
 export default function FullSphereInstrumentR525({address,onAddress}:Props){
+ const[residentView,setResidentView]=useState(false);
  const[time,setTime]=useState<R525TimeLens>('NOW');
  const[lens,setLens]=useState<R525FieldLens>('CONTINUITY');
  const[yaw,setYaw]=useState(24);
@@ -34,8 +35,8 @@ export default function FullSphereInstrumentR525({address,onAddress}:Props){
    <div><span className='r525-eyebrow'>AG-008 · Historical visual grammar recovery · R525</span><h2>Full Sphere <i>Instrument</i></h2><p>Exact 20,736-address antipodal topology, three nested dodecahedral projections and model-state-bound visual channels. The historical six-video grammar is the recovery reference—not a claim of pixel-equivalent reconstruction.</p></div>
    <div className='r525-proof'><ShieldCheck size={15}/><span>DERIVED MODEL</span><b>NO CANON MUTATION</b></div>
   </div>
-  <SourceSceneInstrument address={address} onAddress={onAddress}/>
-  <div className='r525-instrument-grid'>
+  <button type='button' aria-pressed={residentView} data-r1101-view-toggle onClick={()=>setResidentView(v=>!v)}>{residentView?'Return to nested shells':'Explore all 20,736 source cells'}</button>
+  {residentView?<SourceSceneInstrument address={address} onAddress={onAddress}/>:<div className='r525-instrument-grid'>
    <div className='r525-stage'>
     <svg viewBox='0 0 960 620' role='img' aria-label='Three nested computed dodecahedral shells for the selected exact Full Sphere state, not a physical rendering'>
      <defs>
@@ -81,7 +82,7 @@ export default function FullSphereInstrumentR525({address,onAddress}:Props){
     </div>
     <div className='r525-actions'><button type='button' data-r525-action='antipode' onClick={()=>onAddress(frame.antipodeIndex0)}>Select exact antipode <ArrowRight size={14}/></button><button type='button' data-r525-action='select-preview' disabled={selected===address} onClick={()=>onAddress(selected)}>Select preview address</button></div>
    </aside>
-  </div>
+  </div>}
   <footer className='r525-boundary'><b>Recovery coverage:</b> {R525_ARCHIVE_GRAMMAR.recoveredNow.length} implemented projection families in this instrument; {R525_ARCHIVE_GRAMMAR.stillMissing.length} historical/empirical source groups still unresolved. This instrument does not claim original video fidelity, physical celestial precession or observation of historical/forecast time.</footer>
  </section>;
 }
