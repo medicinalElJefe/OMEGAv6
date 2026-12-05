@@ -30,3 +30,20 @@ for(const n of YEAR_CORPUS_CAPABILITY_GRAPH_R474){
 }
 for(const e of EXPERIENCE_CONTEXTS_R1102)assert.deepEqual(experienceRoutesR1102(e.id).map(c=>c.legacyRoute),[...e.routes]);
 assert.throws(()=>contextAddressR1102('UNREGISTERED','INSPECT'),/UNKNOWN_CONTEXT_ID/);
+
+const {workAvailabilitySectionsR1102}=await import('../src7/workPresentationR1102');
+for(const domain of ['ALL',...OMEGA7_DOMAINS]){
+ const caps=OMEGA7_CAPABILITIES.filter(c=>domain==='ALL'||c.domain===domain);
+ for(const filter of ['ALL','READY','GATED'] as const){
+  const sections=workAvailabilitySectionsR1102(caps,filter);
+  const expected=caps.filter(c=>filter==='ALL'||(filter==='READY'?c.availability==='READY':c.availability!=='READY'));
+  const actual=sections.flatMap(s=>s.groups.flatMap(g=>g.capabilities));
+  assert.deepEqual(actual.map(c=>c.legacyRoute).sort(),expected.map(c=>c.legacyRoute).sort());
+  assert.equal(new Set(actual.map(c=>c.id)).size,actual.length);
+  for(const section of sections){
+   const rows=section.groups.flatMap(g=>g.capabilities);
+   assert.equal(section.count,rows.length);
+   assert(rows.every(c=>section.id==='READY'?c.availability==='READY':c.availability!=='READY'));
+  }
+ }
+}

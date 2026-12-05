@@ -119,3 +119,12 @@ export function capabilityAccessLabelR1102(c:Omega7Capability){
  default:return c.availability;
  }
 }
+
+/** Availability is an independent axis: a purpose can contain both available and held instruments.
+ * Partition first by the existing R512 authority, then organize within each partition. */
+export function workAvailabilitySectionsR1102(capabilities:readonly Omega7Capability[],filter:'ALL'|'READY'|'GATED'='ALL'){
+ return (['READY','GATED'] as const).filter(id=>filter==='ALL'||id===filter).map(id=>{
+  const rows=capabilities.filter(c=>id==='READY'?c.availability==='READY':c.availability!=='READY');
+  return {id,label:id==='READY'?'Ready now':'Needs evidence / connection',count:rows.length,groups:workGroupsR1102(rows)};
+ }).filter(s=>s.count>0);
+}
