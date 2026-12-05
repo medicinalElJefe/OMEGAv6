@@ -1,3 +1,4 @@
+import SourceSceneInstrument from './SourceSceneInstrument';
 import {useEffect,useMemo,useState} from 'react';
 import {ArrowRight,Pause,Play,RotateCcw,ShieldCheck,Waypoints} from 'lucide-react';
 import {corpusState} from './corpusRuntime';
@@ -33,6 +34,7 @@ export default function FullSphereInstrumentR525({address,onAddress}:Props){
    <div><span className='r525-eyebrow'>AG-008 · Historical visual grammar recovery · R525</span><h2>Full Sphere <i>Instrument</i></h2><p>Exact 20,736-address antipodal topology, three nested dodecahedral projections and model-state-bound visual channels. The historical six-video grammar is the recovery reference—not a claim of pixel-equivalent reconstruction.</p></div>
    <div className='r525-proof'><ShieldCheck size={15}/><span>DERIVED MODEL</span><b>NO CANON MUTATION</b></div>
   </div>
+  <SourceSceneInstrument address={address} onAddress={onAddress}/>
   <div className='r525-instrument-grid'>
    <div className='r525-stage'>
     <svg viewBox='0 0 960 620' role='img' aria-label='Three nested computed dodecahedral shells for the selected exact Full Sphere state, not a physical rendering'>
