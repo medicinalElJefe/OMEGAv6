@@ -41,7 +41,7 @@ export async function replayAppliedFocus(raw:any){
 export type DirectedFocusRequest={
  origin:number;focus:AppliedFocus;mapping:number;rho:number;initial:number;
  candidates:number[][];
- target:{address:number;minimumValue?:number;maximumContradiction?:number;requireStay?:boolean};
+ target:{address:number;minimumValue?:number;maximumContradiction?:number;minimumMemory?:number;requireStay?:boolean};
 };
 export async function resolveDirectedFocus(input:DirectedFocusRequest){
  const {origin,focus,mapping,rho,initial,target}=input;
@@ -49,11 +49,12 @@ export async function resolveDirectedFocus(input:DirectedFocusRequest){
  !target||!Number.isSafeInteger(target.address)||target.address<0||target.address>=20736||
  (target.minimumValue!==undefined&&!Number.isFinite(target.minimumValue))||
  (target.maximumContradiction!==undefined&&!Number.isFinite(target.maximumContradiction))||
+ (target.minimumMemory!==undefined&&!Number.isFinite(target.minimumMemory))||
  (target.requireStay!==undefined&&typeof target.requireStay!=='boolean')||
  !Array.isArray(input.candidates)||input.candidates.length<1||input.candidates.length>16||
  input.candidates.some(a=>!Array.isArray(a)||a.length>12||a.some(v=>![1,-1,2,-2].includes(v)))||
  new Set(input.candidates.map(a=>JSON.stringify(a))).size!==input.candidates.length)throw Error('DIRECTED_FOCUS_INPUT');
- const request={origin,focus,mapping,rho,initial,candidates:input.candidates.map(a=>[...a]),target:{address:target.address,...(target.minimumValue!==undefined?{minimumValue:target.minimumValue}:{}),...(target.maximumContradiction!==undefined?{maximumContradiction:target.maximumContradiction}:{}),...(target.requireStay!==undefined?{requireStay:target.requireStay}:{})}};
+ const request={origin,focus,mapping,rho,initial,candidates:input.candidates.map(a=>[...a]),target:{address:target.address,...(target.minimumValue!==undefined?{minimumValue:target.minimumValue}:{}),...(target.maximumContradiction!==undefined?{maximumContradiction:target.maximumContradiction}:{}),...(target.minimumMemory!==undefined?{minimumMemory:target.minimumMemory}:{}),...(target.requireStay!==undefined?{requireStay:target.requireStay}:{})}};
  const spec=APPLIED_FOCUS[focus];
  const [{corpusState},{compileAllModesTruthFusionR151},{validateModeBuildR1083},{compactFusionR1075}]=await Promise.all([
  import('./corpusRuntime'),import('./allModesTruthFusionR151'),import('./sourceConceptionR1083.mjs'),import('./sourceModeMissionR1075.mjs')]);
@@ -64,7 +65,7 @@ export async function resolveDirectedFocus(input:DirectedFocusRequest){
    const record=corpusState(address),fusion=compileAllModesTruthFusionR151(record);
    context.set(address,{address,decision:record.metrics.decision,mode188:record.metrics.mode188,contradiction:record.metrics.contradiction,
     fusion:compactFusionR1075(fusion),audit:validateModeBuildR1083(fusion),
-    readings:fusion.channels.map(c=>({id:c.id,provenance:c.provenance,gate:c.gate,score:c.score}))});
+    formulaContracts:fusion.sourceFormulaContracts,readings:fusion.channels.map(c=>({id:c.id,provenance:c.provenance,gate:c.gate,score:c.score,contract:c.recordContract}))});
   }return context.get(address);
  };
  const candidates=request.candidates.map((actions,index)=>{
@@ -75,6 +76,7 @@ export async function resolveDirectedFocus(input:DirectedFocusRequest){
   const conditions={transport:t.passed===true,address:last.address===target.address,
    value:target.minimumValue===undefined||last.value>=target.minimumValue,
    contradiction:target.maximumContradiction===undefined||mode.contradiction<=target.maximumContradiction,
+   memory:target.minimumMemory===undefined||t.history.final>=target.minimumMemory,
    gate:!target.requireStay||(mode.decision==='STAY'&&mode.mode188==='STAY')};
   return {index,actions,addresses,endpoint:last.address,sourceValue:last.value,memory:t.history.final,conditions,qualifies:Object.values(conditions).every(Boolean),receipt};
  });
