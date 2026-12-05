@@ -17,3 +17,16 @@ for(const domain of OMEGA7_DOMAINS){
 }
 assert.equal(relatedInstrumentsR1102('UNREGISTERED'),null);
 console.log('R1102: all 44 original routes, exact source objects and domain membership conserved across purpose groups');
+
+const {contextForRouteR1102,contextAddressR1102,experienceRoutesR1102,EXPERIENCE_CONTEXTS_R1102}=await import('../src7/experienceContextR1102');
+const {YEAR_CORPUS_CAPABILITY_GRAPH_R474}=await import('../src/yearCorpusCapabilityGraphR474');
+const {decodeUX20736}=await import('../src/uxAddressAtlasR550');
+for(const n of YEAR_CORPUS_CAPABILITY_GRAPH_R474){
+ assert(contextForRouteR1102(n.presentationSurface.route).includes(n));
+ const i=contextAddressR1102(n.identity.id,'INSPECT'),r=contextAddressR1102(n.identity.id,'OBSERVE',true);
+ assert.equal(i.pillar,n.pillar);assert.equal(r.pillar,n.pillar);assert.equal(r.evidence,'RETURNED');
+ assert.equal(r.executionProven,false);assert.equal(r.canonicalMutation,false);
+ assert.equal(decodeUX20736(i.address).pillar,decodeUX20736(r.address).pillar);
+}
+for(const e of EXPERIENCE_CONTEXTS_R1102)assert.deepEqual(experienceRoutesR1102(e.id).map(c=>c.legacyRoute),[...e.routes]);
+assert.throws(()=>contextAddressR1102('UNREGISTERED','INSPECT'),/UNKNOWN_CONTEXT_ID/);
