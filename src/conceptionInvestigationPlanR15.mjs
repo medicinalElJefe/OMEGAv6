@@ -10,7 +10,8 @@ export function planDevelopmentR15(fusion,{target='ALL',budget=12}={}){
  const census=modeDevelopmentCensusR14(fusion),records=census.records;
  if(!Number.isSafeInteger(budget)||budget<1||budget>64||typeof target!=='string'||target!=='ALL'&&!records.some(r=>r.id===target))throw Error('DEVELOPMENT_PLAN_SCOPE');
  const formulas=[...fusion.sourceFormulaContracts].sort((a,b)=>cmp(a.id,b.id)).map(f=>({id:f.id,state:f.state,formula:f.formula,source:f.source,inputs:f.inputs,missing:[...f.missing].sort(cmp),value:f.value}));
- const snapshotSha256=digest({address:census.address,fingerprint:census.fingerprint,records,formulas});
+ const contracts=[...fusion.channels].sort((a,b)=>cmp(a.id,b.id)).map(r=>({id:r.id,recordContract:r.recordContract,resolutionContract:r.resolutionContract}));
+ const snapshotSha256=digest({address:census.address,fingerprint:census.fingerprint,records,formulas,contracts});
  const selected=target==='ALL'?records:records.filter(r=>r.id===target);
  const options=[];
  const add=(kind,tier,subject,modeIds,detail)=>options.push({id:JSON.stringify([kind,subject]),kind,tier,subject,modeIds:[...modeIds].sort(cmp),...detail,authority:'INVESTIGATION_PROPOSAL_ONLY'});
