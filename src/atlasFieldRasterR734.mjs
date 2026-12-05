@@ -10,7 +10,7 @@ export const ATLAS_FIELD_CHANNELS_R734=Object.freeze({
 });
 const COUNT=20736,SIDE=144;
 const interpolate=(a,b,t)=>Math.round(a+(b-a)*t);
-function color(value,low,high,signed){
+export function colorAtlasFieldR734(value,low,high,signed){
  if(signed){
   const bound=Math.max(Math.abs(low),Math.abs(high));
   const t=bound===0?0:value/bound;
@@ -44,7 +44,7 @@ export function renderAtlasFieldRasterR734(field,channel='C'){
  const signed=channel==='velocity'||channel==='acceleration'||channel==='successorDeltaC';
  const rgba=new Uint8ClampedArray(COUNT*4);
  for(let i=0;i<COUNT;i++){
-  const rgb=color(values[i],minimum,maximum,signed),j=i*4;
+  const rgb=colorAtlasFieldR734(values[i],minimum,maximum,signed),j=i*4;
   rgba[j]=rgb[0];rgba[j+1]=rgb[1];rgba[j+2]=rgb[2];rgba[j+3]=255;
  }
  return {schema:ATLAS_FIELD_RASTER_SCHEMA_R734,channel,label:ATLAS_FIELD_CHANNELS_R734[channel],

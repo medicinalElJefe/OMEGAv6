@@ -21,3 +21,14 @@ for(const channel of ['C','Phi','q','scar','motion','symmetry','successorDeltaC'
 }
 assert.throws(()=>recoverVisualDonorR1101('{}'),/FINGERPRINT/);
 console.log('R1101: full coverage, exact group reduction, rotated address picking and donor fingerprint refusal');
+
+const {RESIDENT_LENSES_R1101,compileResidentLensSceneR1101}=await import('../src/residentLensSceneR1101');
+const {mandalaLensWeight}=await import('../src/mandala20736Runtime');
+for(const lens of RESIDENT_LENSES_R1101){
+ const scene=compileResidentLensSceneR1101(source,'LENS:'+lens);
+ assert.equal(scene.raster.values.length,20736);
+ for(let i=0;i<20736;i++)assert.equal(scene.raster.values[i],Math.fround(mandalaLensWeight(source,i,lens)));
+ assert.equal(scene.raster.channel,'LENS:'+lens);
+ assert.equal(compileResidentLensSceneR1101(source,'LENS:'+lens),scene);
+}
+console.log('All eight established calculus lenses projected at every resident address');

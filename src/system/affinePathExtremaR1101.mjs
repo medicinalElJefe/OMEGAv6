@@ -1,6 +1,7 @@
 // Monotone affine recurrence from R1083/R1091. Endpoints and memory are separate.
+import {CONCEPTION_MAPPINGS_R1083} from '../sourceConceptionR1083.mjs';
 export function affinePathExtrema(values,{origin,target,mapping,depth,rho,initial}){
- const N=20736,mappings=[[37,73],[37,-73],[-37,73],[-37,-73],[73,37],[73,-37],[-73,37],[-73,-37]];
+ const N=20736,mappings=CONCEPTION_MAPPINGS_R1083;
  if(!values||values.length!==N||!Array.from(values).every(Number.isFinite)||![origin,target].every(a=>Number.isSafeInteger(a)&&a>=0&&a<N)||!Number.isSafeInteger(mapping)||!mappings[mapping]||!Number.isSafeInteger(depth)||depth<0||depth>12||!Number.isFinite(rho)||rho<=0||rho>1||!Number.isFinite(initial))throw Error('AFFINE_RESOLUTION_INPUT');
  const [a,b]=mappings[mapping],steps=[a,-a,b,-b],actions=[1,-1,2,-2],mod=x=>((x%N)+N)%N;
  let layer=new Map([[origin,{count:1,min:initial,max:initial,minPath:[],maxPath:[]}]]);

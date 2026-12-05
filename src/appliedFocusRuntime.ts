@@ -156,3 +156,22 @@ export async function replayAffineNeed(raw:any){
  if(JSON.stringify(result)!==JSON.stringify(raw))throw Error('AFFINE_NEED_REPLAY_MISMATCH');
  return result;
 }
+
+export const AFFINE_NEED_EVENT_R1101='R1101_AFFINE_NEED_REPLAY_VERIFIED';
+export async function prepareAffineNeedRecipe(raw:any){
+ const r=await replayAffineNeed(raw);
+ return {schema:'OMEGA_AFFINE_NEED_RECIPE_R1101',request:r.request,sourceSha256:r.source.sourceSha256,resultSha256:r.sha256,canonicalMutation:false,empirical:false};
+}
+export async function recoverAffineNeedLedger(raw:string|null,origin:number,focus:AppliedFocus){
+ const {decodeLedgerR1085,verifyLedgerR1085,SAI_LEDGER_LIMIT_R1085}=await import('./saiLedgerContinuityR1085.mjs');
+ if(raw!==null&&new TextEncoder().encode(raw).byteLength>SAI_LEDGER_LIMIT_R1085)throw Error('AFFINE_LEDGER_BUDGET');
+ const rows=decodeLedgerR1085(raw),proof=verifyLedgerR1085(rows);
+ if(!proof.passed)throw Error('AFFINE_LEDGER_'+proof.reason);
+ const entry=[...rows].reverse().find(r=>r.event===AFFINE_NEED_EVENT_R1101&&r.payload?.request?.origin===origin&&r.payload?.request?.focus===focus);
+ if(!entry)throw Error('AFFINE_LEDGER_NO_MATCH');
+ const p=entry.payload;
+ if(p.schema!=='OMEGA_AFFINE_NEED_RECIPE_R1101'||p.canonicalMutation!==false||p.empirical!==false)throw Error('AFFINE_LEDGER_SCHEMA');
+ const result=await resolveAffineNeed(p.request);
+ if(result.sha256!==p.resultSha256||result.source.sourceSha256!==p.sourceSha256)throw Error('AFFINE_LEDGER_SOURCE_MISMATCH');
+ return {result,entryHash:entry.entry_hash,ledgerHead:proof.head};
+}

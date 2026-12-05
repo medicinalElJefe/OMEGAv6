@@ -77,3 +77,15 @@ const rejected=await resolveAffineNeed({...allNeed.request,target:{address:0,min
 assert.equal(rejected.status,'NO_MODEL_PATH_MEETS_NEED_IN_SCOPE');
 await assert.rejects(()=>replayAffineNeed({...allNeed,status:'fake'}),/MISMATCH/);
 console.log('Affine target resolution: all bounded paths, exact extrema, replayed release witness');
+
+const {prepareAffineNeedRecipe,recoverAffineNeedLedger,AFFINE_NEED_EVENT_R1101}=await import('../src/appliedFocusRuntime');
+const {appendLedgerR1085,SAI_LEDGER_KEY_R1085}=await import('../src/saiLedgerContinuityR1085.mjs');
+const saved=new Map<string,string>(),storage={getItem:(key:string)=>saved.get(key)??null,setItem:(key:string,v:string)=>saved.set(key,v)};
+const recipe=await prepareAffineNeedRecipe(allNeed);
+appendLedgerR1085(storage,AFFINE_NEED_EVENT_R1101,recipe);
+const raw=saved.get(SAI_LEDGER_KEY_R1085)!;
+assert.deepEqual((await recoverAffineNeedLedger(raw,0,'explore')).result,allNeed);
+assert.equal(saved.get(SAI_LEDGER_KEY_R1085),raw);
+await assert.rejects(()=>recoverAffineNeedLedger(raw,1,'explore'),/NO_MATCH/);
+appendLedgerR1085(storage,AFFINE_NEED_EVENT_R1101,{...recipe,resultSha256:'0'.repeat(64)});
+await assert.rejects(()=>recoverAffineNeedLedger(saved.get(SAI_LEDGER_KEY_R1085)!,0,'explore'),/SOURCE_MISMATCH/);
