@@ -93,3 +93,29 @@ export async function replayDirectedFocus(raw:any){
  if(JSON.stringify(expected)!==JSON.stringify(raw))throw Error('DIRECTED_FOCUS_REPLAY_MISMATCH');
  return expected;
 }
+
+/** Exact endpoint path census under the existing signed R1083 mapping.
+ * Count every ordered path up to the requested depth without expanding the tree.
+ * Materialize only a bounded deterministic prefix; memory-qualified paths outside
+ * that prefix remain unresolved. This is not a physical trajectory search. */
+export async function discoverDirectedPaths(origin:number,target:number,mapping:number,depth=8,limit=16){
+ const N=20736;
+ const {CONCEPTION_MAPPINGS_R1083}=await import('./sourceConceptionR1083.mjs');
+ if(![origin,target].every(a=>Number.isSafeInteger(a)&&a>=0&&a<N)||!Number.isSafeInteger(mapping)||!CONCEPTION_MAPPINGS_R1083[mapping]||
+ !Number.isSafeInteger(depth)||depth<0||depth>12||!Number.isSafeInteger(limit)||limit<1||limit>16)throw Error('DIRECTED_DISCOVERY_INPUT');
+ const [a,b]=CONCEPTION_MAPPINGS_R1083[mapping],actions=[1,-1,2,-2],steps=[a,-a,b,-b],mod=(x:number)=>((x%N)+N)%N;
+ const counts=[new Float64Array(N)];counts[0][target]=1;
+ for(let n=1;n<=depth;n++){
+  const prev=counts[n-1],next=new Float64Array(N);
+  for(let x=0;x<N;x++)for(const step of steps)next[x]+=prev[mod(x+step)];
+  counts.push(next);
+ }
+ const byLength=counts.map(c=>c[origin]),total=byLength.reduce((x,y)=>x+y,0),candidates:number[][]=[];
+ const walk=(x:number,n:number,path:number[])=>{
+  if(candidates.length>=limit||counts[n][x]===0)return;
+  if(n===0){candidates.push([...path]);return}
+  for(let i=0;i<4&&candidates.length<limit;i++){path.push(actions[i]);walk(mod(x+steps[i]),n-1,path);path.pop()}
+ };
+ for(let n=0;n<=depth&&candidates.length<limit;n++)walk(origin,n,[]);
+ return {origin,target,mapping,depth,limit,byLength,total,candidates,complete:candidates.length===total,scope:'ORDERED_SIGNED_PATHS_WITHIN_DECLARED_DEPTH',canonicalMutation:false};
+}
