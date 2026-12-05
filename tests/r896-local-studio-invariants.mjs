@@ -259,3 +259,27 @@ assert.ok(workflow.includes('export-native-geometry-r1073.mjs')&&workflow.includ
 
 for(const marker of ['OperationInputs.Describe','OperationInputs.Parse','Local intelligence','--model-self-test','LOCAL_CHAT','previous_job_id','scheduled_ms','event_name','Find installed models'])assert.ok(nativeDesktopR1070.includes(marker),'R1074 governed native operation workflow missing '+marker);
 assert.ok(server.includes('ExclusiveAddressUse')&&readFileSync('install/Start-OMEGA-Integrated.ps1','utf8').includes('-Port 4177'),'Stable integrated origin required');
+
+ // R1103: exercise the shared production picking/shader camera, while retaining
+ // the inherited R965 source/export assertions above.
+const {studioCameraR1103,studioPickR1103,studioCameraShaderR1103}=await import('../src/system/studioCameraR1103.mjs');
+let projections1103=0;
+for(let id=0;id<20736;id++){
+ const p=dodecaShellPointR988(id);
+ for(const rotation of [0,22,90,180,270,360]){
+  const a=rotation*Math.PI/180,c=Math.cos(a),s=Math.sin(a),x=p.x*c+p.z*s,z=-p.x*s+p.z*c;
+  const scale=1/(1.7-z*.35),q=studioCameraR1103(p,rotation);
+  assert.ok(Math.abs(q.x-(500+x*scale*500))<1e-10);
+  assert.ok(Math.abs(q.y-(330-p.y*scale*330))<1e-10);
+  assert.ok(Math.abs(q.depth-z)<1e-12);
+  projections1103++;
+ }
+}
+const near1103={rowId:9,x:0,y:0,z:1},far1103={rowId:2,x:0,y:0,z:-1};
+assert.equal(studioPickR1103([near1103,far1103],0,1000,660,500,330),9);
+assert.equal(studioPickR1103([far1103,near1103],0,1000,660,500,330),9);
+assert.equal(studioPickR1103([far1103,near1103],180,1000,660,500,330),2);
+assert.equal(studioPickR1103([far1103,near1103],0,1000,660,0,0),-1);
+assert.ok(studioCameraShaderR1103().includes('-p.z*0.45'));
+assert.ok(studio.includes('studioCameraShaderR1103()')&&studio.includes('studioPickR1103(points.map'));
+console.log('R1103 CAMERA PASS: '+projections1103+' source projection comparisons, front/back selection, order independence and out-of-range refusal.');
