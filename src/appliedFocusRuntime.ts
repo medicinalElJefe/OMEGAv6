@@ -1,0 +1,121 @@
+import {getMandala20736Field} from './mandala20736Runtime';
+import {sourceFieldTransportR1091} from './relationalFieldRuntimeR1091';
+import {renderAtlasFieldRasterR734} from './atlasFieldRasterR734.mjs';
+import {buildSourceTessellationR769} from './sourceTessellationR769.mjs';
+import {hashText} from './system/portableSha256.mjs';
+
+export const APPLIED_FOCUS = {
+ explore:{channel:'C',field:'predict.continuity',group:144,tile:12},
+ motion:{channel:'motion',field:'math.normalized_motion_relativity',group:12,tile:24},
+ recovery:{channel:'Phi',field:'phi.phi_recoverability',group:144,tile:12},
+ constraint:{channel:'q',field:'predict.contradiction_q',group:12,tile:6},
+ memory:{channel:'scar',field:'psc.Scar_Score',group:12,tile:24},
+ geometry:{channel:'symmetry',field:'geom.symmetry_value',group:144,tile:24}
+} as const;
+export type AppliedFocus=keyof typeof APPLIED_FOCUS;
+export async function executeAppliedFocus(input:{origin:number;focus:AppliedFocus;actions:number[];mapping:number;rho:number;initial:number}){
+ if(!Number.isSafeInteger(input.origin)||input.origin<0||input.origin>=20736||!Object.hasOwn(APPLIED_FOCUS,input.focus))throw Error('FOCUS_INPUT');
+ const spec=APPLIED_FOCUS[input.focus];
+ const [field,transport]=await Promise.all([getMandala20736Field(),sourceFieldTransportR1091(spec.field,spec.group)]);
+ const receipt=transport.execute({origin:input.origin,actions:[...input.actions],mapping:input.mapping,rho:input.rho,initial:input.initial});
+ if(!receipt.transport.passed)throw Error('FOCUS_TRANSPORT_FAILED');
+ transport.replay(receipt);
+ const raster=renderAtlasFieldRasterR734(field,spec.channel);
+ const addresses=receipt.transport.frames.map((f:any)=>f.address);
+ const frames=addresses.map((address:number)=>({address,x:field.x[address],y:field.y[address],z:field.z[address],phase:field.phase[address],value:raster.values[address],successor:field.routeNext[address]}));
+ const endpoint=addresses.at(-1);
+ const tile=buildSourceTessellationR769(field,raster,endpoint,spec.tile);
+ const body={schema:'OMEGA_APPLIED_FOCUS_V1',input:{...input,actions:[...input.actions]},receipt,frames,tile,projectionAuthority:'RELEASE_MANDALA_DERIVED',canonicalMutation:false,empirical:false};
+ return {...body,sha256:hashText(JSON.stringify(body))};
+}
+export async function replayAppliedFocus(raw:any){
+ if(raw?.schema!=='OMEGA_APPLIED_FOCUS_V1')throw Error('FOCUS_SCHEMA');
+ const expected=await executeAppliedFocus(raw.input);
+ if(JSON.stringify(expected)!==JSON.stringify(raw))throw Error('FOCUS_REPLAY_MISMATCH');
+ return expected;
+}
+
+/** Directed resolution over a declared finite candidate set. Source gates are read,
+ * never changed. A target can be resolved without all candidate histories being equal.
+ * All-mode readings share one source; they are not independent observations. */
+export type DirectedFocusRequest={
+ origin:number;focus:AppliedFocus;mapping:number;rho:number;initial:number;
+ candidates:number[][];
+ target:{address:number;minimumValue?:number;maximumContradiction?:number;minimumMemory?:number;requireStay?:boolean};
+};
+export async function resolveDirectedFocus(input:DirectedFocusRequest){
+ const {origin,focus,mapping,rho,initial,target}=input;
+ if(!Number.isSafeInteger(origin)||origin<0||origin>=20736||!Object.hasOwn(APPLIED_FOCUS,focus)||
+ !target||!Number.isSafeInteger(target.address)||target.address<0||target.address>=20736||
+ (target.minimumValue!==undefined&&!Number.isFinite(target.minimumValue))||
+ (target.maximumContradiction!==undefined&&!Number.isFinite(target.maximumContradiction))||
+ (target.minimumMemory!==undefined&&!Number.isFinite(target.minimumMemory))||
+ (target.requireStay!==undefined&&typeof target.requireStay!=='boolean')||
+ !Array.isArray(input.candidates)||input.candidates.length<1||input.candidates.length>16||
+ input.candidates.some(a=>!Array.isArray(a)||a.length>12||a.some(v=>![1,-1,2,-2].includes(v)))||
+ new Set(input.candidates.map(a=>JSON.stringify(a))).size!==input.candidates.length)throw Error('DIRECTED_FOCUS_INPUT');
+ const request={origin,focus,mapping,rho,initial,candidates:input.candidates.map(a=>[...a]),target:{address:target.address,...(target.minimumValue!==undefined?{minimumValue:target.minimumValue}:{}),...(target.maximumContradiction!==undefined?{maximumContradiction:target.maximumContradiction}:{}),...(target.minimumMemory!==undefined?{minimumMemory:target.minimumMemory}:{}),...(target.requireStay!==undefined?{requireStay:target.requireStay}:{})}};
+ const spec=APPLIED_FOCUS[focus];
+ const [{corpusState},{compileAllModesTruthFusionR151},{validateModeBuildR1083},{compactFusionR1075}]=await Promise.all([
+ import('./corpusRuntime'),import('./allModesTruthFusionR151'),import('./sourceConceptionR1083.mjs'),import('./sourceModeMissionR1075.mjs')]);
+ const source=await sourceFieldTransportR1091(spec.field,spec.group);
+ const context=new Map<number,any>();
+ const modeAt=(address:number)=>{
+  if(!context.has(address)){
+   const record=corpusState(address),fusion=compileAllModesTruthFusionR151(record);
+   context.set(address,{address,decision:record.metrics.decision,mode188:record.metrics.mode188,contradiction:record.metrics.contradiction,
+    fusion:compactFusionR1075(fusion),audit:validateModeBuildR1083(fusion),
+    formulaContracts:fusion.sourceFormulaContracts,readings:fusion.channels.map(c=>({id:c.id,provenance:c.provenance,gate:c.gate,score:c.score,contract:c.recordContract}))});
+  }return context.get(address);
+ };
+ const candidates=request.candidates.map((actions,index)=>{
+  const receipt=source.execute({origin,actions,mapping,rho,initial});
+  source.replay(receipt);
+  const t=receipt.transport,addresses=t.frames.map((f:any)=>f.address),last=t.frames.at(-1),mode=modeAt(last.address);
+  addresses.forEach(modeAt);
+  const conditions={transport:t.passed===true,address:last.address===target.address,
+   value:target.minimumValue===undefined||last.value>=target.minimumValue,
+   contradiction:target.maximumContradiction===undefined||mode.contradiction<=target.maximumContradiction,
+   memory:target.minimumMemory===undefined||t.history.final>=target.minimumMemory,
+   gate:!target.requireStay||(mode.decision==='STAY'&&mode.mode188==='STAY')};
+  return {index,actions,addresses,endpoint:last.address,sourceValue:last.value,memory:t.history.final,conditions,qualifies:Object.values(conditions).every(Boolean),receipt};
+ });
+ const qualified=candidates.filter(c=>c.qualifies);
+ // No fabricated optimization score: every qualifying history survives.
+ const resolution={status:qualified.length===0?'NO_QUALIFYING_CANDIDATE':qualified.length===1?'UNIQUE_QUALIFYING_CANDIDATE':'MULTIPLE_QUALIFYING_HISTORIES',
+  qualifying:qualified.map(c=>c.index),candidateCount:candidates.length,scope:'DECLARED_CANDIDATES_ONLY',globalOptimality:false};
+ const body={schema:'OMEGA_DIRECTED_FOCUS_V1',request,source:source.provenance,candidates,modeContexts:[...context.values()].sort((a,b)=>a.address-b.address),resolution,canonicalMutation:false,empirical:false};
+ return {...body,sha256:hashText(JSON.stringify(body))};
+}
+export async function replayDirectedFocus(raw:any){
+ if(raw?.schema!=='OMEGA_DIRECTED_FOCUS_V1')throw Error('DIRECTED_FOCUS_SCHEMA');
+ const expected=await resolveDirectedFocus(raw.request);
+ if(JSON.stringify(expected)!==JSON.stringify(raw))throw Error('DIRECTED_FOCUS_REPLAY_MISMATCH');
+ return expected;
+}
+
+/** Exact endpoint path census under the existing signed R1083 mapping.
+ * Count every ordered path up to the requested depth without expanding the tree.
+ * Materialize only a bounded deterministic prefix; memory-qualified paths outside
+ * that prefix remain unresolved. This is not a physical trajectory search. */
+export async function discoverDirectedPaths(origin:number,target:number,mapping:number,depth=8,limit=16){
+ const N=20736;
+ const {CONCEPTION_MAPPINGS_R1083}=await import('./sourceConceptionR1083.mjs');
+ if(![origin,target].every(a=>Number.isSafeInteger(a)&&a>=0&&a<N)||!Number.isSafeInteger(mapping)||!CONCEPTION_MAPPINGS_R1083[mapping]||
+ !Number.isSafeInteger(depth)||depth<0||depth>12||!Number.isSafeInteger(limit)||limit<1||limit>16)throw Error('DIRECTED_DISCOVERY_INPUT');
+ const [a,b]=CONCEPTION_MAPPINGS_R1083[mapping],actions=[1,-1,2,-2],steps=[a,-a,b,-b],mod=(x:number)=>((x%N)+N)%N;
+ const counts=[new Float64Array(N)];counts[0][target]=1;
+ for(let n=1;n<=depth;n++){
+  const prev=counts[n-1],next=new Float64Array(N);
+  for(let x=0;x<N;x++)for(const step of steps)next[x]+=prev[mod(x+step)];
+  counts.push(next);
+ }
+ const byLength=counts.map(c=>c[origin]),total=byLength.reduce((x,y)=>x+y,0),candidates:number[][]=[];
+ const walk=(x:number,n:number,path:number[])=>{
+  if(candidates.length>=limit||counts[n][x]===0)return;
+  if(n===0){candidates.push([...path]);return}
+  for(let i=0;i<4&&candidates.length<limit;i++){path.push(actions[i]);walk(mod(x+steps[i]),n-1,path);path.pop()}
+ };
+ for(let n=0;n<=depth&&candidates.length<limit;n++)walk(origin,n,[]);
+ return {origin,target,mapping,depth,limit,byLength,total,candidates,complete:candidates.length===total,scope:'ORDERED_SIGNED_PATHS_WITHIN_DECLARED_DEPTH',canonicalMutation:false};
+}
