@@ -69,3 +69,29 @@ export function lensAdmissionR791({view,maskHeld=false,nativeBound=false,lemmaBo
  if(view==='SOURCE'&&typeof contextPreviewUrl==='string'&&contextPreviewUrl.trim())return 'CONTEXT';
  return allowDemo?'DEMO':'HELD';
 }
+
+// Readout semantics follow the selected admitted optical field, never the
+// underlying SAR mission metadata. All optical indices are normalized.
+const OPTICAL_GUIDES_R791={
+ SOURCE:['darker optical return','brighter optical return'],
+ AMPLITUDE:['lower relative optical index','higher relative optical index'],
+ PHASE:['direction cycle start (0)','direction cycle end (1)'],
+ COHERENCE:['lower optical similarity','higher optical similarity'],
+ INTERFEROGRAM:['negative optical change','positive optical change'],
+ DEFORMATION:['lower signed optical proxy','higher signed optical proxy'],
+ ELEVATION:['lower optical relief index','higher optical relief index'],
+ POLARIMETRY:['lower RGB channel spread','higher RGB channel spread'],
+ MULTI_BAND:['lower optical mixture index','higher optical mixture index'],
+ TIME_STACK:['less two-date optical change','more two-date optical change'],
+ SCAR_UNCERTAINTY:['lower optical residual burden','higher optical residual burden'],
+ PROOF:['lower computed optical support','higher computed optical support']
+};
+export function opticalReadoutR791(view,coverage,anchors){
+ if(!Object.hasOwn(LENS_FIELDS_R791,view)||!coverage?.shape||!coverage.bound||!coverage.range||!anchors?.sourceLayer||!anchors.currentDate||!anchors.previousDate)return null;
+ const [meaning,units]=LENS_FIELDS_R791[view], [low,high]=OPTICAL_GUIDES_R791[view];
+ const evidence=view==='SOURCE'?'OBSERVED OPTICAL CONTEXT':'DERIVED_TRIANGULATED';
+ // SOURCE uses this scale for luminance while its image retains the observed RGB.
+ const stops=Array.from({length:13},(_,i)=>'rgb('+lensRgbR791(view,i/12,true).join(',')+')');
+ const gradient='linear-gradient(90deg, '+stops.join(', ')+')';
+ return {meaning,units,low,high,gradient,evidence,coverage:coverage.actual+'/'+coverage.expected+' valid samples',range:coverage.range.map(v=>Number(v.toPrecision(4))).join(' … '),source:anchors.sourceLayer,dates:view==='SOURCE'?anchors.currentDate:anchors.currentDate+' / '+anchors.previousDate,physicalSarAdmitted:false};
+}

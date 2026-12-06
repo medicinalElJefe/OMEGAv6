@@ -4,7 +4,7 @@ import {prepareSarRasterDisplayR788,rasterVisualValueR283,rasterCoverageR283,typ
 import worker,{addressCandidateR152} from '../services/opticalMachineR152.js';
 import {OPTICAL_UI_R152} from '../services/opticalUiR152.js';
 import {compileOpticalFieldsR791} from '../src/satelliteChainLemmaR3565';
-import {arrayCoverageR791,lensImageR791,lensRgbR791,LENS_FIELDS_R791} from '../src/system/sarLensEvidenceR791.js';
+import {arrayCoverageR791,lensImageR791,lensRgbR791,LENS_FIELDS_R791,opticalReadoutR791} from '../src/system/sarLensEvidenceR791.js';
 
 assert.deepEqual(summarizeFieldR788([0,999,NaN,4],4,[1,0,1,1]),{expected:4,actual:2,masked:1,nonfinite:1,shape:true,bound:true,complete:false,range:[0,4]});
 const r:SarRasterFieldR283={width:2,height:2,sourceId:'synthetic-test',native:true,validMask:[1,0,1,1],nativeIntensity:[1,999,NaN,3],amplitudeDb:[-10,-10,-10,-10],phaseRad:[0,1,NaN,Math.PI],sigma0:[1,1,0,4]};
@@ -111,3 +111,29 @@ assert.throws(()=>compileOpticalFieldsR791(a791,b791,255),/SHAPE_HELD/);
 assert.throws(()=>compileOpticalFieldsR791(a791,new Uint8ClampedArray(size791*4),side791),/No common valid/);
 assert.throws(()=>lensImageR791('SOURCE',513,513,()=>0),/SIZE_HELD/);
 console.log('R791 FULL FIELD PASS: 12 x 65,536 positions; exact RGB, alpha masks, zero values, cyclic phase, proxy distinction, held invalid grids');
+
+// R791.1: the selected view must describe the actual optical field, not
+// imply a radar measurement through a shared generic legend.
+const anchors791={sourceLayer:'VIIRS_NOAA21_CorrectedReflectance_TrueColor',currentDate:'2026-12-05',previousDate:'2026-11-28'};
+const coverage791=arrayCoverageR791([0,.5,NaN,1],2,2);
+for(const view of Object.keys(LENS_FIELDS_R791)){
+ const r=opticalReadoutR791(view,coverage791,anchors791);
+ assert.ok(r);
+ assert.equal(r.meaning,LENS_FIELDS_R791[view][0]);
+ assert.equal(r.units,LENS_FIELDS_R791[view][1]);
+ assert.equal(r.coverage,'3/4 valid samples');
+ assert.equal(r.range,'0 … 1');
+ const stops=[...r.gradient.matchAll(/rgb\((\d+),(\d+),(\d+)\)/g)];
+ assert.equal(stops.length,13);
+ for(const [i,stop] of stops.entries())assert.deepEqual(stop.slice(1).map(Number),lensRgbR791(view,i/12,true));
+ assert.equal(r.source,anchors791.sourceLayer);
+ assert.equal(r.evidence,view==='SOURCE'?'OBSERVED OPTICAL CONTEXT':'DERIVED_TRIANGULATED');
+ assert.equal(r.dates,view==='SOURCE'?anchors791.currentDate:anchors791.currentDate+' / '+anchors791.previousDate);
+ assert.equal(r.physicalSarAdmitted,false);
+ assert.ok(r.low!==r.high);
+}
+assert.equal(opticalReadoutR791('PHASE',coverage791,{...anchors791,currentDate:''}),null);
+assert.equal(opticalReadoutR791('DEFORMATION',arrayCoverageR791([NaN],1,1),anchors791),null);
+assert.equal(opticalReadoutR791('SOURCE',arrayCoverageR791([1],2,2),anchors791),null);
+assert.equal(opticalReadoutR791('UNRECOGNIZED',coverage791,anchors791),null);
+console.log('R791.1 SELECTED LENS PASS · exact field terminology, dates, units and coverage · no physical SAR promotion');

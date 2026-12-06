@@ -117,7 +117,7 @@ def infer_local_r899(args: dict, *, endpoint: str = LOCAL_MODEL_ENDPOINT_R899) -
         def redirect_request(self, request, fp, code, msg, headers, newurl):
             return None
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect)
-    started = time.monotonic_ns()
+    started = time.perf_counter_ns()
     try:
         with opener.open(req, timeout=LOCAL_GENERATE_TIMEOUT_R899) as response:
             if response.status != 200:
@@ -152,7 +152,7 @@ def infer_local_r899(args: dict, *, endpoint: str = LOCAL_MODEL_ENDPOINT_R899) -
         "backend": "OLLAMA_LOOPBACK_ONLY",
         "tokensRequested": tokens,
         "done": True,
-        "performance": _performance_r899(data, time.monotonic_ns() - started),
+        "performance": _performance_r899(data, time.perf_counter_ns() - started),
         "answerMayBeTruncated": data.get("done_reason") == "length",
         "nativePcAccepted": False,
         "gpuProven": False,
