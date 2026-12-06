@@ -57,9 +57,10 @@ export function rasterVisualValueR283(r:SarRasterFieldR283,view:string,x01:numbe
  if(!coverage.shape||!coverage.bound||r.validMask&&!(r.validMask[i]>0))return null;
  const v=(r as any)[field]?.[i];if(!Number.isFinite(v))return null;
  const declared=(r.ranges as any)?.[field],observed=coverage.range||[0,1];
- const q=Array.isArray(declared)&&declared.length===2&&declared.every(Number.isFinite)&&declared[0]<=declared[1]?declared:observed;
+ const validDeclared=Array.isArray(declared)&&declared.length===2&&declared.every(Number.isFinite)&&declared[0]<=declared[1];
+ const q=validDeclared?declared:observed;
  if(view==='SOURCE'||view==='AMPLITUDE'){
-  if(field==='amplitudeDb')return normalizeDbR280(v,declared?.length===2&&declared.every(Number.isFinite)&&declared[0]<=declared[1]?q[0]:-30,declared?.length===2&&declared.every(Number.isFinite)&&declared[0]<=declared[1]?q[1]:5);
+  if(field==='amplitudeDb')return normalizeDbR280(v,validDeclared?q[0]:-30,validDeclared?q[1]:5);
   if(field!=='nativeIntensity')return v>0?normalizeDbR280(10*Math.log10(v),-35,10):null;
   if(q[0]>=0&&q[1]>q[0]&&v>=0)return normalizeLinearR280(Math.log1p(v),Math.log1p(q[0]),Math.log1p(q[1]));
   return normalizeLinearR280(v,q[0],q[1]);
