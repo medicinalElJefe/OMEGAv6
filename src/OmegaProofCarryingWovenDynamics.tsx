@@ -9,17 +9,20 @@ import{publishProofReceiptR435}from'./system/representationEvidenceBusR435';
 import'./proofCarryingWovenDynamics.css';
 
 type Props={address:number;compact?:boolean};
-type ViewState={packet:WovenStatePacketV1;rsc:ReturnType<typeof compileRscLoopReceiptV1>;unified:Awaited<ReturnType<typeof runR349PacketThroughUnifiedKernelV1>>;quantum:Awaited<ReturnType<typeof runQubitThroughUnifiedKernelV1>>};
+type ViewState={requestedAddress:number;packet:WovenStatePacketV1;rsc:ReturnType<typeof compileRscLoopReceiptV1>;unified:Awaited<ReturnType<typeof runR349PacketThroughUnifiedKernelV1>>;quantum:Awaited<ReturnType<typeof runQubitThroughUnifiedKernelV1>>};
 
 const fmt=(n:number)=>Number.isFinite(n)?(Math.abs(n)<1e-3?n.toExponential(2):n.toFixed(6)):'—';
 
 export default function OmegaProofCarryingWovenDynamics({address,compact=false}:Props){
- const[state,setState]=useState<ViewState|null>(null),[error,setError]=useState('');
+ const[compiled,setState]=useState<ViewState|null>(null),[failure,setError]=useState<{address:number;message:string}|null>(null);
+ const state=compiled?.requestedAddress===address?compiled:null;
+ const error=failure?.address===address?failure.message:'';
+ const compileState=error?'ERROR':state?'READY':'COMPILING';
  useEffect(()=>{
   let disposed=false;
   (async()=>{
    try{
-    setError('');
+    setError(null);setState(null);
     await initCorpusPack();
     const field=compileCanonicalTypedFieldR349(0);
     const step=await executeProofCarryingWovenStepV1(field,{
@@ -33,8 +36,8 @@ export default function OmegaProofCarryingWovenDynamics({address,compact=false}:
      runR349PacketThroughUnifiedKernelV1(step.packet),
      runQubitThroughUnifiedKernelV1({rho,unitary:H,observables:[Z],tolerance:1e-9,evidenceAdmissible:true,address:'QUBIT:SELF_TEST'}),
     ]);
-    if(!disposed)setState({packet:step.packet,rsc,unified,quantum});
-   }catch(e){if(!disposed)setError(e instanceof Error?e.message:String(e))}
+    if(!disposed)setState({requestedAddress:address,packet:step.packet,rsc,unified,quantum});
+   }catch(e){if(!disposed)setError({address,message:e instanceof Error?e.message:String(e)})}
   })();
   return()=>{disposed=true};
  },[address]);
@@ -45,7 +48,7 @@ export default function OmegaProofCarryingWovenDynamics({address,compact=false}:
   <header><Workflow/><div><span>PCWD · PROOF-CARRYING WOVEN DYNAMICS</span><b>{p?(p.Pi_t.decision+' · '+gates.filter(([,v])=>v).length+'/8 gates'):'compiling state packet'}</b><small>{p?('Kₜ address '+p.A_t.address+' · proof '+p.Pi_t.proofDigest.slice(0,16)+'…'):'Sense → Normalize → Decompose → Lemma → Transport → Recover → Prove'}</small></div></header>
   {error&&<p className='pcwd-error'>{error}</p>}
  </section>;
- return <section className='pcwd' data-pcwd='OMEGA_PROOF_CARRYING_WOVEN_DYNAMICS_v1'>
+ return <section className='pcwd' data-pcwd='OMEGA_PROOF_CARRYING_WOVEN_DYNAMICS_v1' data-pcwd-compile-state={compileState} data-pcwd-requested-address={address} aria-busy={compileState==='COMPILING'}>
   <header className='pcwd-head'><div><span>PROOF-CARRYING WOVEN DYNAMICS · Kₜ</span><h3>Equivalence → transport → residual → recovery → proof</h3><p>One software/model state-transport formalism. Compression cannot erase the residual needed for recovery, and no score can override a failed proof gate.</p></div><ShieldCheck/></header>
   {!p&&!error&&<div className='pcwd-loading'>Compiling canonical state packet…</div>}
   {error&&<div className='pcwd-error'>{error}</div>}

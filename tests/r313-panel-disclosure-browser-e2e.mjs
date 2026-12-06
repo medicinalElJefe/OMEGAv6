@@ -56,8 +56,19 @@ async function openRoute(page,route){
     if(!surface||surface.querySelector('.panel-failure'))return false;
     if(surface.getAttribute('data-r356-interaction-ready')!=='true')return false;
     const loader=[...surface.querySelectorAll('.r109-specialist-loading')].some(el=>{const s=getComputedStyle(el),r=el.getBoundingClientRect();return s.display!=='none'&&s.visibility!=='hidden'&&r.width>1&&r.height>1});
-    return !loader;
-  },route,{timeout:30000});
+    if(loader)return false;
+    // The Convergence route owns an asynchronous full PCWD proof panel.
+    // Do not census while its disclosure is still being constructed.
+    const pcwd=[...surface.querySelectorAll('[data-pcwd-compile-state]')];
+    if(name==='Convergence'&&pcwd.length!==1)return false;
+    return pcwd.every(node=>node.getAttribute('data-pcwd-compile-state')==='READY'&&node.getAttribute('aria-busy')==='false'&&node.querySelector('details.pcwd-details > summary'));
+  },route,{timeout:30000}).catch(async error=>{
+    const readiness=await page.evaluate(name=>{
+      const surface=document.querySelector(`.omega-surface-r81[data-surface-name="${CSS.escape(name)}"]`);
+      return {route:name,ready:surface?.getAttribute('data-r356-interaction-ready')||null,pcwd:surface?[...surface.querySelectorAll('[data-pcwd-compile-state]')].map(node=>({state:node.getAttribute('data-pcwd-compile-state'),address:node.getAttribute('data-pcwd-requested-address'),busy:node.getAttribute('aria-busy'),disclosures:node.querySelectorAll('details.pcwd-details > summary').length})):[]};
+    },route);
+    throw new Error(`R313 ${route} disclosure readiness failed before census · ${JSON.stringify(readiness)} · ${String(error)}`);
+  });
 }
 
 async function directContentState(details){
@@ -96,15 +107,30 @@ async function hiddenSummaryDiagnostic(details){
 }
 
 async function testDetails(page,viewport,route){
-  const list=page.locator('.workstation-main .omega-surface-r81 details');
-  const count=await list.count();
-  for(let i=0;i<count;i++){
-    const details=list.nth(i);
-    const ancestorStates=await details.evaluate(el=>{
-      const states=[];let p=el.parentElement?.closest('details')||null;
+  // Bind the complete route-local census to exact DOM identities before testing.
+  // A rerender that removes or replaces an observed disclosure must fail, not
+  // silently retarget a shifting nth() locator or reduce the observed census.
+  const census=await page.evaluate(name=>{
+    const root=document.querySelector(`.workstation-main .omega-surface-r81[data-surface-name="${CSS.escape(name)}"]`);
+    if(!root)throw new Error('R313 exact disclosure route missing '+name);
+    const nodes=[...root.querySelectorAll('details')];
+    return nodes.map((el,i)=>{
+      const key='r313-disclosure-'+i;
+      el.setAttribute('data-r313-disclosure-probe',key);
+      return {key,className:String(el.className||''),summary:(el.querySelector(':scope > summary')?.textContent||'').replace(/\s+/g,' ').trim().slice(0,240)};
+    });
+  },route);
+  for(let i=0;i<census.length;i++){
+    const item=census[i];
+    const details=page.locator(`.workstation-main .omega-surface-r81[data-surface-name="${route}"] details[data-r313-disclosure-probe="${item.key}"]`);
+    const ancestorStates=await page.evaluate(({name,key})=>{
+      const root=document.querySelector(`.workstation-main .omega-surface-r81[data-surface-name="${CSS.escape(name)}"]`);
+      const matches=root?[...root.querySelectorAll(`details[data-r313-disclosure-probe="${CSS.escape(key)}"]`)]:[];
+      if(matches.length!==1)throw new Error('R313 disclosure census identity lost '+name+' '+key+' count='+matches.length);
+      const states=[];let p=matches[0].parentElement?.closest('details')||null;
       while(p){states.push(p.open);p.open=true;p=p.parentElement?.closest('details')||null}
       return states;
-    });
+    },{name:route,key:item.key}).catch(e=>{throw new Error(`${viewport}/${route}: disclosure ancestor preparation failed #${i} ${item.className} · ${item.summary} · ${String(e)}`)});
     try{
       if(!await details.isVisible().catch(()=>false))continue;
       const summary=details.locator(':scope > summary');
@@ -133,6 +159,12 @@ async function testDetails(page,viewport,route){
       await details.evaluate((el,states)=>{let p=el.parentElement?.closest('details')||null;let i=0;while(p){p.open=Boolean(states[i++]);p=p.parentElement?.closest('details')||null}},ancestorStates);
     }
   }
+  const conserved=await page.evaluate(({name,keys})=>{
+    const root=document.querySelector(`.workstation-main .omega-surface-r81[data-surface-name="${CSS.escape(name)}"]`);
+    const actual=root?[...root.querySelectorAll('details')].map(el=>el.getAttribute('data-r313-disclosure-probe')):[];
+    return {root:!!root,actual,conserved:!!root&&actual.length===keys.length&&actual.every((key,i)=>key===keys[i])};
+  },{name:route,keys:census.map(item=>item.key)});
+  if(!conserved.conserved)throw new Error(`${viewport}/${route}: disclosure census changed during proof · ${JSON.stringify(conserved)}`);
 }
 
 async function targetState(page,id){
