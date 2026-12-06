@@ -1,5 +1,5 @@
 import {useRef,useState} from 'react';
-import {makeOwnerTensorRequest,verifyOwnerComputePacket,prepareOwnerSuccessor,closeOwnerSuccessor,OWNER_COMPUTE_MAX_BYTES} from '../../src/execution/ownerComputePacketR1.mjs';
+import {makeOwnerTensorRequest,verifyOwnerComputePacket,prepareOwnerSuccessor,closeOwnerSuccessor,verifyOwnerSuccessor,OWNER_SUCCESSOR_PLAN,OWNER_SUCCESSOR_MAX_BYTES,OWNER_COMPUTE_MAX_BYTES} from '../../src/execution/ownerComputePacketR1.mjs';
 
 const initial=JSON.stringify({seeds:[{cell:37,lane:73,mass:4096}],steps:4,cell_axis:0,lane_axis:1},null,2);
 const actionStyle = {minHeight:44, maxWidth:'100%', whiteSpace:'normal'} as const;
@@ -29,9 +29,22 @@ export default function OwnerComputeContinuityR1(){
  const importPacket=async(file:File)=>{
   const run=++generation.current;setDraft('');setBusy(true);setProof(null);setParentPacket('');setSuccessor('');setClosure('');setMessage('');
   try{
-   if(file.size>OWNER_COMPUTE_MAX_BYTES)throw Error('Portable evidence file exceeds limit');
+   if(file.size>OWNER_SUCCESSOR_MAX_BYTES)throw Error('Portable evidence file exceeds limit');
    const bytes=await file.arrayBuffer();
    const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+   const document=JSON.parse(text);
+   if(document?.schema===OWNER_SUCCESSOR_PLAN){
+    const plan=await verifyOwnerSuccessor(text);
+    const parent=await verifyOwnerComputePacket(document.parentPacketText);
+    if(run!==generation.current)return;
+    setProof(parent);
+    setParentPacket(document.parentPacketText);
+    setInput(JSON.stringify(JSON.parse(plan.requestText).input,null,2));
+    setDraft(plan.requestText);
+    setSuccessor(text);
+    setMessage('Saved plan verified. Select the returned successor to finish verification.');
+    return;
+   }
    const next=await verifyOwnerComputePacket(text);
    if(run===generation.current){setProof(next);setParentPacket(text);setMessage('Independent full-state replay matched. Offline origin is not authenticated.')}
   }catch(e){if(run===generation.current)setMessage(String(e))}
@@ -50,7 +63,7 @@ export default function OwnerComputeContinuityR1(){
   </div>
   {draft&&<details><summary style={disclosureStyle}>Exact request bytes</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{draft}</pre></details>}
   <p>Use the existing private owner transport to submit one request after the preceding return is verified. This workspace does not possess or request your GitHub or Hub credentials.</p>
-  <label style={{display:'block'}}>Import portable request + return packet<input type="file" style={fileStyle} accept=".json,application/json" disabled={busy} onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';if(f)void importPacket(f)}}/></label>
+  <label style={{display:'block'}}>Import a portable packet or saved successor plan<input type="file" style={fileStyle} accept=".json,application/json" disabled={busy} onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';if(f)void importPacket(f)}}/></label>
   <p role="status" aria-live="polite">{busy?'Independently replaying exact computation…':message}</p>
   {proof&&<div>
    <h4>Independent computational replay: MATCH</h4>
