@@ -1,5 +1,5 @@
 import React,{useLayoutEffect,useMemo,useRef,useState}from'react';
-import{arrayCoverageR791,lensRgbR791,lensImageR791,LENS_FIELDS_R791}from'./system/sarLensEvidenceR791.js';
+import{arrayCoverageR791,lensRgbR791,lensImageR791,lensAdmissionR791,LENS_FIELDS_R791}from'./system/sarLensEvidenceR791.js';
 import{
  SAR_BAND_RELATIVITY_R280,SAR_MISSION_REGISTRY_R280,compileSarWovenStateR280,
  interferometricAdmissionR280,phaseToLosDisplacementR280,
@@ -73,9 +73,8 @@ function MiniLens({view,time,raster,active,onClick,allowDemo,plan,result,context
  const coverage=raster?rasterCoverageR283(raster,view):null;
  const lemmaValues=satelliteLemma?.state==='READY'?satelliteLemma.fields[view as SatelliteLemmaViewR3565]:undefined;
  const N=satelliteLemma?.resolution||256,lemmaMask=view==='SOURCE'?satelliteLemma?.sourceMask:satelliteLemma?.pairMask,lemmaCoverage=useMemo(()=>arrayCoverageR791(lemmaValues,N,N,lemmaMask),[lemmaValues,N,lemmaMask]);
- const nativeReady=!maskHeld&&Boolean(coverage?.bound),lemmaReady=!maskHeld&&!nativeReady&&lemmaCoverage.bound;
- const previewReady=!maskHeld&&!nativeReady&&!lemmaReady&&view==='SOURCE'&&Boolean(contextPreviewUrl);
- const demoReady=!maskHeld&&!nativeReady&&!lemmaReady&&!previewReady&&allowDemo;
+ const renderAdmission=lensAdmissionR791({view,maskHeld,nativeBound:Boolean(coverage?.bound),lemmaBound:lemmaCoverage.bound,contextPreviewUrl,allowDemo});
+ const nativeReady=renderAdmission==='NATIVE',lemmaReady=renderAdmission==='OPTICAL',previewReady=renderAdmission==='CONTEXT',demoReady=renderAdmission==='DEMO';
  const current=nativeReady?coverage:lemmaReady?lemmaCoverage:null;
  const nativeWidth=raster?.width||64,nativeHeight=raster?.height||64,scale=Math.min(1,512/Math.max(nativeWidth,nativeHeight));
  const width=nativeReady?Math.max(1,Math.floor(nativeWidth*scale)):lemmaReady?N:64,height=nativeReady?Math.max(1,Math.floor(nativeHeight*scale)):lemmaReady?N:64;
