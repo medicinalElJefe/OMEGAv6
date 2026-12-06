@@ -58,4 +58,57 @@ for(const token of ['data-r790-source-layer','data-r790-current-date','data-r790
 for(const token of ['getAttribute(\'data-r790-source-layer\')','getAttribute(\'data-r790-current-date\')','getAttribute(\'data-r790-previous-date\')','MODIS_Terra_CorrectedReflectance_TrueColor','DERIVED OPTICAL PROXY, NOT SAR MEASUREMENT'])
  assert.ok(r787Browser.includes(token),'R790 live source provenance acceptance missing '+token);
 
+// R787.1: replay the actual TypeScript image loader with controlled browser APIs.
+// This is synthetic admission/diagnostic coverage, not a live imagery or device proof.
+const {default:ts}=await import('typescript');
+const helperStart=lemma.indexOf('const ANCHOR_TIMEOUT_MS_R487='),helperEnd=lemma.indexOf('const pixels=',helperStart);
+assert.ok(helperStart>=0&&helperEnd>helperStart,'R787.1 loader source boundary missing');
+const compiled=ts.transpileModule(lemma.slice(helperStart,helperEnd),{compilerOptions:{target:ts.ScriptTarget.ES2022},reportDiagnostics:true});
+assert.equal(compiled.diagnostics?.filter(d=>d.category===ts.DiagnosticCategory.Error).length||0,0,'loader transpilation must succeed');
+const sources=[{src:'first',date:'2026-12-05'},{src:'second',date:'2026-12-04'},{src:'third',date:'2026-12-03'}];
+function loaderFixture(kinds){
+ const timers=new Map(),started=[],cancelled=[];let nextTimer=0;
+ const window={setTimeout(fn,ms){assert.equal(ms,12000);const id=++nextTimer;timers.set(id,fn);return id},clearTimeout(id){timers.delete(id)}};
+ class Image {
+  set src(value){
+   if(!value){cancelled.push(this.request);return}
+   this.request=value;started.push(value);
+   this.kind=kinds[value];
+   if(this.kind==='timeout')return;
+   queueMicrotask(()=>this.kind==='unavailable'?this.onerror?.():this.onload?.());
+  }
+ }
+ const document={createElement(tag){assert.equal(tag,'canvas');let image;return {getContext(){return {drawImage(img){image=img},getImageData(){const data=new Uint8ClampedArray(32*32*4);for(let i=0;i<1024;i++){const p=image.kind==='material'?(i%32)*8:64;data.set([p,p,p,255],i*4)}return{data}}}}}}};
+ const load=new Function('Image','window','document',compiled.outputText+'\nreturn loadFirstImage;')(Image,window,document);
+ return {load,started,cancelled,timers,expire(){for(const [id,fn] of [...timers]){timers.delete(id);fn()}}};
+}
+const mixed=loaderFixture({first:'timeout',second:'uniform',third:'unavailable'});
+const mixedResult=mixed.load(sources);
+const refused=assert.rejects(mixedResult,error=>{
+ assert.equal(error.message,'2026-12-05 Satellite anchor image timeout after 12000 ms | 2026-12-04 Satellite anchor image non-material: opaque=1024 bins=1 span=0.0000 | 2026-12-03 Satellite anchor image unavailable');
+ return true;
+});
+assert.deepEqual(mixed.started,['first','second','third'],'all dates must launch concurrently');
+await Promise.resolve();mixed.expire();await refused;
+assert.deepEqual(mixed.cancelled,['first'],'timed out transfer must be cancelled');
+assert.equal(mixed.timers.size,0,'no timers retained');
+const recovery=loaderFixture({first:'timeout',second:'material',third:'material'});
+const recovered=recovery.load(sources);
+await Promise.resolve();recovery.expire();
+const chosen=await recovered;
+assert.equal(chosen.date,sources[1].date,'newest admissible date wins even when a later date is also material');
+assert.equal(chosen.src,'second');assert.equal(recovery.timers.size,0);
+await assert.rejects(loaderFixture({}).load([]),/unavailable across bounded fallback dates/);
+assert.ok(instrument.includes("satelliteLemma?.state==='UNAVAILABLE'&&satelliteLemma.error"),'R787.1 diagnostic must be gated to unavailable state with an error');
+assert.ok(instrument.includes('<details className="r787-anchor-diagnostics">'),'R787.1 diagnostic must have a scoped layout identity');
+assert.ok(css.includes('.sar-r280{display:grid;grid-template-columns:minmax(0,1fr);'),'R787.1 root grid must constrain its single column to available width');
+for(const selector of ['.sar-r280>.r787-anchor-diagnostics{','.sar-r280>.r787-anchor-diagnostics>summary{','.sar-r280>.r787-anchor-diagnostics>p{']){
+ const declaration=css.slice(css.indexOf(selector)+selector.length).split('}')[0];
+ assert.ok(css.includes(selector)&&declaration.includes('max-width:100%')&&declaration.includes('min-width:0')&&declaration.includes('white-space:normal')&&declaration.includes('overflow-wrap:anywhere'),'R787.1 diagnostic must wrap within instrument: '+selector);
+ assert.ok(!/overflow\s*:\s*hidden|text-overflow\s*:\s*ellipsis/.test(declaration),'R787.1 diagnostic cannot conceal clipped reasons');
+}
+assert.ok(instrument.includes('<summary>Satellite imagery unavailable · View attempted dates</summary>'),'R787.1 must expose a native interactive disclosure');
+assert.ok(instrument.includes('<p>{satelliteLemma.error}</p>'),'R787.1 must render actual returned diagnostic, not an invented status');
+console.log('R787.1 SYNTHETIC LOADER PASS · concurrent dates, timeout cancellation, ordered reasons, newest material recovery, empty refusal, native disclosure contract');
+
 console.log('R356.5 SATELLITE CHAIN LEMMA PASS · bounded concurrent recent GIBS current/previous anchors + returned evidence triangulated under R487 latency control · 12 derived proxy fields visible before native SAR closure · explicit DERIVED_TRIANGULATED truth class · no measurement authority inflation');

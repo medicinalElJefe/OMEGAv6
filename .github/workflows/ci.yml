@@ -210,6 +210,8 @@ jobs:
         run: |
           npm install --no-save playwright@1.63.0
           npx playwright install --with-deps chromium
+      - name: Prove R787.1 source disclosure containment with internal clipping negative control
+        run: node tests/r787-anchor-disclosure-browser.mjs
       - name: Start isolated portable evidence preview
         shell: bash
         run: |
