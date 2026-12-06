@@ -43,7 +43,11 @@ export function materializeSarSafeDerivationsR336(obs:SarObservationR280,raster?
  if(!raster)return raster;
  const expected=Math.max(0,raster.width*raster.height);
  const native=raster.nativeIntensity;
- const mask=(raster.validMask?.length===expected?raster.validMask:Array.from({length:expected},(_,i)=>finite(native?.[i])?1:0)).map(v=>Number(v)>0?1:0);
+ const supplied=raster.validMask;
+ if(supplied!==undefined&&(!Array.isArray(supplied)||supplied.length!==expected))return undefined;
+ const mask=supplied===undefined
+  ?Array.from({length:expected},(_,i)=>finite(native?.[i])?1:0)
+  :supplied.map(v=>Number(v)>0?1:0);
  const scarBurden=raster.scarBurden?.length===expected?raster.scarBurden:mask.map(v=>v>0?0:1);
  const proofCoverage=raster.proofCoverage?.length===expected?raster.proofCoverage:mask.map((v,i)=>v>0&&finite(native?.[i])?1:0);
  return{...raster,validMask:mask,scarBurden,proofCoverage,derivationR336:{
