@@ -8,6 +8,7 @@ export interface SatelliteLemmaResultR3565{
  state:SatelliteLemmaStateR3565;
  resolution:number;
  fields:Partial<Record<SatelliteLemmaViewR3565,number[]>>;
+ sourceMask?:Uint8Array;pairMask?:Uint8Array;
  sourceRgb?:Uint8ClampedArray; // exact sampled current optical RGB(A), never a radar product
  anchors:{current:string;previous:string;currentDate?:string;previousDate?:string;sourceLayer?:string;evidenceBound:boolean;evidenceHash:string;lat:number;lon:number};
  metrics:{temporalResidual:number;meanGradient:number;meanCoherence:number;scar:number;support:number;cloudPenalty:number};
@@ -48,11 +49,37 @@ const lum=(p:Uint8ClampedArray,i:number)=>(.2126*p[i]+.7152*p[i+1]+.0722*p[i+2])
 const idx=(x:number,y:number,n:number)=>Math.max(0,Math.min(n-1,y))*n+Math.max(0,Math.min(n-1,x));
 const sample=(a:number[],x:number,y:number,n:number)=>a[idx(x,y,n)];
 
+export function compileOpticalFieldsR791(aPix:Uint8ClampedArray,bPix:Uint8ClampedArray,n:number,evidence?:any){
+ const N=n*n;
+ if(!Number.isSafeInteger(n)||n<1||n>256||aPix.length!==N*4||bPix.length!==N*4)throw new Error('OPTICAL_GRID_SHAPE_HELD');
+ const sourceMask=new Uint8Array(N),pairMask=new Uint8Array(N);
+   const L0=new Array<number>(N),L1=new Array<number>(N),spread=new Array<number>(N);
+   for(let i=0;i<N;i++){const p=i*4;L0[i]=aPix[p+3]>=26?lum(aPix,p):NaN;L1[i]=bPix[p+3]>=26?lum(bPix,p):NaN;sourceMask[i]=Number.isFinite(L0[i])?1:0;const r=aPix[p]/255,g=aPix[p+1]/255,b=aPix[p+2]/255;spread[i]=Math.max(r,g,b)-Math.min(r,g,b)}
+   const fields:Record<SatelliteLemmaViewR3565,number[]>={SOURCE:new Array(N),AMPLITUDE:new Array(N),PHASE:new Array(N),COHERENCE:new Array(N),INTERFEROGRAM:new Array(N),DEFORMATION:new Array(N),ELEVATION:new Array(N),POLARIMETRY:new Array(N),MULTI_BAND:new Array(N),TIME_STACK:new Array(N),SCAR_UNCERTAINTY:new Array(N),PROOF:new Array(N)};
+   const cloudPenalty=clamp(Number(evidence?.localConditions?.cloudPct||0)/100),windPenalty=clamp(Number(evidence?.localConditions?.windKph||0)/180);
+   let temporalSum=0,gradSum=0,cohSum=0,scarSum=0,supportSum=0,pairedValid=0;
+   for(let y=0;y<n;y++)for(let x=0;x<n;x++){const i=y*n+x,l=L0[i],prev=L1[i];
+    fields.SOURCE[i]=l;
+    if(![l,prev,sample(L0,x-1,y,n),sample(L0,x+1,y,n),sample(L0,x,y-1,n),sample(L0,x,y+1,n)].every(Number.isFinite)){
+     for(const key of Object.keys(fields) as SatelliteLemmaViewR3565[])if(key!=='SOURCE')fields[key][i]=NaN;
+     continue;
+    }
+    pairedValid++;pairMask[i]=1;
+    const gx=(sample(L0,x+1,y,n)-sample(L0,x-1,y,n))/2,gy=(sample(L0,x,y+1,n)-sample(L0,x,y-1,n))/2,g=Math.hypot(gx,gy),temporal=Math.abs(l-prev),phase=(Math.atan2(gy,gx)+Math.PI)/(2*Math.PI);
+    const neighbors=[sample(L0,x-1,y,n),sample(L0,x+1,y,n),sample(L0,x,y-1,n),sample(L0,x,y+1,n)],m=neighbors.reduce((s,v)=>s+v,0)/4,variance=neighbors.reduce((s,v)=>s+(v-m)*(v-m),0)/4;
+    const coherence=clamp(1-temporal*1.35-Math.sqrt(variance)*.85-cloudPenalty*.18),residual=clamp(.5+(l-prev)*1.8),div=(sample(L0,x+1,y,n)+sample(L0,x-1,y,n)+sample(L0,x,y+1,n)+sample(L0,x,y-1,n)-4*l),deform=clamp(.5+(l-prev)*1.1+div*.8),terrain=clamp(.5+(-gx*.7-gy*.7)+g*.8),multi=clamp(.55*l+.45*spread[i]),scar=clamp(temporal*.6+Math.sqrt(variance)*.45+cloudPenalty*.35+windPenalty*.08),support=clamp((1-scar)*(.58+.42*coherence));
+    fields.SOURCE[i]=l;fields.AMPLITUDE[i]=clamp(.35*l+.65*g*3);fields.PHASE[i]=phase;fields.COHERENCE[i]=coherence;fields.INTERFEROGRAM[i]=residual;fields.DEFORMATION[i]=deform;fields.ELEVATION[i]=terrain;fields.POLARIMETRY[i]=clamp(spread[i]*1.5);fields.MULTI_BAND[i]=multi;fields.TIME_STACK[i]=clamp(temporal*2.4);fields.SCAR_UNCERTAINTY[i]=scar;fields.PROOF[i]=support;
+    temporalSum+=temporal;gradSum+=g;cohSum+=coherence;scarSum+=scar;supportSum+=support;
+   }
+   if(!pairedValid)throw new Error('No common valid optical neighborhoods');
+ return {fields,sourceMask,pairMask,pairedValid,metrics:{temporalResidual:temporalSum/pairedValid,meanGradient:gradSum/pairedValid,meanCoherence:cohSum/pairedValid,scar:scarSum/pairedValid,support:supportSum/pairedValid,cloudPenalty}};
+}
+
 export function useSatelliteChainLemmaR3565(lat:number,lon:number,evidence?:any,resolution=256){
  const evidenceHash=String(evidence?.evidenceHash||'');
  const[result,setResult]=useState<SatelliteLemmaResultR3565>(()=>({schema:'OMEGA_SATELLITE_CHAIN_LEMMA_R3565',state:'LOADING',resolution,fields:{},anchors:{current:'',previous:'',evidenceBound:false,evidenceHash,lat,lon},metrics:{temporalResidual:0,meanGradient:0,meanCoherence:0,scar:1,support:0,cloudPenalty:0},operator:'PARTITION → TRANSFORM/EXCHANGE → INVARIANT CARRY → SCAR/RESIDUAL CARRY → RE-CONTEXTUALIZE',truthClass:'DERIVED_TRIANGULATED',boundary:'Derived triangulation only; no SAR measurement authority is claimed. GIBS anchors must be materially populated; blank or near-uniform newest-date imagery is rejected in favor of bounded fallback dates.'}));
  useEffect(()=>{let alive=true;const n=Math.max(24,Math.min(256,Math.floor(resolution))),mk=(offset:number)=>({date:day(offset),src:`/api/earth/gibs/image?lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}&date=${day(offset)}&span=2.5&width=256&height=256`}),currentCandidates=[mk(-1),mk(-2),mk(-3)],previousCandidates=[mk(-8),mk(-9),mk(-10)];
-  setResult(r=>({...r,state:'LOADING',fields:{},sourceRgb:undefined,anchors:{current:currentCandidates[0].src,previous:previousCandidates[0].src,currentDate:currentCandidates[0].date,previousDate:previousCandidates[0].date,evidenceBound:Boolean(evidenceHash),evidenceHash,lat,lon},error:undefined}));
+  setResult(r=>({...r,state:'LOADING',fields:{},sourceRgb:undefined,sourceMask:undefined,pairMask:undefined,anchors:{current:currentCandidates[0].src,previous:previousCandidates[0].src,currentDate:currentCandidates[0].date,previousDate:previousCandidates[0].date,evidenceBound:Boolean(evidenceHash),evidenceHash,lat,lon},error:undefined}));
   if(!evidenceHash)return()=>{alive=false};
   (async()=>{try{
    // R788: require a paired, real, single-sensor source. NASA GIBS SNPP blank
@@ -81,28 +108,10 @@ export function useSatelliteChainLemmaR3565(lat:number,lon:number,evidence?:any,
     }
    }
    if(!alive)return;
-   const aPix=pixels(aAnchor.img,n),bPix=pixels(bAnchor.img,n),N=n*n;
-   const L0=new Array<number>(N),L1=new Array<number>(N),spread=new Array<number>(N);
-   for(let i=0;i<N;i++){const p=i*4;L0[i]=aPix[p+3]>=26?lum(aPix,p):NaN;L1[i]=bPix[p+3]>=26?lum(bPix,p):NaN;const r=aPix[p]/255,g=aPix[p+1]/255,b=aPix[p+2]/255;spread[i]=Math.max(r,g,b)-Math.min(r,g,b)}
-   const fields:Record<SatelliteLemmaViewR3565,number[]>={SOURCE:new Array(N),AMPLITUDE:new Array(N),PHASE:new Array(N),COHERENCE:new Array(N),INTERFEROGRAM:new Array(N),DEFORMATION:new Array(N),ELEVATION:new Array(N),POLARIMETRY:new Array(N),MULTI_BAND:new Array(N),TIME_STACK:new Array(N),SCAR_UNCERTAINTY:new Array(N),PROOF:new Array(N)};
-   const cloudPenalty=clamp(Number(evidence?.localConditions?.cloudPct||0)/100),windPenalty=clamp(Number(evidence?.localConditions?.windKph||0)/180);
-   let temporalSum=0,gradSum=0,cohSum=0,scarSum=0,supportSum=0,pairedValid=0;
-   for(let y=0;y<n;y++)for(let x=0;x<n;x++){const i=y*n+x,l=L0[i],prev=L1[i];
-    fields.SOURCE[i]=l;
-    if(![l,prev,sample(L0,x-1,y,n),sample(L0,x+1,y,n),sample(L0,x,y-1,n),sample(L0,x,y+1,n)].every(Number.isFinite)){
-     for(const key of Object.keys(fields) as SatelliteLemmaViewR3565[])if(key!=='SOURCE')fields[key][i]=NaN;
-     continue;
-    }
-    pairedValid++;
-    const gx=(sample(L0,x+1,y,n)-sample(L0,x-1,y,n))/2,gy=(sample(L0,x,y+1,n)-sample(L0,x,y-1,n))/2,g=Math.hypot(gx,gy),temporal=Math.abs(l-prev),phase=(Math.atan2(gy,gx)+Math.PI)/(2*Math.PI);
-    const neighbors=[sample(L0,x-1,y,n),sample(L0,x+1,y,n),sample(L0,x,y-1,n),sample(L0,x,y+1,n)],m=neighbors.reduce((s,v)=>s+v,0)/4,variance=neighbors.reduce((s,v)=>s+(v-m)*(v-m),0)/4;
-    const coherence=clamp(1-temporal*1.35-Math.sqrt(variance)*.85-cloudPenalty*.18),residual=clamp(.5+(l-prev)*1.8),div=(sample(L0,x+1,y,n)+sample(L0,x-1,y,n)+sample(L0,x,y+1,n)+sample(L0,x,y-1,n)-4*l),deform=clamp(.5+(l-prev)*1.1+div*.8),terrain=clamp(.5+(-gx*.7-gy*.7)+g*.8),multi=clamp(.55*l+.45*spread[i]),scar=clamp(temporal*.6+Math.sqrt(variance)*.45+cloudPenalty*.35+windPenalty*.08),support=clamp((1-scar)*(.58+.42*coherence));
-    fields.SOURCE[i]=l;fields.AMPLITUDE[i]=clamp(.35*l+.65*g*3);fields.PHASE[i]=phase;fields.COHERENCE[i]=coherence;fields.INTERFEROGRAM[i]=residual;fields.DEFORMATION[i]=deform;fields.ELEVATION[i]=terrain;fields.POLARIMETRY[i]=clamp(spread[i]*1.5);fields.MULTI_BAND[i]=multi;fields.TIME_STACK[i]=clamp(temporal*2.4);fields.SCAR_UNCERTAINTY[i]=scar;fields.PROOF[i]=support;
-    temporalSum+=temporal;gradSum+=g;cohSum+=coherence;scarSum+=scar;supportSum+=support;
-   }
-   if(!pairedValid)throw new Error('No common valid optical neighborhoods');
-   if(!alive)return;setResult({schema:'OMEGA_SATELLITE_CHAIN_LEMMA_R3565',state:'READY',resolution:n,fields,sourceRgb:aPix,anchors:{current:aAnchor.src,previous:bAnchor.src,currentDate:aAnchor.date,previousDate:bAnchor.date,sourceLayer,evidenceBound:Boolean(evidenceHash),evidenceHash,lat,lon},metrics:{temporalResidual:temporalSum/pairedValid,meanGradient:gradSum/pairedValid,meanCoherence:cohSum/pairedValid,scar:scarSum/pairedValid,support:supportSum/pairedValid,cloudPenalty},operator:'PARTITION → TRANSFORM/EXCHANGE → INVARIANT CARRY → SCAR/RESIDUAL CARRY → RE-CONTEXTUALIZE',truthClass:'DERIVED_TRIANGULATED',boundary:'NASA GIBS '+sourceLayer+' current/previous true-color anchors (resolved from bounded recent-date fallback sets after R419 materiality admission) plus returned local evidence are transformed into relational proxy fields immediately. SOURCE pixels are observed optical context. AMPLITUDE/PHASE/COHERENCE/INTERFEROGRAM/DEFORMATION/ELEVATION/POLARIMETRY/MULTI_BAND/TIME_STACK/SCAR/PROOF outputs are chain-lemma derived proxies, not native Sentinel-1 SAR measurements, interferometric phase, metric displacement, calibrated backscatter, DEM, or polarimetric products.'});
-  }catch(error){if(!alive)return;setResult(r=>({...r,state:'UNAVAILABLE',fields:{},sourceRgb:undefined,error:'NASA_GIBS_ANCHOR_UNAVAILABLE: '+(error instanceof Error?error.message:String(error))}))}})();return()=>{alive=false}},[lat,lon,evidenceHash,resolution]);
+   const aPix=pixels(aAnchor.img,n),bPix=pixels(bAnchor.img,n);
+   const {fields,sourceMask,pairMask,metrics}=compileOpticalFieldsR791(aPix,bPix,n,evidence);
+   if(!alive)return;setResult({schema:'OMEGA_SATELLITE_CHAIN_LEMMA_R3565',state:'READY',resolution:n,fields,sourceRgb:aPix,sourceMask,pairMask,anchors:{current:aAnchor.src,previous:bAnchor.src,currentDate:aAnchor.date,previousDate:bAnchor.date,sourceLayer,evidenceBound:Boolean(evidenceHash),evidenceHash,lat,lon},metrics,operator:'PARTITION → TRANSFORM/EXCHANGE → INVARIANT CARRY → SCAR/RESIDUAL CARRY → RE-CONTEXTUALIZE',truthClass:'DERIVED_TRIANGULATED',boundary:'NASA GIBS '+sourceLayer+' current/previous true-color anchors (resolved from bounded recent-date fallback sets after R419 materiality admission) plus returned local evidence are transformed into relational proxy fields immediately. SOURCE pixels are observed optical context. AMPLITUDE/PHASE/COHERENCE/INTERFEROGRAM/DEFORMATION/ELEVATION/POLARIMETRY/MULTI_BAND/TIME_STACK/SCAR/PROOF outputs are chain-lemma derived proxies, not native Sentinel-1 SAR measurements, interferometric phase, metric displacement, calibrated backscatter, DEM, or polarimetric products.'});
+  }catch(error){if(!alive)return;setResult(r=>({...r,state:'UNAVAILABLE',fields:{},sourceRgb:undefined,sourceMask:undefined,pairMask:undefined,error:'NASA_GIBS_ANCHOR_UNAVAILABLE: '+(error instanceof Error?error.message:String(error))}))}})();return()=>{alive=false}},[lat,lon,evidenceHash,resolution]);
  const current=result.anchors.lat===lat&&result.anchors.lon===lon&&result.anchors.evidenceHash===evidenceHash;
- return current?result:{...result,state:'LOADING',fields:{},sourceRgb:undefined,anchors:{...result.anchors,evidenceBound:Boolean(evidenceHash),evidenceHash,lat,lon}};
+ return current?result:{...result,state:'LOADING',fields:{},sourceRgb:undefined,sourceMask:undefined,pairMask:undefined,anchors:{...result.anchors,evidenceBound:Boolean(evidenceHash),evidenceHash,lat,lon}};
 }
