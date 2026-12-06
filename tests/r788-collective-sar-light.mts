@@ -39,4 +39,35 @@ assert.throws(()=>atlasHierarchyR788([all[0],all[0]]));
 assert.deepEqual(atlasHierarchyR788(all.slice(0,288)),atlasHierarchyR788(all.slice(0,288).reverse()));
 const scripts=[...OPTICAL_UI_R152.matchAll(/<script>([\s\S]*?)<\/script>/g)];assert.equal(scripts.length,1);new Function(scripts[0][1]);
 for(const id of ['scanAtlasR788','cancelAtlasR788','openAtlasBestR788','scanStatusR788'])assert.ok(OPTICAL_UI_R152.includes('id="'+id+'"'));
+// Exercise the actual UI page admission and async generation code.
+const atlasSource=scripts[0][1].slice(scripts[0][1].indexOf('var atlasRequestR788=0;'),scripts[0][1].indexOf('var scanControllerR788'));
+const pageResponse=async(offset:number,w:number)=>(await worker.fetch(new Request('https://unit.test/api/optical/atlas?offset='+offset+'&limit=144&wavelength_nm='+w))).json();
+const page450=await pageResponse(0,450),page650=await pageResponse(0,650),lastPage=await pageResponse(20592,650);
+const buildUI=new Function('state',',scope:'synthetic SAR and reduced-order optical kernel, not live measurement or browser acceptance',seen,best:best.address,counts}));
+,'api','renderAtlas','renderSelected','renderQueue','renderMetrics','log',atlasSource+'\nreturn {validateAtlasPageR788,invalidateAtlasR788,loadAtlas};');
+const cells=new Map<string,any>();
+const get=(id:string)=>{if(!cells.has(id))cells.set(id,{value:'',textContent:'',disabled:false});return cells.get(id)};
+get('wavelength').value='450';get('offset').value='0';
+const uiState:any={items:[],selected:null,lastScreen:null,tier2:null};
+const pending:Array<{resolve:(value:any)=>void,reject:(error:Error)=>void}>=[];
+const ui=buildUI(uiState,get,()=>new Promise((resolve,reject)=>pending.push({resolve,reject})),()=>{},()=>{},()=>{},()=>{},()=>{});
+assert.equal(ui.validateAtlasPageR788(page450,0,450).length,144);
+assert.equal(ui.validateAtlasPageR788(lastPage,20592,650).length,144);
+for(const bad of [{...page450,items:page450.items.slice(0,143)},{...page450,items:[...page450.items.slice(0,143),page450.items[0]]},{...page450,items:page450.items.map((x:any,i:number)=>i===0?{...x,address:0.5}:x)},{...page450,items:page450.items.map((x:any,i:number)=>i===0?{...x,l:(x.l+1)%12}:x)},{...page450,wavelength_nm:650},{...page450,nextOffset:null}]){
+ assert.throws(()=>ui.validateAtlasPageR788(bad,0,450),/mismatch/);
+}
+let request=ui.loadAtlas();assert.equal(pending.length,1);
+get('wavelength').value='650';ui.invalidateAtlasR788();
+pending.shift()!.resolve(page450);await request;
+assert.equal(uiState.items.length,0);assert.equal(uiState.selected,null);assert.equal(get('screenCandidate').disabled,true);
+request=ui.loadAtlas();pending.shift()!.resolve(page650);await request;
+assert.equal(uiState.items.length,144);assert.equal(uiState.selected.wavelength_nm,650);assert.equal(get('screenCandidate').disabled,false);
+uiState.lastScreen={stale:true};uiState.tier2={stale:true};
+get('offset').value='144';ui.invalidateAtlasR788();assert.equal(uiState.lastScreen,null);assert.equal(uiState.tier2,null);assert.equal(uiState.items.length,0);
+get('offset').value='0';request=ui.loadAtlas();pending.shift()!.resolve({...page650,items:page650.items.slice(0,143)});await request;
+assert.equal(uiState.items.length,0);assert.equal(get('screenCandidate').disabled,true);assert.match(get('fieldSubtitle').textContent,/Atlas unavailable/);
+assert.ok(scripts[0][1].includes("cancelScanR788('Wavelength changed · previous scan invalidated.');invalidateAtlasR788()"));
+assert.ok(scripts[0][1].includes("$('offset').addEventListener('input',invalidateAtlasR788)"));
+console.log('R788 LIVING LIGHT PAGE ADMISSION PASS · actual source callbacks · complete unique addresses · late wavelength refusal · cleared stale candidate and queue');
+
 console.log(JSON.stringify({result:'PASS',scope:'synthetic SAR and reduced-order optical kernel, not live measurement or browser acceptance',seen,best:best.address,counts}));
