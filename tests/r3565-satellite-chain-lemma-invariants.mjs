@@ -82,6 +82,37 @@ function loaderFixture(kinds){
  const load=new Function('Image','window','document',compiled.outputText+'\nreturn loadFirstImage;')(Image,window,document);
  return {load,started,cancelled,timers,expire(){for(const [id,fn] of [...timers]){timers.delete(id);fn()}}};
 }
+// R790.1: complete paired observations are selected together, never spliced.
+const noaa=new Function('Image','window','document',compiled.outputText+'\nreturn loadNoaaPairR790;')(null,null,null);
+const layers=['VIIRS_NOAA21_CorrectedReflectance_TrueColor','VIIRS_NOAA20_CorrectedReflectance_TrueColor'];
+const current=[{src:'/image?date=2026-12-05',date:'2026-12-05'}],previous=[{src:'/image?date=2026-11-28',date:'2026-11-28'}];
+const fixture=(outcomes)=>{
+ const calls=[];
+ const paired=async(a,b)=>{
+  const layer=a[0].src.split('&layer=')[1];
+  assert.equal(b[0].src.split('&layer=')[1],layer);
+  assert.equal(a[0].date,current[0].date);assert.equal(b[0].date,previous[0].date);
+  calls.push(layer);
+  if(!outcomes[layer])throw Error('incomplete material pair');
+  return [a[0],b[0]];
+ };
+ return {calls,paired};
+};
+const secondary=fixture({[layers[1]]:true});
+const selected=await noaa(current,previous,secondary.paired);
+assert.equal(selected.sourceLayer,layers[1]);
+assert.deepEqual(secondary.calls,layers);
+assert.ok(selected.anchors.every(a=>a.src.endsWith('&layer='+layers[1])));
+const both=fixture({[layers[0]]:true,[layers[1]]:true});
+assert.equal((await noaa(current,previous,both.paired)).sourceLayer,layers[0]);
+const none=fixture({});
+await assert.rejects(noaa(current,previous,none.paired),error=>layers.every(layer=>error.message.includes(layer)));
+assert.deepEqual(none.calls,layers);
+assert.ok(lemma.includes('try{const recovered=await loadNoaaPairR790(currentCandidates,previousCandidates,paired)'));
+assert.ok(lemma.includes("catch(noaaError){throw new Error('NASA GIBS SNPP '"));
+for(const layer of layers)assert.ok(r787Browser.includes(layer),'exact source identity must be admitted in live proof');
+console.log('R790.1 PAIR PASS · deterministic complete NOAA pair selection, both source refusals, date/identity conservation');
+
 const mixed=loaderFixture({first:'timeout',second:'uniform',third:'unavailable'});
 const mixedResult=mixed.load(sources);
 const refused=assert.rejects(mixedResult,error=>{
