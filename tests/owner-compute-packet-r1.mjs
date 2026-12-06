@@ -55,3 +55,27 @@ test('Existing workspace mounts the actual editor and importer for both compute 
  const ui=readFileSync(new URL('../src7/workspaces/OwnerComputeContinuityR1.tsx',import.meta.url),'utf8');
  assert.ok(s.includes('<OwnerComputeContinuityR1/>'));assert.ok(ui.includes('verifyOwnerComputePacket(text)'));assert.ok(ui.includes('makeOwnerTensorRequest(JSON.parse(input),id)'));
 });
+
+test('Physical alternate-axis baseline independently reconstructs exact full state',async()=>{
+ const x=await deriveOwnerTensor({seeds:Array.from({length:128},(_,k)=>({cell:(20735-197*k+41472)%20736,lane:(20735-313*k+41472)%20736,mass:65536*(k+1)})),steps:8,cell_axis:1,lane_axis:0});
+ assert.equal(x.fullStateSha256,'df82c23c762a590b7764c2bac2f94d2596144b42708746ac8366d33133e559d4');
+ assert.equal(x.activeComponents,5760);assert.equal(x.activeCells,1152);assert.equal(x.totalMassAfter,541065216);
+});
+test('Evidence-bound successor independently predicts adjusted result and closes exact child',async()=>{
+ const {prepareOwnerSuccessor,verifyOwnerSuccessor,closeOwnerSuccessor}=await import('../src/execution/ownerComputePacketR1.mjs');
+ const parent=JSON.stringify(await fixture()),next={...input,cell_axis:2,lane_axis:3};
+ const planText=await prepareOwnerSuccessor(parent,next,'c'.repeat(32));
+ const plan=await verifyOwnerSuccessor(planText);
+ assert.equal(plan.state,'SUCCESSOR_PROPOSAL_VERIFIED_NOT_DISPATCHED');
+ assert.equal(plan.parentRequestId,'a'.repeat(32));
+ const x=await deriveOwnerTensor(next);
+ assert.equal(plan.expectedFullStateSha256,x.fullStateSha256);
+ const child=await fixture(),r=JSON.parse(child.receiptText);
+ child.requestText=plan.requestText;r.id=plan.requestId;r.request_sha256=sha(child.requestText);
+ r.result.result=x;r.result.hubResultSha256=sha(canonicalOwnerJSON(x));r.result.replay={expected:r.result.hubResultSha256,observed:r.result.hubResultSha256};child.receiptText=JSON.stringify(r);
+ assert.equal((await closeOwnerSuccessor(planText,JSON.stringify(child))).state,'SUCCESSOR_COMPUTATIONAL_CONTINUITY_MATCH');
+ await assert.rejects(()=>closeOwnerSuccessor(planText,parent),/request bytes mismatch/);
+ const tampered=JSON.parse(planText);tampered.expectedFullStateSha256='0'.repeat(64);
+ await assert.rejects(()=>verifyOwnerSuccessor(JSON.stringify(tampered)),/prediction mismatch/);
+ await assert.rejects(()=>prepareOwnerSuccessor(parent,next,'a'.repeat(32)),/new request identity/);
+});
