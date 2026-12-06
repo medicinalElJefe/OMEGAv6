@@ -3,6 +3,8 @@ import {summarizeFieldR788,atlasHierarchyR788} from '../src/system/collectiveFie
 import {prepareSarRasterDisplayR788,rasterVisualValueR283,rasterCoverageR283,type SarRasterFieldR283} from '../src/sarRasterR283';
 import worker,{addressCandidateR152} from '../services/opticalMachineR152.js';
 import {OPTICAL_UI_R152} from '../services/opticalUiR152.js';
+import {compileOpticalFieldsR791} from '../src/satelliteChainLemmaR3565';
+import {arrayCoverageR791,lensImageR791,lensRgbR791,LENS_FIELDS_R791} from '../src/system/sarLensEvidenceR791.js';
 
 assert.deepEqual(summarizeFieldR788([0,999,NaN,4],4,[1,0,1,1]),{expected:4,actual:2,masked:1,nonfinite:1,shape:true,bound:true,complete:false,range:[0,4]});
 const r:SarRasterFieldR283={width:2,height:2,sourceId:'synthetic-test',native:true,validMask:[1,0,1,1],nativeIntensity:[1,999,NaN,3],amplitudeDb:[-10,-10,-10,-10],phaseRad:[0,1,NaN,Math.PI],sigma0:[1,1,0,4]};
@@ -70,3 +72,42 @@ assert.ok(scripts[0][1].includes("$('offset').addEventListener('input',invalidat
 console.log('R788 LIVING LIGHT PAGE ADMISSION PASS · actual source callbacks · complete unique addresses · late wavelength refusal · cleared stale candidate and queue');
 
 console.log(JSON.stringify({result:'PASS',scope:'synthetic SAR and reduced-order optical kernel, not live measurement or browser acceptance',seen,best:best.address,counts}));
+
+// R791: use the exact full-resolution optical compiler and shared pixel encoder.
+// Synthetic deterministic source buffers, not live provider or browser evidence.
+const side791=256,size791=side791*side791;
+const a791=new Uint8ClampedArray(size791*4),b791=new Uint8ClampedArray(size791*4);
+for(let i=0;i<size791;i++){const x=i%side791,y=Math.floor(i/side791);a791.set([x,y,(x+y)%256,255],i*4);b791.set([Math.max(0,x-8),y,(x+y)%256,255],i*4)}
+const excluded791=128*side791+128;
+a791[excluded791*4+3]=0;b791[(excluded791+10)*4+3]=0;
+const compiled791=compileOpticalFieldsR791(a791,b791,side791);
+assert.equal(Object.keys(compiled791.fields).length,12);
+assert.equal(compiled791.fields.SOURCE[0],0);
+assert.equal(compiled791.sourceMask[excluded791],0);
+assert.equal(compiled791.pairMask[excluded791+1],0);
+assert.equal(compiled791.pairMask[excluded791+10],0);
+assert.equal(compiled791.pairedValid,size791-6);
+for(const view of Object.keys(LENS_FIELDS_R791) as Array<keyof typeof LENS_FIELDS_R791>){
+ const field=compiled791.fields[view],mask=view==='SOURCE'?compiled791.sourceMask:compiled791.pairMask;
+ const coverage=arrayCoverageR791(field,side791,side791,mask);
+ assert.equal(coverage.expected,size791);
+ assert.equal(coverage.actual,view==='SOURCE'?size791-1:size791-6);
+ assert.equal(coverage.masked,view==='SOURCE'?1:6);
+ assert.equal(coverage.nonfinite,0);assert.equal(coverage.complete,false);
+ const image=lensImageR791(view,side791,side791,i=>field[i],{proxy:true,sourceRgb:a791});
+ assert.equal(image.actual,coverage.actual);assert.equal(image.rgba.length,size791*4);
+ assert.equal(image.rgba[excluded791*4+3],0);assert.equal(image.rgba[3],255);
+}
+const rgb791=lensImageR791('SOURCE',side791,side791,i=>compiled791.fields.SOURCE[i],{proxy:true,sourceRgb:a791});
+const sample791=side791*73+91;
+assert.deepEqual(Array.from(rgb791.rgba.slice(sample791*4,sample791*4+4)),Array.from(a791.slice(sample791*4,sample791*4+4)));
+assert.deepEqual(lensRgbR791('PHASE',0),lensRgbR791('PHASE',1));
+assert.equal(lensRgbR791('AMPLITUDE',NaN),null);
+assert.notDeepEqual(lensRgbR791('INTERFEROGRAM',.25,true),lensRgbR791('INTERFEROGRAM',.25,false));
+assert.equal(arrayCoverageR791([0,NaN,1,2],2,2,[1,1,0,1]).nonfinite,1);
+assert.equal(arrayCoverageR791([0,1],2,2).shape,false);
+assert.equal(arrayCoverageR791([0,1,2,3],2,2,[1]).shape,false);
+assert.throws(()=>compileOpticalFieldsR791(a791,b791,255),/SHAPE_HELD/);
+assert.throws(()=>compileOpticalFieldsR791(a791,new Uint8ClampedArray(size791*4),side791),/No common valid/);
+assert.throws(()=>lensImageR791('SOURCE',513,513,()=>0),/SIZE_HELD/);
+console.log('R791 FULL FIELD PASS: 12 x 65,536 positions; exact RGB, alpha masks, zero values, cyclic phase, proxy distinction, held invalid grids');
