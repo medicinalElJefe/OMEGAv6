@@ -136,6 +136,7 @@
         "../SelfBuildTruthR539",
         "../capabilityRegistry",
         "./OmegaLocalHubPanelR884",
+        "./OwnerComputeContinuityR1",
         "./useWorkspaceServiceStatusR1035"
       ],
       "classification": "STATIC_FIRST_HOP_IMPORTS_ONLY",

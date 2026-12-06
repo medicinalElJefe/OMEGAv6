@@ -180,6 +180,7 @@ jobs:
           npm run test:r601
       - name: R885 Cloudflare uploaded-version visibility and release ownership fail-closed proofs
         run: node tests/r885-cloudflare-version-visibility.mjs
+      - run: node --test tests/owner-compute-packet-r1.mjs
       - run: npm run check
       - run: node tests/r581-radar-tile-registration-invariants.mjs
       - name: R577 verified chronological satellite and radar observation admission

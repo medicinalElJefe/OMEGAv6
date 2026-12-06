@@ -13,6 +13,7 @@ import {corpusState,decodeAddress,initCorpusPack} from '../../src/corpusRuntime'
 import {sourceBackedModeSummary} from '../../src/sourceBackedModeRuntimeR21';
 import type {Omega7Depth} from '../capabilityRegistry';
 const OmegaLocalHubPanelR884=lazy(()=>import('./OmegaLocalHubPanelR884'));
+const OwnerComputeContinuityR1=lazy(()=>import('./OwnerComputeContinuityR1'));
 const OmegaSwarmR121=lazy(()=>import('../../src/OmegaSwarmR121'));
 const OmegaOrganismR123=lazy(()=>import('../../src/OmegaOrganismR123'));
 const OmegaAutonomicR125=lazy(()=>import('../../src/OmegaAutonomicR125'));
@@ -78,6 +79,8 @@ export default function DevelopmentComputeWorkspaceR444({route,onNavigate,depth}
   </section>}
 
   {(route==='Hybrid Link'||route==='Development'||route==='Build Out')&&<Suspense fallback={<section role='status'>Loading authenticated local execution controls…</section>}><OmegaLocalHubPanelR884 initialOperation={route==='Hybrid Link'?'HASH_TREE':'SPHERE_TENSOR_STEP'}/></Suspense>}
+
+  {(route==='Hybrid Link'||route==='Development'||route==='Build Out'||route==='SAI Lab'||route==='Kernel Intelligence')&&<Suspense fallback={<p role='status'>Loading portable owner compute…</p>}><OwnerComputeContinuityR1/></Suspense>}
 
   {route==='SAI Lab'&&<section className='o7-science-intro' data-r1017-cloud-swarm='EXISTING_R121_EXECUTOR' aria-label='Cloud swarm execution'>
    <span>Cloud execution · R121</span><h2>Mission execution and recovery</h2><p>Open the existing 1,728-cell cloud runtime to run bounded missions, recover previous mission IDs, inspect historical results and download retained archives. Opening the console does not launch a mission.</p>
