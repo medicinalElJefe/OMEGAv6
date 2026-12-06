@@ -4,7 +4,7 @@ import{
  interferometricAdmissionR280,phaseToLosDisplacementR280,
  type SarBandR280,type SarMissingnessR280,type SarObservationR280
 }from'./sarTruthR280';
-import{rasterCoverageR283,rasterVisualValueR283,type SarRasterFieldR283}from'./sarRasterR283';
+import{rasterCoverageR283,rasterVisualValueR283,prepareSarRasterDisplayR788,type SarRasterFieldR283}from'./sarRasterR283';
 import{sarFieldPlanR325,type SarFieldPlanRowR325}from'./sarFieldPlanR325';
 import{materializeSarSafeDerivationsR336,resolveAllSarFieldsR336,type SarFieldResultR336}from'./sarDerivationR336';
 import type{SatelliteLemmaResultR3565,SatelliteLemmaViewR3565}from'./satelliteChainLemmaR3565';
@@ -58,8 +58,8 @@ function color(view:View,v:number,x:number,y:number){
  if(view==='COHERENCE')return`rgb(${Math.floor(18+55*(1-v))},${Math.floor(35+195*v)},${Math.floor(48+205*v)})`;
  if(view==='DEFORMATION')return`rgb(${Math.floor(45+205*v)},${Math.floor(86+96*(1-Math.abs(v-.5)*2))},${Math.floor(238-205*v)})`;
  if(view==='ELEVATION')return`rgb(${Math.floor(28+155*v)},${Math.floor(50+175*v)},${Math.floor(38+105*(1-v))})`;
- if(view==='POLARIMETRY')return`rgb(${Math.floor(35+210*v)},${Math.floor(35+170*fieldValue('AMPLITUDE',x,y,0))},${Math.floor(55+180*(1-v))})`;
- if(view==='MULTI_BAND')return`rgb(${Math.floor(35+195*v)},${Math.floor(70+120*(1-v))},${Math.floor(90+160*fieldValue('COHERENCE',x,y,0))})`;
+ if(view==='POLARIMETRY')return`rgb(${Math.floor(35+210*v)},${Math.floor(35+170*v)},${Math.floor(55+180*(1-v))})`;
+ if(view==='MULTI_BAND')return`rgb(${Math.floor(35+195*v)},${Math.floor(70+120*(1-v))},${Math.floor(90+160*v)})`;
  if(view==='TIME_STACK')return`rgb(${Math.floor(32+190*v)},${Math.floor(65+145*(1-Math.abs(v-.5)*1.6))},${Math.floor(150+95*(1-v))})`;
  if(view==='SCAR_UNCERTAINTY')return`rgb(${Math.floor(70+185*v)},${Math.floor(42+95*(1-v))},${Math.floor(45+70*(1-v))})`;
  if(view==='PROOF')return`rgb(${Math.floor(25+40*(1-v))},${Math.floor(70+175*v)},${Math.floor(78+150*v)})`;
@@ -94,11 +94,11 @@ type Props={observation?:SarObservationR280;raster?:SarRasterFieldR283;catalogBo
 export function SARTruthInstrumentR280({observation=DEMO,raster,catalogBound=false,assetPrefixBound=false,allowDemonstration=true,contextPreviewUrl,contextPreviewLabel='returned catalogue preview',satelliteLemma}:Props){
  const[view,setView]=useState<View>('AMPLITUDE'),[time,setTime]=useState(4),[bandB,setBandB]=useState<SarBandR280>('L'),[showGeometry,setShowGeometry]=useState(false),[showLensDock,setShowLensDock]=useState(true),[focusDisplay,setFocusDisplay]=useState(true),[cleanView,setCleanView]=useState(true);
  const mission=SAR_MISSION_REGISTRY_R280.find(x=>x.id===observation.missionId),woven=useMemo(()=>compileSarWovenStateR280(observation,[view==='SOURCE'?'none':'render-lens'],[view]),[observation,view]),processing=observation.provenance.processingParameters||{};
- const workingRaster=useMemo(()=>materializeSarSafeDerivationsR336(observation,raster),[observation,raster]);
+ const workingRaster=useMemo(()=>prepareSarRasterDisplayR788(materializeSarSafeDerivationsR336(observation,raster)),[observation,raster]);
  const measuredCoherence=useMemo(()=>meanFinite(raster?.coherence),[raster]);
  const pair=useMemo(()=>({masterId:'A',slaveId:'B',wavelengthCm:observation.wavelengthCm||5.55,baselineM:observation.geometry.baselineM||0,temporalBaselineDays:observation.geometry.temporalBaselineDays||0,meanCoherence:measuredCoherence,wrappedPhaseBound:observation.complexDataBound&&!!raster?.phaseRad?.length,unwrappedPhaseBound:processing.unwrappedPhaseBound===true,topographyHandled:processing.topographyHandled===true,orbitHandled:processing.orbitHandled===true,atmosphereHandled:processing.atmosphereHandled===true,noiseCharacterized:processing.noiseCharacterized===true||observation.residuals.noiseRad!=null}),[observation,raster,processing,measuredCoherence]);
  const admission=interferometricAdmissionR280(pair),phaseExample=phaseToLosDisplacementR280(Math.PI/2,observation.wavelengthCm||5.55),sourceBound=observation.sourceEvidenceBound&&observation.nativeDataBound,calibrated=!!observation.calibration||['OBSERVED_CALIBRATED','CORRECTED','GEOCODED','FUSED','ASSIMILATED'].includes(observation.truth);
- const coverage=useMemo(()=>workingRaster?rasterCoverageR283(workingRaster,view):null,[workingRaster,view]),viewBound=!!(sourceBound&&raster&&coverage?.bound),proofTone=sourceBound&&woven.admission.state==='ADMITTED'?'ADMITTED':woven.admission.state,sourcePercent=workingRaster?Math.min(100,Math.round(((coverage?.actual||0)/Math.max(1,coverage?.expected||1))*100)):0,stage=sourceBound?'MEASUREMENT BOUND':catalogBound?'CATALOG BOUND':allowDemonstration?'DEMONSTRATION':'SOURCE UNBOUND',allowDemo=allowDemonstration&&!catalogBound;
+ const coverage=useMemo(()=>workingRaster?rasterCoverageR283(workingRaster,view):null,[workingRaster,view]),viewBound=!!(sourceBound&&raster&&coverage?.bound),proofTone=sourceBound&&woven.admission.state==='ADMITTED'?'ADMITTED':woven.admission.state,sourcePercent=workingRaster?Math.min(100,Math.round(((coverage?.actual||0)/Math.max(1,coverage?.expected||1))*100)):0,stage=sourceBound?'MEASUREMENT BOUND':catalogBound?'CATALOG BOUND':allowDemonstration?'DEMONSTRATION':'SOURCE UNBOUND',allowDemo=allowDemonstration&&!catalogBound&&!sourceBound;
  const fieldPlan=useMemo(()=>sarFieldPlanR325(observation,workingRaster,catalogBound,assetPrefixBound),[observation,workingRaster,catalogBound,assetPrefixBound]),currentPlan=fieldPlan.find(x=>x.view===view);
  const fieldResults=useMemo(()=>resolveAllSarFieldsR336(observation,workingRaster),[observation,workingRaster]),currentResult=fieldResults.find(x=>x.view===view);
  const lemmaReady=satelliteLemma?.state==='READY'&&Boolean(satelliteLemma.fields[view as SatelliteLemmaViewR3565]?.length);
