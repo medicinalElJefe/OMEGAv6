@@ -542,6 +542,18 @@ namespace OmegaDesktop {
                             var job=await WaitJob(id);var data=HubClient.Obj(job["result"]);
                             if(HubClient.S(data,"schema")!="OMEGA_LOCAL_CHAT_R916"||HubClient.S(data,"model")!=selectedModel||!HubClient.Hex(HubClient.S(job,"result_sha256"),64))throw new InvalidOperationException("Unexpected conversation receipt.");
                             previous=id;append("SAI / "+selectedModel+"\n"+HubClient.S(data,"response")+"\nReceipt "+HubClient.S(job,"result_sha256"));
+                            object performanceValue;
+                            if(data.TryGetValue("performance",out performanceValue)&&performanceValue is Dictionary<string,object>){
+                                var performance=(Dictionary<string,object>)performanceValue;
+                                object metric;
+                                if(performance.TryGetValue("clientElapsedNs",out metric))
+                                    append("Local request elapsed: "+(Convert.ToDouble(metric)/1000000000.0).ToString("0.00")+" s");
+                                if(performance.TryGetValue("reportedTokensPerSecond",out metric))
+                                    append("Backend-reported generation: "+Convert.ToDouble(metric).ToString("0.00")+" tokens/s (not GPU proof)");
+                            }
+                            object truncated;
+                            if(data.TryGetValue("answerMayBeTruncated",out truncated)&&truncated is bool&&(bool)truncated)
+                                append("Model stopped at its token limit; answer may be incomplete.");
                         }catch(Exception ex){append("HELD / "+ex.Message+"\nInspect the exact job before retrying.");}finally{running=false;controls(true);}
                     };
                     dlg.FormClosing+=delegate(object sender,FormClosingEventArgs e){if(running)e.Cancel=true;};
