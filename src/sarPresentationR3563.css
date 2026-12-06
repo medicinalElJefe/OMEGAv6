@@ -138,3 +138,9 @@
 .r284-lens-card[data-r791-evidence='UNBOUND'] header span{color:#e2bc76}
 .r3565-lemma-canvas{background:repeating-linear-gradient(135deg,#101b23 0 5px,#1b2932 5px 6px,#101b23 6px 11px)}
 @media(max-width:620px){.r284-lens-dock .r284-lens-grid{grid-template-columns:1fr}.r791-lens-pixels canvas{max-height:300px}}
+
+/* Bound fields use one bitmap rather than tens of thousands of React nodes.
+   Retain the 78x78 demonstration geometry only in its original branch. */
+.sar-r280 .r791-main-pixels{display:flex;align-items:center;justify-content:center;grid-template-columns:none;grid-template-rows:none;background:repeating-linear-gradient(135deg,#101b23 0 5px,#1b2932 5px 6px,#101b23 6px 11px)}
+.sar-r280 .r791-main-pixels>canvas{display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;min-width:0;min-height:0}
+.r791-main-pixels>.r280-grid,.r791-main-pixels>.r280-crosshair{pointer-events:none}
