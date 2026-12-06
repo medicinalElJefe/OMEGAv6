@@ -394,7 +394,8 @@ namespace OmegaDesktop {
         private void Number(FlowLayoutPanel host,string name,NumericUpDown n,decimal min,decimal max,decimal value,int width){host.Controls.Add(new Label{Text=name,ForeColor=ink,AutoSize=true,Margin=new Padding(5,8,4,0)});n.Minimum=min;n.Maximum=max;n.Value=value;n.Width=width;n.BackColor=background;n.ForeColor=ink;n.Margin=new Padding(0,2,10,0);host.Controls.Add(n);}
         private async Task Act(Func<Task> action){if(busy)return;busy=true;commands.Enabled=false;try{await action();}catch(Exception ex){if(!IsDisposed)status.Text="HELD / "+ex.Message;}finally{busy=false;if(!IsDisposed)commands.Enabled=true;}}
         private async Task<Dictionary<string,object>> WaitJob(string id){
-            for(int i=0;i<240;i++){var job=await Task.Run(()=>hub.Detail(id));string state=HubClient.S(job,"state");if(state=="COMPLETED")return job;if(state=="HELD"||state=="FAILED"||state=="CANCELLED")throw new InvalidOperationException(id+" / "+state+" / "+HubClient.S(job,"error"));if(IsDisposed)throw new InvalidOperationException("Window closed; inspect existing job.");status.Text=state+" / "+id;await Task.Delay(500);}
+            // Keep the UI observation window longer than the local model cold-load timeout.
+            for(int i=0;i<480;i++){var job=await Task.Run(()=>hub.Detail(id));string state=HubClient.S(job,"state");if(state=="COMPLETED")return job;if(state=="HELD"||state=="FAILED"||state=="CANCELLED")throw new InvalidOperationException(id+" / "+state+" / "+HubClient.S(job,"error"));if(IsDisposed)throw new InvalidOperationException("Window closed; inspect existing job.");status.Text=state+" / "+id;await Task.Delay(500);}
             throw new InvalidOperationException("Job still pending: "+id+". Open history; do not resubmit automatically.");
         }
         private void Present(FieldFrame frame){if(IsDisposed)return;current=frame;canvas.ShowFrame(frame);metrics.Text=frame.Active.ToString("N0")+" cells  •  "+frame.Rows.ToString("N0")+" components  •  "+frame.Total.ToString("N0")+" mass";address.Text="Checkpoint "+frame.Id+"  /  "+frame.Path;status.Text="Full CSV SHA-256 and state SHA-256 matched • exact mass conservation • CPU display";}
@@ -541,6 +542,18 @@ namespace OmegaDesktop {
                             var job=await WaitJob(id);var data=HubClient.Obj(job["result"]);
                             if(HubClient.S(data,"schema")!="OMEGA_LOCAL_CHAT_R916"||HubClient.S(data,"model")!=selectedModel||!HubClient.Hex(HubClient.S(job,"result_sha256"),64))throw new InvalidOperationException("Unexpected conversation receipt.");
                             previous=id;append("SAI / "+selectedModel+"\n"+HubClient.S(data,"response")+"\nReceipt "+HubClient.S(job,"result_sha256"));
+                            object performanceValue;
+                            if(data.TryGetValue("performance",out performanceValue)&&performanceValue is Dictionary<string,object>){
+                                var performance=(Dictionary<string,object>)performanceValue;
+                                object metric;
+                                if(performance.TryGetValue("clientElapsedNs",out metric))
+                                    append("Local request elapsed: "+(Convert.ToDouble(metric)/1000000000.0).ToString("0.00")+" s");
+                                if(performance.TryGetValue("reportedTokensPerSecond",out metric))
+                                    append("Backend-reported generation: "+Convert.ToDouble(metric).ToString("0.00")+" tokens/s (not GPU proof)");
+                            }
+                            object truncated;
+                            if(data.TryGetValue("answerMayBeTruncated",out truncated)&&truncated is bool&&(bool)truncated)
+                                append("Model stopped at its token limit; answer may be incomplete.");
                         }catch(Exception ex){append("HELD / "+ex.Message+"\nInspect the exact job before retrying.");}finally{running=false;controls(true);}
                     };
                     dlg.FormClosing+=delegate(object sender,FormClosingEventArgs e){if(running)e.Cancel=true;};
