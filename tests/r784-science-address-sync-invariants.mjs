@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const source=readFileSync('src7/workspaces/ScienceWorkspaceR441.tsx','utf8');
+const committedSource=readFileSync('src7/workspaces/ScienceWorkspaceR441.tsx','utf8');
+function verifyAddressSynchronization(rawSource){
+// Git checkout line endings are not part of the synchronization contract.
+const source=rawSource.replace(/\r\n/g,'\n');
 const marker='useEffect(()=>{\n  // R784: event-first synchronization';
 const start=source.indexOf(marker);
 assert.ok(start>=0,'R784 effect start missing');
@@ -65,4 +68,8 @@ assert.equal(intervals.size,0,'remount cleanup removes timers');
 assert.ok(!source.includes('window.setInterval(sync,850)'),'legacy high-frequency polling must not return');
 assert.ok(source.includes("window.dispatchEvent(new CustomEvent('omega7-address-changed'"),'same-tab address event must remain');
 assert.ok(source.includes('const commit=(next:number)=>setAddress(writeAddress(next))'),'state selection must remain');
-console.log('R784 SCIENCE ADDRESS SYNC PASS · executed events, fallback, hidden pause, resume and cleanup');
+}
+const lf=committedSource.replace(/\r\n/g,'\n');
+verifyAddressSynchronization(lf);
+verifyAddressSynchronization(lf.replace(/\n/g,'\r\n'));
+console.log('R784 SCIENCE ADDRESS SYNC PASS · LF and CRLF: executed events, fallback, hidden pause, resume and cleanup');
