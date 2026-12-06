@@ -2,6 +2,9 @@ import {useRef,useState} from 'react';
 import {makeOwnerTensorRequest,verifyOwnerComputePacket,prepareOwnerSuccessor,closeOwnerSuccessor,OWNER_COMPUTE_MAX_BYTES} from '../../src/execution/ownerComputePacketR1.mjs';
 
 const initial=JSON.stringify({seeds:[{cell:37,lane:73,mass:4096}],steps:4,cell_axis:0,lane_axis:1},null,2);
+const actionStyle = {minHeight:44, maxWidth:'100%', whiteSpace:'normal'} as const;
+const disclosureStyle = {minHeight:44, paddingBlock:10, boxSizing:'border-box'} as const;
+const fileStyle = {display:'block', width:'100%', maxWidth:'100%', minWidth:0, minHeight:44, boxSizing:'border-box'} as const;
 function download(text:string,name:string){
  const url=URL.createObjectURL(new Blob([text],{type:'application/json'}));
  const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -41,13 +44,13 @@ export default function OwnerComputeContinuityR1(){
   <header><h3>Owner compute · desktop and mobile continuity</h3><p>Prepare bounded R902 requests, or independently verify a returned owner packet. No new network connection, executor, Canon write, or authenticated origin is implied.</p></header>
   <label>R902 numeric parameters<textarea rows={9} value={input} maxLength={16000} disabled={busy} onChange={e=>{setInput(e.target.value);setDraft('');setSuccessor('');setClosure('')}} style={{display:'block',width:'100%',boxSizing:'border-box',fontFamily:'monospace'}}/></label>
   <div style={{display:'flex',gap:8,flexWrap:'wrap',margin:'10px 0'}}>
-   <button type="button" disabled={busy} onClick={()=>{setSuccessor('');setClosure('');prepare()}}>Prepare new request</button>
-   <button type="button" disabled={!draft} onClick={()=>download(draft,'omega-owner-request.json')}>Download prepared request</button>
-   {draft&&<button type="button" onClick={()=>void copyRequest()}>Copy request</button>}
+   <button type="button" style={actionStyle} disabled={busy} onClick={()=>{setSuccessor('');setClosure('');prepare()}}>Prepare new request</button>
+   <button type="button" style={actionStyle} disabled={!draft} onClick={()=>download(draft,'omega-owner-request.json')}>Download prepared request</button>
+   {draft&&<button type="button" style={actionStyle} onClick={()=>void copyRequest()}>Copy request</button>}
   </div>
-  {draft&&<details><summary>Exact request bytes</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{draft}</pre></details>}
+  {draft&&<details><summary style={disclosureStyle}>Exact request bytes</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{draft}</pre></details>}
   <p>Use the existing private owner transport to submit one request after the preceding return is verified. This workspace does not possess or request your GitHub or Hub credentials.</p>
-  <label>Import portable request + return packet<input type="file" accept=".json,application/json" disabled={busy} onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';if(f)void importPacket(f)}} style={{display:'block',maxWidth:'100%'}}/></label>
+  <label style={{display:'block'}}>Import portable request + return packet<input type="file" style={fileStyle} accept=".json,application/json" disabled={busy} onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';if(f)void importPacket(f)}}/></label>
   <p role="status" aria-live="polite">{busy?'Independently replaying exact computation…':message}</p>
   {proof&&<div>
    <h4>Independent computational replay: MATCH</h4>
@@ -59,10 +62,10 @@ export default function OwnerComputeContinuityR1(){
    </dl>
    <p>Full state SHA-256: <code>{proof.tensor.fullStateSha256}</code></p>
    <p>Original request: <code>{proof.requestId}</code> · Hub job: <code>{proof.hubJobId}</code></p>
-   <button type="button" disabled={busy} onClick={adjust}>Reuse parameters for an adjusted request</button>
-   <button type="button" disabled={busy||!parentPacket} onClick={()=>void prepareSuccessor()}>Prepare evidence-bound successor</button>
-   {successor&&<div><p>Predicted state: <code>{JSON.parse(successor).expectedFullStateSha256}</code></p><button type="button" onClick={()=>download(successor,'omega-owner-successor.json')}>Download parent-bound successor plan</button><label>Verify returned successor<input type="file" accept=".json,application/json" disabled={busy} onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';if(f)void closeSuccessor(f)}}/></label><p role="status">{closure}</p></div>}
-   <details><summary>Exact replayed result and transition audit</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(proof.tensor,null,2)}</pre></details>
+   <button type="button" style={actionStyle} disabled={busy} onClick={adjust}>Reuse parameters for an adjusted request</button>
+   <button type="button" style={actionStyle} disabled={busy||!parentPacket} onClick={()=>void prepareSuccessor()}>Prepare evidence-bound successor</button>
+   {successor&&<div><p>Predicted state: <code>{JSON.parse(successor).expectedFullStateSha256}</code></p><button type="button" style={actionStyle} onClick={()=>download(successor,'omega-owner-successor.json')}>Download parent-bound successor plan</button><label style={{display:'block'}}>Verify returned successor<input type="file" style={fileStyle} accept=".json,application/json" disabled={busy} onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';if(f)void closeSuccessor(f)}}/></label><p role="status">{closure}</p></div>}
+   <details><summary style={disclosureStyle}>Exact replayed result and transition audit</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(proof.tensor,null,2)}</pre></details>
    <small>Evidence only. Origin, physical-device identity, GPU and empirical truth are not established by this offline import. No SAI training or Canon promotion.</small>
   </div>}
  </section>
