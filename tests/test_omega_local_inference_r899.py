@@ -4,6 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import threading
 import unittest
+from unittest.mock import patch
 
 MODULE = Path(__file__).resolve().parents[1] / "tools" / "omega_local_inference_r899.py"
 spec = importlib.util.spec_from_file_location("_omega_local_inference_r899_test", MODULE)
@@ -169,11 +170,15 @@ class LocalInferenceTests(unittest.TestCase):
             "load_duration": 150_000_000, "prompt_eval_count": True,
             "total_duration": -1})
         try:
-            result = adapter.infer_local_r899(
-                {"model": "local", "prompt": "hello"},
-                endpoint=f"http://127.0.0.1:{server.server_port}/api/generate")
+            endpoint = f"http://127.0.0.1:{server.server_port}/api/generate"
+            arguments = {"model": "local", "prompt": "hello"}
+            for end_ns in (1_000_000, 1_000_427):
+                with self.subTest(end_ns=end_ns), patch.object(
+                    adapter.time, "perf_counter_ns", side_effect=(1_000_000, end_ns)
+                ):
+                    result = adapter.infer_local_r899(arguments, endpoint=endpoint)
+                    self.assertEqual(result["performance"]["clientElapsedNs"], end_ns - 1_000_000)
             metrics = result["performance"]
-            self.assertGreater(metrics["clientElapsedNs"], 0)
             self.assertEqual(metrics["reportedTokensPerSecond"], 20.0)
             self.assertEqual(metrics["load_duration"], 150_000_000)
             self.assertNotIn("prompt_eval_count", metrics)
