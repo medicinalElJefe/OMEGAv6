@@ -109,6 +109,33 @@ assert.throws(()=>evaluateFieldR994(partial993),/requires completed/);
 assert.ok(learningUi993.includes('Verify full prediction field')&&learningUi993.includes('Export verified field audit'));
 console.log('R994 PASS: '+JSON.stringify({coverage:audit994.coverage,split:audit994.split,reference:audit994.maximumReferenceDifference}));
 
+// R994.1 comparisons retain split coverage and reveal worsening subgroups.
+const {compareTrainingCheckpointsR994,verifyCoordinateComparisonR994}=await import('../src/saiRelationalLearningR992.mjs');
+const before9941=trainR992({seed:37,epochs:80});
+const after9941=trainR992({seed:37,epochs:80,initialWeights:before9941.weights});
+const cmp9941=compareTrainingCheckpointsR994(before9941,after9941);
+assert.equal(cmp9941.coverage,20736);
+assert.equal(cmp9941.coordinateGroups.length,48);
+assert.equal(cmp9941.improved+cmp9941.worsened+cmp9941.unchanged,48);
+assert.equal(cmp9941.changedParameters,121);
+assert.equal(cmp9941.maximumReferenceDifference,0);
+assert.equal(cmp9941.selectionAuthorized,false);
+assert.equal(cmp9941.checkpointLineageProven,false);
+assert.deepEqual(Object.values(cmp9941.split).map(r=>r.count),[512,128,128,19968]);
+for(let axis=0;axis<4;axis++)assert.equal(cmp9941.coordinateGroups.filter(r=>r.axisZeroBased===axis).reduce((n,r)=>n+r.count,0),19968);
+const identical9941=compareTrainingCheckpointsR994(before9941,before9941);
+assert.equal(identical9941.unchanged,48);assert.equal(identical9941.changedParameters,0);assert.equal(identical9941.worstIncrease,null);
+assert.deepEqual(verifyCoordinateComparisonR994(before9941,after9941,JSON.parse(JSON.stringify(cmp9941))),cmp9941);
+const tampered9941=JSON.parse(JSON.stringify(cmp9941));tampered9941.coordinateGroups[0].count--;
+assert.throws(()=>verifyCoordinateComparisonR994(before9941,after9941,tampered9941),/replay mismatch/);
+const wrongMetrics9941=JSON.parse(JSON.stringify(before9941));wrongMetrics9941.final.validation+=.01;
+assert.throws(()=>compareTrainingCheckpointsR994(wrongMetrics9941,after9941),/metric replay mismatch/);
+const near9941=JSON.parse(JSON.stringify(before9941));near9941.final.validation+=1e-15;
+assert.throws(()=>verifyTrainingR992(near9941),/evaluation mismatch/);
+assert.equal(compareTrainingCheckpointsR994(near9941,before9941).metricReplay.before.exact,false);
+assert.throws(()=>compareTrainingCheckpointsR994(before9941,trainR992({seed:38,epochs:1})),/identical dataset seed/);
+console.log('R994.1 PASS: exact split/coordinate coverage, replay, negative controls and explicitly non-exact diagnostic tolerance without selection authority.');
+
 // R995 explicit synthetic fixture exercising the real local-data path.
 const {R995_HEADER,parseDatasetR995,splitDatasetR995,startUserTrainingR995,advanceUserTrainingR995,verifyUserTrainingR995,evaluateUserTrainingR995}=await import('../src/saiRelationalLearningR992.mjs');
 const csv995=[R995_HEADER,...Array.from({length:120},(_,i)=>{const x=exampleR992(i*137);return [x.address,...x.features,x.target].join(',')})].join('\n');
