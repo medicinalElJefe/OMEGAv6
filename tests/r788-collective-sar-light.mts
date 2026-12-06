@@ -123,6 +123,9 @@ for(const view of Object.keys(LENS_FIELDS_R791)){
  assert.equal(r.units,LENS_FIELDS_R791[view][1]);
  assert.equal(r.coverage,'3/4 valid samples');
  assert.equal(r.range,'0 … 1');
+ const stops=[...r.gradient.matchAll(/rgb\((\d+),(\d+),(\d+)\)/g)];
+ assert.equal(stops.length,13);
+ for(const [i,stop] of stops.entries())assert.deepEqual(stop.slice(1).map(Number),lensRgbR791(view,i/12,true));
  assert.equal(r.source,anchors791.sourceLayer);
  assert.equal(r.evidence,view==='SOURCE'?'OBSERVED OPTICAL CONTEXT':'DERIVED_TRIANGULATED');
  assert.equal(r.dates,view==='SOURCE'?anchors791.currentDate:anchors791.currentDate+' / '+anchors791.previousDate);

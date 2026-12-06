@@ -90,5 +90,8 @@ export function opticalReadoutR791(view,coverage,anchors){
  if(!Object.hasOwn(LENS_FIELDS_R791,view)||!coverage?.shape||!coverage.bound||!coverage.range||!anchors?.sourceLayer||!anchors.currentDate||!anchors.previousDate)return null;
  const [meaning,units]=LENS_FIELDS_R791[view], [low,high]=OPTICAL_GUIDES_R791[view];
  const evidence=view==='SOURCE'?'OBSERVED OPTICAL CONTEXT':'DERIVED_TRIANGULATED';
- return {meaning,units,low,high,evidence,coverage:coverage.actual+'/'+coverage.expected+' valid samples',range:coverage.range.map(v=>Number(v.toPrecision(4))).join(' … '),source:anchors.sourceLayer,dates:view==='SOURCE'?anchors.currentDate:anchors.currentDate+' / '+anchors.previousDate,physicalSarAdmitted:false};
+ // SOURCE uses this scale for luminance while its image retains the observed RGB.
+ const stops=Array.from({length:13},(_,i)=>'rgb('+lensRgbR791(view,i/12,true).join(',')+')');
+ const gradient='linear-gradient(90deg, '+stops.join(', ')+')';
+ return {meaning,units,low,high,gradient,evidence,coverage:coverage.actual+'/'+coverage.expected+' valid samples',range:coverage.range.map(v=>Number(v.toPrecision(4))).join(' … '),source:anchors.sourceLayer,dates:view==='SOURCE'?anchors.currentDate:anchors.currentDate+' / '+anchors.previousDate,physicalSarAdmitted:false};
 }
