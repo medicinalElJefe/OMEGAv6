@@ -1,0 +1,22 @@
+name: Xi transport contracts
+on:
+  push:
+    branches: [xi-external-conversation-transport-r1]
+    paths:
+      - 'integrations/xi-transport/**'
+      - '.github/workflows/xi-transport-contracts.yml'
+  pull_request:
+    paths:
+      - 'integrations/xi-transport/**'
+      - '.github/workflows/xi-transport-contracts.yml'
+permissions:
+  contents: read
+jobs:
+  offline-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -v -s integrations/xi-transport -p 'test_*.py'
