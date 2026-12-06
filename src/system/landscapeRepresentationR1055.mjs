@@ -83,9 +83,35 @@ function spiralOrder(){
  }
  return out;
 }
+/** Image-space construction from the existing ray field, not an alternative world. */
+export function landscapeGeometryR1103(samples){
+ if(!Array.isArray(samples)||samples.length!==N)throw Error('LANDSCAPE_GEOMETRY_BOUND');
+ const luminance=Float64Array.from(samples,p=>luma(p.rgb));
+ if(!luminance.every(Number.isFinite))throw Error('LANDSCAPE_GEOMETRY_NONFINITE');
+ const neighbor=(i,x,y)=>{
+  const col=i%W+x,row=Math.floor(i/W)+y;
+  if(col<0||col>=W||row<0||row>=H)return i;
+  const j=row*W+col;
+  return samples[i].object===samples[j].object?j:i;
+ };
+ return samples.map((p,i)=>{
+  const col=i%W,row=Math.floor(i/W),x=(col+.5)*dx,y=(row+.5)*dy;
+  const left=neighbor(i,-1,0),right=neighbor(i,1,0),up=neighbor(i,0,-1),down=neighbor(i,0,1);
+  const gx=(luminance[right]-luminance[left])/(2*dx),gy=(luminance[down]-luminance[up])/(2*dy);
+  const strength=Math.hypot(gx,gy);
+  const tx=strength>1e-7?-gy/strength:Math.SQRT1_2,ty=strength>1e-7?gx/strength:-Math.SQRT1_2;
+  const half=.47*Math.min(dx/Math.max(Math.abs(tx),1e-9),dy/Math.max(Math.abs(ty),1e-9));
+  const nw=[col*dx,row*dy],ne=[(col+1)*dx,row*dy],sw=[col*dx,(row+1)*dy],se=[(col+1)*dx,(row+1)*dy];
+  const rising=Math.abs(luminance[left]-luminance[up])+Math.abs(luminance[right]-luminance[down])>
+   Math.abs(luminance[left]-luminance[down])+Math.abs(luminance[right]-luminance[up]);
+  const triangles=rising?[[nw,ne,sw],[ne,se,sw]]:[[nw,ne,se],[nw,se,sw]];
+  return {rowId:i,x,y,tone:luminance[i],tx,ty,half,triangles,neighborTone:[luminance[up],luminance[down]],object:p.object};
+ });
+}
 export function landscapeSvgR1055(samples,mode,rotation,color,spiral=false,phase=0){
  if(!isLandscapeR1055(mode)||!Array.isArray(samples)||samples.length!==N||!/^#[0-9a-f]{6}$/i.test(color))throw Error('LANDSCAPE_RENDER_BOUND');
  let content='';
+ const geometry=mode==='landscape-engraving'||mode==='landscape-tessellation'?landscapeGeometryR1103(samples):null;
  if(mode==='landscape-spiral'){
   // A single uninterrupted path traverses every sample exactly once.
   // Local deflection follows the same scene luminance. No discontinuities
@@ -96,8 +122,18 @@ export function landscapeSvgR1055(samples,mode,rotation,color,spiral=false,phase
   content=samples.map((p,i)=>{
    const x=(i%W+.5)*dx,y=(Math.floor(i/W)+.5)*dy,k=clamp(1-luma(p.rgb)),ink=pigment(p,x,y,color,spiral,phase),attr=' data-row="'+i+'" data-object="'+p.object+'"';
    if(mode==='landscape-pointillism')return '<circle cx="'+f(x)+'" cy="'+f(y)+'" r="'+f(.32+1.75*k)+'" fill="'+ink+'"'+attr+'/>';
-   if(mode==='landscape-engraving')return '<path d="M'+f(x)+' '+f(y-dy*.46)+' L'+f(x)+' '+f(y+dy*.46)+'" stroke="'+ink+'" stroke-width="'+f(.35+dx*.75*k)+'"'+attr+'/>';
-   if(mode==='landscape-tessellation')return '<path d="M'+f(x-dx*.49)+' '+f(y+dy*.45)+' L'+f(x)+' '+f(y-dy*.45)+' L'+f(x+dx*.49)+' '+f(y+dy*.45)+' Z" fill="none" stroke="'+ink+'" stroke-width="'+f(.25+1.25*k)+'"'+attr+'/>';
+   if(mode==='landscape-engraving'){
+    const g=geometry[i],h=g.half;
+    return '<path d="M'+f(x-g.tx*h)+' '+f(y-g.ty*h)+' L'+f(x+g.tx*h)+' '+f(y+g.ty*h)+'" stroke="'+ink+'" stroke-linecap="round" stroke-width="'+f(.12+Math.min(dx,dy)*.72*k)+'"'+attr+'/>';
+   }
+   if(mode==='landscape-tessellation'){
+    const g=geometry[i];
+    const fill=(j)=>{
+     const tone=clamp(.80*g.tone+.20*g.neighborTone[j]);
+     return !spiral||p.object==='mirror'?hex([encode(tone),encode(tone),encode(tone)]):ink;
+    };
+    return '<g'+attr+'>'+g.triangles.map((t,j)=>'<path d="'+t.map((v,n)=>(n?'L':'M')+f(v[0])+' '+f(v[1])).join(' ')+' Z" fill="'+fill(j)+'" stroke="'+fill(j)+'" stroke-width=".035"/>').join('')+'</g>';
+   }
    const path=Array.from({length:17},(_,j)=>{const t=j/16,a=t*Math.PI*4;return(j?'L':'M')+f(x+Math.cos(a)*t*dx*.45)+' '+f(y+Math.sin(a)*t*dy*.45)}).join(' ');
    return '<path d="'+path+'" fill="none" stroke="'+ink+'" stroke-width="'+f(.25+.85*k)+'"'+attr+'/>';
   }).join('');

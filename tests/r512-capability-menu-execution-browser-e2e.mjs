@@ -39,6 +39,22 @@ async function prove(browser,label,viewport){
  await grouped.waitFor({state:'visible',timeout:15000});
  const groupTitles=(await grouped.locator('.o7-capability-group-title').allInnerTexts()).join(' ').toLowerCase();
  if(!groupTitles.includes('ready now'))throw new Error(`${label}: organized menu lacks Ready now grouping`);
+ // On the R1102 shell, independently prove actual partition membership and filter conservation.
+ if(await page.locator('[data-r1102-workspace]').count()){
+  const all=await grouped.locator('article[data-capability-route]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-capability-route')).sort());
+  if(new Set(all).size!==all.length)throw Error(label+': duplicate capability route');
+  const verify=async()=>{const bad=await grouped.evaluate(grid=>{let state=null;const bad=[];for(const child of grid.children){if(child.hasAttribute('data-work-availability'))state=child.getAttribute('data-work-availability');if(child.matches('article[data-capability-route]')&&(!state||(state==='READY')!==(child.getAttribute('data-health')==='ready')))bad.push(child.getAttribute('data-capability-route'))}return bad});if(bad.length)throw Error(label+': wrong availability partition '+bad.join(','))};
+  await verify();
+  const filter=page.getByRole('group',{name:'Capability availability filter'});
+  const controls=page.locator('[aria-label="Capability availability filter"]');
+  await controls.getByRole('button',{name:/Ready now/}).click();
+  if(await grouped.locator('article:not([data-health="ready"])').count())throw Error(label+': gated route leaked into ready filter');
+  await verify();
+  await controls.getByRole('button',{name:/All instruments/}).click();
+  const restored=await grouped.locator('article[data-capability-route]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-capability-route')).sort());
+  if(JSON.stringify(restored)!==JSON.stringify(all))throw Error(label+': filtering lost route identity');
+ }
+
 
  await nav.getByRole('button',{name:/Home/i}).click();
  const recovered=page.locator('.o7-recovered[data-r486-visible-convergence="true"]');

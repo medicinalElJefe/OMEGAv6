@@ -14,6 +14,8 @@ import {R486_VISIBLE_CAPABILITIES,R486_VISIBLE_SUMMARY,type VisibleFamilyR486} f
 import {R512_DOMAIN_MENU,R512_MENU_SUMMARY,menuSectionsR512,quickActionsR512,recoveredForDomainR512,recoveredExecutionCapsuleR512,type RecoveredExecutionCapsuleR512} from './capabilityMenuR512';
 import type {R512RecoveredSystemResolution} from '../src/recoveredSoftwareExecutionR512';
 import {R519VisualNavigation} from './visualNavigationR519';
+import {workAvailabilitySectionsR1102,relatedInstrumentsR1102,capabilityAccessLabelR1102} from './workPresentationR1102';
+import {ExperienceContextR1102} from './ExperienceContextR1102';
 import './omega7.css';
 import {WorkflowSurfaceR538} from './WorkflowSurfaceR538';
 import {OmegaUserJourneyR536} from './userJourneyR536';
@@ -41,6 +43,7 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
  const [recoveredOpen,setRecoveredOpen]=useState(false);
  const [libraryOpen,setLibraryOpen]=useState(false);
  const [uxAtlasOpen,setUxAtlasOpen]=useState(false);
+ const [accessFilter,setAccessFilter]=useState<'ALL'|'READY'|'GATED'>('ALL');
  const [recoveredFamily,setRecoveredFamily]=useState<VisibleFamilyR486|'ALL'>('ALL');
  const [previousSoftwareQuery,setPreviousSoftwareQuery]=useState('');
  const [previousSoftwareResults,setPreviousSoftwareResults]=useState<readonly R512RecoveredSystemResolution[]>([]);
@@ -55,6 +58,8 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
  useEffect(()=>{let live=true;const epoch=recoveredFocusEpoch.current;try{const raw=sessionStorage.getItem('omega.r512.executionCapsule');if(raw)void import('./recoveredSystemSearchR512').then(m=>{if(!live||epoch!==recoveredFocusEpoch.current)return;const focus=m.restoreRecoveredFocusR969(JSON.parse(raw));setActiveRecovered(focus);if(!focus)sessionStorage.removeItem('omega.r512.executionCapsule')}).catch(()=>{if(live&&epoch===recoveredFocusEpoch.current)clearRecoveredExecution()});}catch{}return()=>{live=false;recoveredFocusEpoch.current++}},[]);
  const domainCaps=useMemo(()=>state.domain==='HOME'?OMEGA7_CAPABILITIES:omega7CapabilitiesForDomain(state.domain),[state.domain]);
  const results=useMemo(()=>state.query?searchOmega7Capabilities(state.query):domainCaps,[state.query,domainCaps]);
+ const workSections=useMemo(()=>workAvailabilitySectionsR1102(results,accessFilter),[results,accessFilter]);
+ const related=state.selectedRoute?relatedInstrumentsR1102(state.selectedRoute):null;
  const healthRows=Object.entries(state.health);
  const selectedParity=state.selectedRoute?acceptedParityForRoute(state.selectedRoute):null;
  const historicalParity=state.selectedRoute?parityEvidenceForRoute(state.selectedRoute):null;
@@ -155,7 +160,7 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
   }).catch(()=>{if(requestedEpoch===recoveredFocusEpoch.current)clearRecoveredExecution()});
  };
 
- return <div className='o7-app' data-omega7='true' data-r1019-shell='WORKSTATION' data-depth={state.depth.toLowerCase()}>
+ return <div className='o7-app' data-omega7='true' data-r1019-shell='WORKSTATION' data-r1102-workspace='coherent' data-depth={state.depth.toLowerCase()}>
   <header className='o7-topbar'>
    <button className='o7-brand' onClick={()=>switchDomain('HOME')}><b>OMEGA</b><span>7</span></button>
    <button className='o7-search-trigger' onClick={()=>{dispatch({type:'COMMAND',open:true});queueMicrotask(()=>inputRef.current?.focus())}}>Search or ask OMEGA <kbd>Ctrl K</kbd></button>
@@ -179,9 +184,10 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
 
   <main className='o7-main' data-native-route={state.selectedRoute&&isOmega7NativeRoute(state.selectedRoute)?state.selectedRoute:''}>
    <div className='o7-r1020-context' data-r1020-workbench='UNIFIED_CONTEXT' aria-label='Workspace controls'><WorkflowSurfaceR538 onNavigate={open}/><OmegaUserJourneyR536 route={state.selectedRoute} onOpen={open}/></div>
+   <ExperienceContextR1102 route={state.selectedRoute} onOpen={open}/>
    {state.selectedRoute&&isOmega7NativeRoute(state.selectedRoute)?
     <section className='o7-native-host' data-native-host-route={state.selectedRoute}>
-     <div className='o7-native-toolbar'><button onClick={backToDomain}>← {DOMAIN_LABEL[state.domain]}</button><span>{OMEGA7_CAPABILITIES.find(cap=>cap.legacyRoute===state.selectedRoute)?.label||state.selectedRoute}</span><a data-r778-native-link href={nativeWorkspaceHrefR778(state.selectedRoute,OMEGA7_NATIVE_ROUTES)} aria-label={'Direct link to '+state.selectedRoute+' workspace'} title='Bookmark or copy this link to reopen this exact instrument'>Direct instrument link</a></div>
+     <div className='o7-native-toolbar'><button onClick={backToDomain}>← {DOMAIN_LABEL[state.domain]}</button><span>{OMEGA7_CAPABILITIES.find(cap=>cap.legacyRoute===state.selectedRoute)?.label||state.selectedRoute}</span><a data-r778-native-link href={nativeWorkspaceHrefR778(state.selectedRoute,OMEGA7_NATIVE_ROUTES)} aria-label={'Direct link to '+state.selectedRoute+' workspace'} title='Bookmark or copy this link to reopen this exact instrument'>Direct instrument link</a>{related&&related.capabilities.length>0&&<label className='o7-related-instruments'><span>{related.label}</span><select aria-label='Switch to related instrument' value='' onChange={e=>{if(e.target.value)open(e.target.value)}}><option value=''>Related instruments…</option>{related.capabilities.map(c=><option key={c.id} value={c.legacyRoute}>{c.label} · {capabilityAccessLabelR1102(c)}</option>)}</select></label>}</div>
      {activeRecovered&&activeRecovered.route===state.selectedRoute&&<aside className='o7-executor-capsule' data-r512-executor={activeRecovered.recoveredId} data-state={activeRecovered.state.toLowerCase()}>
       <div><span>Resolved historical software</span><b>{activeRecovered.recoveredName}</b><small>{activeRecovered.operation} → {activeRecovered.route}</small></div>
       <dl><div><dt>Executor</dt><dd>{activeRecovered.capabilityId}</dd></div><div><dt>Domain</dt><dd>{activeRecovered.executionDomain}</dd></div><div><dt>State</dt><dd>{activeRecovered.state.replaceAll('_',' ')}</dd></div><div><dt>Action</dt><dd>{(activeRecovered.launchKind||'EXECUTE').replaceAll('_',' ')}</dd></div><div><dt>Source</dt><dd>{(activeRecovered.sourceKind||'CAPABILITY_LINEAGE').replaceAll('_',' ')}</dd></div><div><dt>Proof</dt><dd>{activeRecovered.receiptAuthority} / {activeRecovered.admissionAuthority}</dd></div></dl>
@@ -201,8 +207,9 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
       </div>
      </section>}
 
-     {state.domain==='HOME'&&<Suspense fallback={<p role='status'>Opening your projects…</p>}><ObjectiveWorkspace onNavigate={open}/></Suspense>}
+     
      {state.domain==='HOME'&&<nav className='o7-r1018-launch-actions o7-r1019-launch-strip' data-r1017-execution-entry='SAI_LAB' aria-label='Quick launch workspace'><button type='button' onClick={()=>setLibraryOpen(true)}><b>All tools</b><span>{OMEGA7_CAPABILITIES.length}</span></button><button type='button' onClick={()=>open('SAI Lab')}><b>Open SAI Lab</b><span>Cloud execution</span></button><button type='button' onClick={()=>open('Atlas')}><b>State Atlas</b><span>Explore</span></button><button type='button' onClick={()=>open('Hybrid Link')}><b>Hybrid Link</b><span>Device</span></button><button type='button' onClick={()=>open('Evidence & Proof')}><b>Evidence</b><span>Proof</span></button></nav>}
+     {state.domain==='HOME'&&<Suspense fallback={<p role='status'>Opening your projects…</p>}><ObjectiveWorkspace onNavigate={open}/></Suspense>}
      {state.domain==='HOME'&&<section className='o7-home-visual o7-home-established' data-r510-visual-restoration='CURRENT_R71_CANONICAL_HOME'>
       <Suspense fallback={<div className='o7-home-stage-loading'>Materializing current OMEGA visual system…</div>}>
        <OmegaHomeR71
@@ -243,13 +250,14 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
      </section>}
 
      <section className='o7-capability-section'>
-      <header><div><b>{state.domain==='HOME'?'Capabilities':'Available tools'}</b><span>{results.length} shown · {OMEGA7_CAPABILITIES.length} inherited from OMEGAv6</span></div>{state.domain!=='HOME'&&<button onClick={()=>dispatch({type:'COMMAND',open:true})}>Find anything</button>}</header>
+      <header><div><b>{state.domain==='HOME'?'All instruments by purpose':'Instruments by purpose'}</b><span>{workSections.reduce((n,s)=>n+s.count,0)} shown · {OMEGA7_CAPABILITIES.length} inherited from OMEGAv6</span></div>{state.domain!=='HOME'&&<button onClick={()=>dispatch({type:'COMMAND',open:true})}>Find anything</button>}</header>
+      <div className='o7-context-modes' aria-label='Capability availability filter'>{([{id:'ALL',label:'All instruments'},{id:'READY',label:'Ready now'},{id:'GATED',label:'Needs evidence / connection'}] as const).map(x=><button type='button' key={x.id} aria-pressed={accessFilter===x.id} onClick={()=>setAccessFilter(x.id)}>{x.label} · {results.filter(c=>x.id==='ALL'||(x.id==='READY'?c.availability==='READY':c.availability!=='READY')).length}</button>)}</div>
       <div className='o7-capability-grid o7-capability-grid-r512'>
-       {(['READY','GATED'] as const).map(section=>{const rows=results.filter(cap=>section==='READY'?cap.availability==='READY':cap.availability!=='READY');if(!rows.length)return null;return <Fragment key={section}><h3 className='o7-capability-group-title'>{section==='READY'?'Ready now':'Needs evidence / connection'} <span>{rows.length}</span></h3>{rows.map(cap=><article key={cap.id} data-health={cap.availability.toLowerCase()} data-native={isOmega7NativeRoute(cap.legacyRoute)?'true':'false'} data-capability-route={cap.legacyRoute}>
-        <div><small>{cap.domain}{isOmega7NativeRoute(cap.legacyRoute)?' · OMEGA7 NATIVE':''}</small><b>{cap.label}</b><p>{cap.description}</p></div>
-        <footer><span>{cap.availability==='READY'?'Ready':cap.availability==='HELD'?'Requires evidence or connection':cap.availability}</span><button onClick={()=>open(cap.legacyRoute)}>{cap.primaryAction}</button></footer>
-        {state.depth!=='STANDARD'&&<details><summary>Technical details</summary><dl><div><dt>Route</dt><dd>{cap.legacyRoute}</dd></div><div><dt>Family</dt><dd>{cap.family}</dd></div><div><dt>Authority</dt><dd>{cap.authority}</dd></div><div><dt>Boundary</dt><dd>{cap.sourceBoundary}</dd></div><div><dt>Reality</dt><dd>{cap.reality}</dd></div></dl></details>}
-       </article>)}</Fragment>})}
+       {workSections.map(section=><Fragment key={section.id}><h3 className='o7-capability-group-title' data-work-availability={section.id}>{section.label}<span>{section.count}</span></h3>{section.groups.map(group=><Fragment key={group.id}><h4 className='o7-purpose-subheading' data-work-group={group.id}><div>{group.label}<small>{group.description}</small></div><span>{group.capabilities.length}</span></h4>{group.capabilities.map(cap=><article key={cap.id} data-health={cap.availability.toLowerCase()} data-native={isOmega7NativeRoute(cap.legacyRoute)?'true':'false'} data-capability-route={cap.legacyRoute}>
+        <div><small>{cap.domain} · {cap.family}</small><b>{cap.label}</b><p>{cap.description}</p></div>
+        <footer><span>{capabilityAccessLabelR1102(cap)}</span><button onClick={()=>open(cap.legacyRoute)}>{cap.primaryAction}</button></footer>
+        <details><summary>Source & authority</summary><dl><div><dt>Route</dt><dd>{cap.legacyRoute}</dd></div><div><dt>Family</dt><dd>{cap.family}</dd></div><div><dt>Authority</dt><dd>{cap.authority}</dd></div><div><dt>Boundary</dt><dd>{cap.sourceBoundary}</dd></div><div><dt>Reality</dt><dd>{cap.reality}</dd></div></dl></details>
+       </article>)}</Fragment>)}</Fragment>)}
       </div>
      </section>
     </>}

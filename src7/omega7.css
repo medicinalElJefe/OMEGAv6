@@ -262,3 +262,41 @@
 .o7-app[data-r1019-shell] .o7-native-toolbar a{font:500 11px/1.4 system-ui,sans-serif}
 @media(max-width:1100px){.o7-app[data-r1019-shell] .o7-r1020-context{grid-template-columns:minmax(0,1fr)}.o7-app[data-r1019-shell] .o7-r1020-context .o7-r536-journey{border-left:0;border-top:1px solid #2b323c}}
 @media(max-width:760px){.o7-app[data-r1019-shell] .o7-r1020-context :is(.o7-r538-workflow,.o7-r536-journey){padding:3px 0}.o7-app[data-r1019-shell] .o7-r1020-context :is(.o7-r538-workflow,.o7-r536-journey) button{min-height:44px}.o7-app[data-r1019-shell] .o7-native-toolbar>span{display:none}.o7-app[data-r1019-shell] .o7-native-toolbar button{min-height:44px}}
+
+/* R1102: presentation groups are not execution gates. Existing routes and proof disclosures remain accessible. */
+.o7-app[data-r1102-workspace]{--o7-bg:#10151b;--o7-surface:#18212a;--o7-surface2:#202b35;--o7-line:#303c47;--o7-text:#edf3f5;--o7-muted:#a8b6c2;--o7-accent:#8fddcb;background:var(--o7-bg)}
+.o7-app[data-r1102-workspace] .o7-main{padding-top:20px}
+.o7-app[data-r1102-workspace] .o7-capability-grid-r512{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.o7-app[data-r1102-workspace] .o7-capability-grid-r512>.o7-capability-group-title{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:15px 0 8px;margin:12px 0 0;border-top:1px solid var(--o7-line);font-size:16px;color:var(--o7-text);letter-spacing:0;text-transform:none}
+.o7-app[data-r1102-workspace] .o7-capability-group-title small{display:block;font-size:12px;font-weight:400;letter-spacing:0;text-transform:none;line-height:1.45;margin-top:4px}
+.o7-app[data-r1102-workspace] .o7-capability-grid-r512>article{border:0;border-radius:0;border-bottom:1px solid var(--o7-line);background:transparent;gap:7px;padding:14px 2px}
+.o7-app[data-r1102-workspace] .o7-capability-grid-r512>article b{font-weight:600;font-size:15px}
+.o7-app[data-r1102-workspace] .o7-capability-grid-r512>article p{font-size:12px;line-height:1.5;margin:4px 0}
+.o7-app[data-r1102-workspace] .o7-capability-grid-r512>article footer{align-items:center}
+.o7-app[data-r1102-workspace] .o7-capability-grid-r512>article footer button{background:#203b3c;color:#d4f5ec;border:1px solid #365b58;font-size:12px;font-weight:600;min-height:44px;max-width:65%;white-space:normal;text-align:left}
+.o7-app[data-r1102-workspace] .o7-capability-grid-r512>article footer button:hover{background:#315653}
+.o7-app[data-r1102-workspace] .o7-capability-grid-r512>article details{padding:0;border:0}
+.o7-app[data-r1102-workspace] .o7-capability-grid-r512>article summary{display:list-item;min-height:44px;padding:13px 0;cursor:pointer}
+.o7-related-instruments{min-width:0;display:flex;align-items:center;gap:8px;margin-left:auto}
+.o7-related-instruments span{color:var(--o7-muted);font-size:11px}
+.o7-related-instruments select{min-height:44px;max-width:240px;min-width:0;background:#17212a;border:1px solid #42515c;color:var(--o7-text);border-radius:7px;padding:6px;font:inherit;font-size:12px}
+.o7-app[data-r1102-workspace] .o7-native-toolbar{flex-wrap:wrap}
+@media(max-width:760px){.o7-app[data-r1102-workspace] .o7-capability-grid-r512{grid-template-columns:minmax(0,1fr)}.o7-related-instruments{width:100%;margin:0}.o7-related-instruments select{width:100%;max-width:100%}.o7-related-instruments span{display:none}.o7-app[data-r1102-workspace] .o7-main{padding-top:12px}}
+
+.o7-contextual-field{margin:0 0 15px;border:1px solid #34434e;border-radius:11px;background:#151e27;min-width:0}
+.o7-context-line{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px}
+.o7-context-line>div{display:flex;align-items:baseline;flex-wrap:wrap;gap:7px;min-width:0}.o7-context-line span,.o7-context-coordinate span{font-size:9px;letter-spacing:.13em;color:#91ddcc}
+.o7-context-line strong{font-size:14px;color:#eef5f6}.o7-context-line small,.o7-context-coordinate small{font-size:11px;color:#afbecb}
+.o7-contextual-field button,.o7-context-modes button{min-height:44px;border:1px solid #3c505c;border-radius:7px;background:#1e2c36;color:#dce8ee;padding:7px 12px;font:500 12px system-ui;cursor:pointer;text-align:left}
+.o7-contextual-field button[disabled]{opacity:.55;cursor:default}.o7-context-modes button[aria-pressed=true]{border-color:#8fddcb;background:#28433f;color:#e1f9ee}
+.o7-context-body{padding:12px 14px;border-top:1px solid #34434e;display:grid;gap:10px}
+.o7-context-modes,.o7-context-tools{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 6px}.o7-context-tools button{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.o7-context-inspector{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:12px;padding:12px 0 0;border-top:1px solid #34434e;overflow-wrap:anywhere}
+.o7-context-inspector label{display:grid;gap:6px;font-size:12px}.o7-context-inspector select{width:100%;min-width:0;min-height:44px;background:#111b24;color:#e1eaf0;border:1px solid #42535e;border-radius:7px;padding:6px}
+.o7-context-inspector p{font-size:12px;color:#bac9d2;margin:6px 0}.o7-context-inspector small{font-size:11px;color:#a8bac7}.o7-context-coordinate{display:grid;align-content:start;gap:5px}.o7-context-coordinate strong{font-size:30px;font-variant-numeric:tabular-nums}.o7-context-inspector>details{grid-column:1/-1}.o7-context-inspector pre{white-space:pre-wrap;max-height:300px;overflow:auto;font-size:11px}
+@media(max-width:760px){.o7-context-inspector{grid-template-columns:minmax(0,1fr)}.o7-context-line{flex-wrap:wrap}.o7-context-line>button{width:100%}.o7-context-modes button{flex:1 1 105px}.o7-context-tools button{flex:1 1 130px}}
+
+/* A real R512 availability partition contains the applied-purpose subgroups. */
+.o7-app[data-r1102-workspace] .o7-purpose-subheading{grid-column:1/-1;display:flex;align-items:start;justify-content:space-between;gap:12px;padding:13px 0 5px;margin:0;font-size:14px;font-weight:600;color:var(--o7-text)}
+.o7-app[data-r1102-workspace] .o7-purpose-subheading small{display:block;font-size:12px;font-weight:400;color:var(--o7-muted);line-height:1.5;margin-top:4px}
+.o7-app[data-r1102-workspace] .o7-capability-grid-r512>[data-work-availability]{margin-top:18px;border-top:1px solid var(--o7-line);padding-top:16px}
