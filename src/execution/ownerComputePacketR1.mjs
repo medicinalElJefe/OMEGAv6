@@ -75,3 +75,46 @@ export async function verifyOwnerComputePacket(text){
  check(await ownerSha256(canonicalOwnerJSON(h.result))===h.hubResultSha256,'Hub result digest mismatch');
  return {state:'INDEPENDENT_COMPUTATIONAL_REPLAY_MATCH',requestId:q.id,hubJobId:h.hubJobId,requestSha256:r.request_sha256,resultSha256:h.hubResultSha256,elapsedNs:r.elapsed_ns,input:q.input,tensor:expected,authenticatedOrigin:false,canonicalMutation:false,gpuComputeProven:false};
 }
+
+/** Evidence-bound successor proposal. The parent remains exact, immutable bytes.
+ * No authorization, dispatch, receipt or authenticated origin is conferred.
+ */
+export const OWNER_SUCCESSOR_PLAN='OMEGA_OWNER_COMPUTE_SUCCESSOR_R1';
+export const OWNER_SUCCESSOR_MAX_BYTES=131072;
+export async function prepareOwnerSuccessor(parentPacketText,input,id){
+ const parent=await verifyOwnerComputePacket(parentPacketText);
+ const requestText=makeOwnerTensorRequest(input,id);
+ check(id!==parent.requestId,'Successor must have a new request identity');
+ const expected=await deriveOwnerTensor(input);
+ const plan={schema:OWNER_SUCCESSOR_PLAN,parentPacketText,parentPacketSha256:await ownerSha256(parentPacketText),
+  parentRequestId:parent.requestId,parentResultSha256:parent.resultSha256,
+  requestText,requestSha256:await ownerSha256(requestText),
+  expectedResultSha256:await ownerSha256(canonicalOwnerJSON(expected)),
+  expectedFullStateSha256:expected.fullStateSha256,
+  state:'PROPOSED_NOT_DISPATCHED',authenticatedOrigin:false,canonicalMutation:false};
+ const text=JSON.stringify(plan);
+ check(encoder.encode(text).length<=OWNER_SUCCESSOR_MAX_BYTES,'Successor plan exceeds limit');
+ return text;
+}
+export async function verifyOwnerSuccessor(text){
+ check(typeof text==='string'&&encoder.encode(text).length<=OWNER_SUCCESSOR_MAX_BYTES,'Successor plan exceeds limit');
+ const p=JSON.parse(text);
+ check(object(p)&&p.schema===OWNER_SUCCESSOR_PLAN&&typeof p.parentPacketText==='string'&&typeof p.requestText==='string','Successor schema invalid');
+ const q=JSON.parse(p.requestText);
+ check(object(q)&&q.operation==='HUB_TENSOR_STEP','Successor operation invalid');
+ const expected=JSON.parse(await prepareOwnerSuccessor(p.parentPacketText,q.input,q.id));
+ check(canonicalOwnerJSON(p)===canonicalOwnerJSON(expected),'Successor evidence or prediction mismatch');
+ return {state:'SUCCESSOR_PROPOSAL_VERIFIED_NOT_DISPATCHED',parentRequestId:p.parentRequestId,
+  requestId:q.id,requestText:p.requestText,expectedResultSha256:p.expectedResultSha256,
+  expectedFullStateSha256:p.expectedFullStateSha256,authenticatedOrigin:false,canonicalMutation:false};
+}
+/** Verify a separate completed return against the precommitted successor. */
+export async function closeOwnerSuccessor(planText,childPacketText){
+ const plan=await verifyOwnerSuccessor(planText),child=await verifyOwnerComputePacket(childPacketText);
+ const packet=JSON.parse(childPacketText);
+ check(packet.requestText===plan.requestText&&child.requestId===plan.requestId,'Successor request bytes mismatch');
+ check(child.resultSha256===plan.expectedResultSha256&&child.tensor.fullStateSha256===plan.expectedFullStateSha256,'Successor predicted result mismatch');
+ return {state:'SUCCESSOR_COMPUTATIONAL_CONTINUITY_MATCH',parentRequestId:plan.parentRequestId,
+  requestId:child.requestId,childResultSha256:child.resultSha256,
+  authenticatedOrigin:false,canonicalMutation:false};
+}
