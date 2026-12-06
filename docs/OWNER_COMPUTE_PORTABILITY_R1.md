@@ -14,3 +14,7 @@ The computational consistency of an offline packet is not authenticated origin, 
 
 ## Verification
 Run node --test tests/owner-compute-packet-r1.mjs. Known cases cover the full-state digest for boundary wrap and the maximal admitted 128-seed, eight-step workload, corrupted request bytes, altered result with recomputed hash, invalid inputs, held and GPU-promoted receipts, and original workspace wiring. Source fixture results are computational references, not physical host receipts. The physical receipt remains private.
+
+## Evidence-bound advancement
+
+After importing and independently replaying a parent packet, adjust its numeric parameters and select Prepare evidence-bound successor. The exported successor includes the original parent packet bytes, exact new request bytes and independently predicted result/state digests. The plan is a proposal, not authority to execute. Submit only the exact new request through the existing owner transport after checking the current pending request. Import the completed child packet using Verify returned successor; closure requires the same request bytes and independent predicted result. All parent and child origin/authority limits remain unchanged. The browser never automatically submits the plan. The source regression includes the second observed maximum-load state digest and verifies successor closure, altered prediction rejection and parent request-ID reuse rejection.
