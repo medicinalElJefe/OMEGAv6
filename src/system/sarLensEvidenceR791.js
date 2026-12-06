@@ -59,3 +59,13 @@ export function lensImageR791(view,width,height,read,{proxy=false,sourceRgb}={})
  }
  return{rgba,actual,width,height};
 }
+
+// Explicit render admission: native evidence first, then bounded optical data,
+// then source-only returned catalogue context. Demonstrations require consent.
+export function lensAdmissionR791({view,maskHeld=false,nativeBound=false,lemmaBound=false,contextPreviewUrl,allowDemo=false}){
+ if(maskHeld)return 'HELD';
+ if(nativeBound)return 'NATIVE';
+ if(lemmaBound)return 'OPTICAL';
+ if(view==='SOURCE'&&typeof contextPreviewUrl==='string'&&contextPreviewUrl.trim())return 'CONTEXT';
+ return allowDemo?'DEMO':'HELD';
+}
