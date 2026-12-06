@@ -29,6 +29,19 @@ const loadFirstImage=async(sources:{src:string;date:string}[])=>{const attempts=
  });
  throw new Error(reasons.join(' | ')||'Satellite anchor image unavailable across bounded fallback dates');
 };
+// R790.1: the global Earth instrument already admits these two current VIIRS
+// sources. Reuse their exact layer identities locally, without mixing dates
+// from different sensors or increasing the existing per-image timeout.
+const NOAA_LOCAL_LAYERS_R790=['VIIRS_NOAA21_CorrectedReflectance_TrueColor','VIIRS_NOAA20_CorrectedReflectance_TrueColor'] as const;
+type AnchorCandidateR790={src:string;date:string};
+const loadNoaaPairR790=async(current:AnchorCandidateR790[],previous:AnchorCandidateR790[],paired:(a:AnchorCandidateR790[],b:AnchorCandidateR790[])=>Promise<readonly [Awaited<ReturnType<typeof loadFirstImage>>,Awaited<ReturnType<typeof loadFirstImage>>]>)=>{
+ const attempts=await Promise.all(NOAA_LOCAL_LAYERS_R790.map(async sourceLayer=>{
+  const switchLayer=(rows:AnchorCandidateR790[])=>rows.map(row=>({...row,src:row.src+'&layer='+sourceLayer}));
+  try{return {sourceLayer,anchors:await paired(switchLayer(current),switchLayer(previous)),error:null}}catch(error){return{sourceLayer,anchors:null,error}}
+ }));
+ for(const attempt of attempts)if(attempt.anchors)return{sourceLayer:attempt.sourceLayer,anchors:attempt.anchors};
+ throw new Error(attempts.map(attempt=>attempt.sourceLayer+' '+String(attempt.error)).join('; '));
+};
 const pixels=(img:HTMLImageElement,n:number)=>{const canvas=document.createElement('canvas');canvas.width=n;canvas.height=n;const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)throw new Error('Canvas unavailable');ctx.drawImage(img,0,0,n,n);return ctx.getImageData(0,0,n,n).data};
 const lum=(p:Uint8ClampedArray,i:number)=>(.2126*p[i]+.7152*p[i+1]+.0722*p[i+2])/255;
 const idx=(x:number,y:number,n:number)=>Math.max(0,Math.min(n-1,y))*n+Math.max(0,Math.min(n-1,x));
@@ -54,11 +67,19 @@ export function useSatelliteChainLemmaR3565(lat:number,lon:number,evidence?:any,
    };
    try{[aAnchor,bAnchor]=await paired(currentCandidates,previousCandidates)}
    catch(primaryError){
+    if(!alive)return;
     sourceLayer='MODIS_Terra_CorrectedReflectance_TrueColor';
     const switchLayer=(rows:typeof currentCandidates)=>rows.map(row=>({...row,src:row.src+'&layer='+sourceLayer}));
     try{[aAnchor,bAnchor]=await paired(switchLayer(currentCandidates),switchLayer(previousCandidates))}
-    catch(secondaryError){throw new Error('NASA GIBS SNPP '+String(primaryError)+'; MODIS Terra '+String(secondaryError))}
+    catch(secondaryError){
+     if(!alive)return;
+     // Two concurrent six-image pairs add at most one 12-second timeout
+     // interval to the two inherited attempts: 24 bounded requests total.
+     try{const recovered=await loadNoaaPairR790(currentCandidates,previousCandidates,paired);sourceLayer=recovered.sourceLayer;[aAnchor,bAnchor]=recovered.anchors}
+     catch(noaaError){throw new Error('NASA GIBS SNPP '+String(primaryError)+'; MODIS Terra '+String(secondaryError)+'; '+String(noaaError))}
+    }
    }
+   if(!alive)return;
    const aPix=pixels(aAnchor.img,n),bPix=pixels(bAnchor.img,n),N=n*n;
    const L0=new Array<number>(N),L1=new Array<number>(N),spread=new Array<number>(N);
    for(let i=0;i<N;i++){const p=i*4;L0[i]=lum(aPix,p);L1[i]=lum(bPix,p);const r=aPix[p]/255,g=aPix[p+1]/255,b=aPix[p+2]/255;spread[i]=Math.max(r,g,b)-Math.min(r,g,b)}
