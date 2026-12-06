@@ -198,6 +198,55 @@ export function verifyFieldAuditR994(session,audit){
  return expected;
 }
 
+// R994.1 is a separate diagnostic receipt, not a replacement for exact R992/R994 verification.
+export const R994_COORDINATE_COMPARISON='OMEGA_SAI_COORDINATE_COMPARISON_R994_1';
+function comparisonMetricsR994(run){
+ if(!run||run.schema!==R992_MODEL||run.source!=='SYNTHETIC_PERIODIC_LATTICE_R992'||run.parameterCount!==PARAMS)throw new Error('Invalid comparison checkpoint');
+ validateWeights(run.weights);
+ const ds=datasetR992(run.seed),recomputed={train:mse(run.weights,ds.train),validation:mse(run.weights,ds.validation),test:mse(run.weights,ds.test)};
+ const recorded=run.final;
+ if(!recorded||Object.keys(recomputed).some(k=>!Number.isFinite(recorded[k])||recorded[k]<0||Math.abs(recorded[k]-recomputed[k])>1e-12))throw new Error('Comparison metric replay mismatch');
+ return {recorded:{train:recorded.train,validation:recorded.validation,test:recorded.test},recomputed,exact:Object.keys(recomputed).every(k=>recorded[k]===recomputed[k]),tolerance:1e-12};
+}
+export function compareTrainingCheckpointsR994(before,after){
+ const metricReplay={before:comparisonMetricsR994(before),after:comparisonMetricsR994(after)};
+ if(before.seed!==after.seed)throw new Error('Comparison requires identical dataset seed');
+ const ds=datasetR992(before.seed),memberships=new Map();
+ for(const [kind,rows] of [['TRAIN',ds.train],['VALIDATION',ds.validation],['TEST',ds.test]])
+  for(const row of rows){if(memberships.has(row.address))throw new Error('Dataset split overlap');memberships.set(row.address,kind)}
+ const accum=()=>({before:auditAccumulatorR994(),after:auditAccumulatorR994()});
+ const splits=Object.fromEntries(auditKindsR994.map(k=>[k,accum()]));
+ const groups=Array.from({length:4},()=>Array.from({length:12},accum));
+ let maximumReferenceDifference=0;
+ for(let address=0;address<BASE;address++){
+  const row=exampleR992(address),a=forward(before.weights,row.features).output,b=forward(after.weights,row.features).output;
+  const difference=Math.max(Math.abs(a-referencePredictionR994(before.weights,row.features)),Math.abs(b-referencePredictionR994(after.weights,row.features)));
+  if(!Number.isFinite(difference)||difference>1e-12||!Number.isFinite(a)||!Number.isFinite(b))throw new Error('Independent comparison inference mismatch');
+  maximumReferenceDifference=Math.max(maximumReferenceDifference,difference);
+  const kind=memberships.get(address)??'UNUSED',ea=a-row.target,eb=b-row.target;
+  const add=x=>{auditAddR994(x.before,address,ea);auditAddR994(x.after,address,eb)};
+  add(splits[kind]);if(kind==='UNUSED')digits(address).forEach((digit,axis)=>add(groups[axis][digit]));
+ }
+ const finish=x=>{const a=auditFinishR994(x.before),b=auditFinishR994(x.after);if(a.count!==b.count||!a.count)throw new Error('Comparison coverage mismatch');const delta=b.mse-a.mse;return {count:a.count,before:a,after:b,deltaMse:delta,direction:delta>0?'WORSENED':delta<0?'IMPROVED':'UNCHANGED'}};
+ const split=Object.fromEntries(auditKindsR994.map(k=>[k,finish(splits[k])]));
+ const coordinateGroups=groups.flatMap((axis,axisZeroBased)=>axis.map((row,digit)=>({axisZeroBased,digit,...finish(row)})));
+ for(const [kind,count] of [['TRAIN',512],['VALIDATION',128],['TEST',128],['UNUSED',19968]])if(split[kind].count!==count)throw new Error('Comparison split coverage mismatch');
+ for(const [kind,key] of [['TRAIN','train'],['VALIDATION','validation'],['TEST','test']])for(const side of ['before','after'])if(Math.abs(split[kind][side].mse-metricReplay[side].recomputed[key])>1e-12)throw new Error('Comparison metrics mismatch');
+ for(let axis=0;axis<4;axis++){
+  const rows=coordinateGroups.filter(r=>r.axisZeroBased===axis);
+  if(rows.reduce((n,r)=>n+r.count,0)!==split.UNUSED.count)throw new Error('Coordinate coverage mismatch');
+  for(const side of ['before','after'])if(Math.abs(rows.reduce((n,r)=>n+r[side].mse*r.count,0)/split.UNUSED.count-split.UNUSED[side].mse)>1e-12)throw new Error('Coordinate reconstruction mismatch');
+ }
+ const improved=coordinateGroups.filter(r=>r.direction==='IMPROVED').length,worsened=coordinateGroups.filter(r=>r.direction==='WORSENED').length;
+ const worst=coordinateGroups.reduce((a,b)=>b.deltaMse>a.deltaMse?b:a);
+ return {schema:R994_COORDINATE_COMPARISON,model:R992_MODEL,source:'SYNTHETIC_PERIODIC_LATTICE_R992',seed:before.seed,coverage:BASE,metricReplay,split,coordinateGroups,improved,worsened,unchanged:48-improved-worsened,worstIncrease:worst.deltaMse>0?{axisZeroBased:worst.axisZeroBased,digit:worst.digit,deltaMse:worst.deltaMse}:null,maximumReferenceDifference,changedParameters:before.weights.filter((v,i)=>v!==after.weights[i]).length,checkpointLineageProven:false,selectionAuthorized:false,canonicalMutation:false,empirical:false};
+}
+export function verifyCoordinateComparisonR994(before,after,report){
+ const expected=compareTrainingCheckpointsR994(before,after);
+ if(JSON.stringify(expected)!==JSON.stringify(report))throw new Error('Coordinate comparison replay mismatch');
+ return expected;
+}
+
 // R995: explicit local supervised data; original R992 MLP and R993 optimizer.
 export const R995_HEADER='address,f0,f1,f2,f3,f4,f5,f6,f7,target';
 export const R995_MAX_BYTES=524288;
