@@ -100,6 +100,13 @@ assert.equal(chosen.date,sources[1].date,'newest admissible date wins even when 
 assert.equal(chosen.src,'second');assert.equal(recovery.timers.size,0);
 await assert.rejects(loaderFixture({}).load([]),/unavailable across bounded fallback dates/);
 assert.ok(instrument.includes("satelliteLemma?.state==='UNAVAILABLE'&&satelliteLemma.error"),'R787.1 diagnostic must be gated to unavailable state with an error');
+assert.ok(instrument.includes('<details className="r787-anchor-diagnostics">'),'R787.1 diagnostic must have a scoped layout identity');
+assert.ok(css.includes('.sar-r280{display:grid;grid-template-columns:minmax(0,1fr);'),'R787.1 root grid must constrain its single column to available width');
+for(const selector of ['.sar-r280>.r787-anchor-diagnostics{','.sar-r280>.r787-anchor-diagnostics>summary{','.sar-r280>.r787-anchor-diagnostics>p{']){
+ const declaration=css.slice(css.indexOf(selector)+selector.length).split('}')[0];
+ assert.ok(css.includes(selector)&&declaration.includes('max-width:100%')&&declaration.includes('min-width:0')&&declaration.includes('white-space:normal')&&declaration.includes('overflow-wrap:anywhere'),'R787.1 diagnostic must wrap within instrument: '+selector);
+ assert.ok(!/overflow\s*:\s*hidden|text-overflow\s*:\s*ellipsis/.test(declaration),'R787.1 diagnostic cannot conceal clipped reasons');
+}
 assert.ok(instrument.includes('<summary>Satellite imagery unavailable · View attempted dates</summary>'),'R787.1 must expose a native interactive disclosure');
 assert.ok(instrument.includes('<p>{satelliteLemma.error}</p>'),'R787.1 must render actual returned diagnostic, not an invented status');
 console.log('R787.1 SYNTHETIC LOADER PASS · concurrent dates, timeout cancellation, ordered reasons, newest material recovery, empty refusal, native disclosure contract');
