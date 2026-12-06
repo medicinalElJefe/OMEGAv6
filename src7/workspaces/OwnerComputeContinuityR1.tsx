@@ -15,8 +15,16 @@ export default function OwnerComputeContinuityR1(){
   const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
   setDraft(makeOwnerTensorRequest(JSON.parse(input),id));setMessage('Request prepared only. Nothing submitted or executed.');
  }catch(e){setDraft('');setMessage(String(e))}};
+ const copyRequest=async()=>{
+  try{
+   await navigator.clipboard.writeText(draft);
+   setMessage('Prepared request copied.');
+  }catch{
+   setMessage('Clipboard unavailable. Use Download prepared request to save the same bytes.');
+  }
+ };
  const importPacket=async(file:File)=>{
-  const run=++generation.current;setBusy(true);setProof(null);setParentPacket('');setSuccessor('');setClosure('');setMessage('');
+  const run=++generation.current;setDraft('');setBusy(true);setProof(null);setParentPacket('');setSuccessor('');setClosure('');setMessage('');
   try{
    if(file.size>OWNER_COMPUTE_MAX_BYTES)throw Error('Portable evidence file exceeds limit');
    const bytes=await file.arrayBuffer();
@@ -26,7 +34,7 @@ export default function OwnerComputeContinuityR1(){
   }catch(e){if(run===generation.current)setMessage(String(e))}
   finally{if(run===generation.current)setBusy(false)}
  };
- const prepareSuccessor=async()=>{setBusy(true);setSuccessor('');setClosure('');try{if(input.length>16000)throw Error('Input exceeds limit');const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');const plan=await prepareOwnerSuccessor(parentPacket,JSON.parse(input),id);setSuccessor(plan);setDraft(JSON.parse(plan).requestText);setMessage('Parent evidence and independent prediction bound. Not dispatched.')}catch(e){setMessage(String(e))}finally{setBusy(false)}};
+ const prepareSuccessor=async()=>{setDraft('');setBusy(true);setSuccessor('');setClosure('');try{if(input.length>16000)throw Error('Input exceeds limit');const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');const plan=await prepareOwnerSuccessor(parentPacket,JSON.parse(input),id);setSuccessor(plan);setDraft(JSON.parse(plan).requestText);setMessage('Parent evidence and independent prediction bound. Not dispatched.')}catch(e){setMessage(String(e))}finally{setBusy(false)}};
  const closeSuccessor=async(file:File)=>{setBusy(true);setClosure('');try{if(file.size>OWNER_COMPUTE_MAX_BYTES)throw Error('Portable evidence file exceeds limit');const result=await closeOwnerSuccessor(successor,new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()));setClosure(result.state);setMessage('Successor matches its predicted state and exact request. Origin remains unauthenticated.')}catch(e){setMessage(String(e))}finally{setBusy(false)}};
  const adjust=()=>{if(!proof)return;setInput(JSON.stringify(proof.input,null,2));setDraft('');setSuccessor('');setClosure('');setMessage('Verified input copied into editable draft. Original evidence unchanged.')};
  return <section aria-label="Portable owner computation" data-owner-compute-r1="INDEPENDENT_R902_REPLAY" style={{border:'1px solid #60758c',borderRadius:12,padding:12,marginBottom:14,minWidth:0,overflowWrap:'anywhere'}}>
@@ -35,7 +43,7 @@ export default function OwnerComputeContinuityR1(){
   <div style={{display:'flex',gap:8,flexWrap:'wrap',margin:'10px 0'}}>
    <button type="button" disabled={busy} onClick={()=>{setSuccessor('');setClosure('');prepare()}}>Prepare new request</button>
    <button type="button" disabled={!draft} onClick={()=>download(draft,'omega-owner-request.json')}>Download prepared request</button>
-   {draft&&<button type="button" onClick={()=>void navigator.clipboard.writeText(draft).then(()=>setMessage('Prepared request copied. Nothing submitted.')).catch(()=>setMessage('Clipboard unavailable; download the request instead.'))}>Copy request</button>}
+   {draft&&<button type="button" onClick={()=>void copyRequest()}>Copy request</button>}
   </div>
   {draft&&<details><summary>Exact request bytes</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{draft}</pre></details>}
   <p>Use the existing private owner transport to submit one request after the preceding return is verified. This workspace does not possess or request your GitHub or Hub credentials.</p>
