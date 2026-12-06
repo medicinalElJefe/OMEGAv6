@@ -14,16 +14,18 @@ export const LENS_FIELDS_R791={
  SCAR_UNCERTAINTY:['Optical residual burden','relative uncertainty index'],
  PROOF:['Computed optical support index','relative support, not admission proof']
 };
-export function arrayCoverageR791(values,width,height){
+/** @param {ArrayLike<number>|undefined} values @param {number} width @param {number} height @param {ArrayLike<number>} [mask] */
+export function arrayCoverageR791(values,width,height,mask){
  const expected=width*height;
  const dimensions=Number.isSafeInteger(width)&&Number.isSafeInteger(height)&&width>0&&height>0&&Number.isSafeInteger(expected);
- const shape=dimensions&&!!values&&values.length===expected;
- let actual=0,nonfinite=0,min=Infinity,max=-Infinity;
+ const shape=dimensions&&!!values&&values.length===expected&&(!mask||mask.length===expected);
+ let actual=0,masked=0,nonfinite=0,min=Infinity,max=-Infinity;
  if(shape)for(let i=0;i<expected;i++){
+  if(mask&&mask[i]!==1){masked++;continue}
   const v=values[i];if(!Number.isFinite(v)){nonfinite++;continue}
   actual++;min=Math.min(min,v);max=Math.max(max,v);
  }
- return{expected:dimensions?expected:0,actual,masked:0,nonfinite,shape,bound:actual>0,complete:shape&&actual===expected,range:actual?[min,max]:null};
+ return{expected:dimensions?expected:0,actual,masked,nonfinite,shape,bound:actual>0,complete:shape&&actual===expected,range:actual?[min,max]:null};
 }
 const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
 const ramp=(stops,t)=>{const u=t*(stops.length-1),i=Math.min(stops.length-2,Math.floor(u));return mix(stops[i],stops[i+1],u-i)};
@@ -43,12 +45,14 @@ export function lensRgbR791(view,value,proxy=false){
  if(view==='PROOF')return ramp([[27,35,43],[36,128,117],[221,239,198]],t);
  const q=Math.round(t*255);return [q,q,q];
 }
+/** @param {string} view @param {number} width @param {number} height @param {(i:number)=>number|null|undefined} read @param {{proxy?:boolean,sourceRgb?:Uint8ClampedArray}} [options] */
 export function lensImageR791(view,width,height,read,{proxy=false,sourceRgb}={}){
  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>262144)throw Error('LENS_RENDER_SIZE_HELD');
  const n=width*height,rgba=new Uint8ClampedArray(n*4);let actual=0;
  for(let i=0;i<n;i++){
   const value=read(i);
   if(!Number.isFinite(value))continue;
+  if(view==='SOURCE'&&sourceRgb?.length===n*4&&sourceRgb[i*4+3]<26)continue;
   const rgb=view==='SOURCE'&&sourceRgb?.length===n*4?Array.from(sourceRgb.subarray(i*4,i*4+3)):lensRgbR791(view,value,proxy);
   if(!rgb)continue;
   rgba.set([...rgb,255],i*4);actual++;
