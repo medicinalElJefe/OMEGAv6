@@ -341,6 +341,29 @@ try{
     const dates=lens==='SOURCE'?selectedProof.current:selectedProof.current+' / '+selectedProof.previous;
     if(selectedProof.evidence!==expectedClass||selectedProof.meaning!==LENS_FIELDS_R791[lens][0]||JSON.stringify(actualStops)!==JSON.stringify(expectedStops)||!selectedProof.samePixels||selectedProof.valid!==selectedProof.actual||selectedProof.positions!==selectedProof.expected||!selectedProof.sensor||!selectedProof.current||!selectedProof.previous||![expectedClass,selectedProof.actual+'/'+selectedProof.expected+' valid samples',selectedProof.sensor,dates].every(x=>selectedProof.status.includes(x)))throw new Error(`${label}: R791.1 optical pixels/legend/coverage/provenance mismatch ${JSON.stringify(selectedProof)}`);
    }else if(selectedProof.evidence!=='BOUND FIELD')throw new Error(`${label}: R791.1 native field must not claim optical guide evidence`);
+   if(LENS_IDS[i]==='TIME_STACK'){
+    const panel=sarInstrument.locator('.r792-temporal');
+    if(selectedProof.optical){
+     await panel.locator('[data-r792-frame="CHANGE"] canvas[data-painted="true"]').waitFor({state:'visible',timeout:10000});
+     const capture=()=>sarInstrument.evaluate(el=>{
+      const panel=el.querySelector('.r792-temporal'),main=el.querySelector('.r791-main-pixels canvas[data-painted="true"]');
+      const frames=[...panel.querySelectorAll('figure[data-r792-frame]')].map(f=>{const c=f.querySelector('canvas[data-painted="true"]'),r=f.getBoundingClientRect(),p=c?.getContext('2d').getImageData(0,0,c.width,c.height).data||[];let valid=0;for(let i=3;i<p.length;i+=4)if(p[i]===255)valid++;return{key:f.getAttribute('data-r792-frame'),caption:f.textContent,valid,declared:Number(c?.dataset.r791RenderedValid),positions:(c?.width||0)*(c?.height||0),visible:r.width>0&&r.height>0}});
+      const change=panel.querySelector('[data-r792-frame="CHANGE"] canvas'),a=main?.getContext('2d').getImageData(0,0,main.width,main.height).data,b=change?.getContext('2d').getImageData(0,0,change.width,change.height).data;
+      return{state:panel.getAttribute('data-r792-state'),source:panel.getAttribute('data-r792-source'),hash:panel.getAttribute('data-r792-evidence-hash'),observations:panel.getAttribute('data-r792-observations'),mode:panel.querySelector('.r792-frames')?.getAttribute('data-r792-mode'),frames,changeMatches:Boolean(a&&b&&a.length===b.length&&a.every((v,i)=>v===b[i]))};
+     });
+     const initial=await capture();
+     if(initial.state!=='READY'||initial.observations!=='2'||initial.source!==selectedProof.sensor||!initial.hash||initial.mode!=='PAIR'||initial.frames.length!==3||!initial.changeMatches||!initial.frames.every(f=>f.visible&&f.valid===f.declared&&f.valid>0&&f.positions===selectedProof.expected)||!initial.frames.find(f=>f.key==='EARLIER')?.caption.includes(selectedProof.previous)||!initial.frames.find(f=>f.key==='LATER')?.caption.includes(selectedProof.current))throw new Error(`${label}: R792 returned temporal comparison mismatch ${JSON.stringify(initial)}`);
+     for(const key of ['EARLIER','LATER','CHANGE']){
+      const button=panel.getByRole('button',{name:key,exact:true});await button.click();
+      const actual=await capture();
+      if(await button.getAttribute('aria-pressed')!=='true'||actual.mode!==key||actual.frames.length!==1||actual.frames[0].key!==key||actual.frames[0].valid!==initial.frames.find(f=>f.key===key).valid||(key==='CHANGE'&&!actual.changeMatches))throw new Error(`${label}: R792 ${key} selection mismatch ${JSON.stringify(actual)}`);
+      await contained(page,`${label} R792 ${key}`);
+     }
+     await panel.getByRole('button',{name:'COMPARE ALL',exact:true}).click();
+     const restored=await capture();
+     if(restored.mode!=='PAIR'||restored.frames.length!==3||!restored.changeMatches||restored.hash!==initial.hash)throw new Error(`${label}: R792 restore failed`);
+    }else if(await panel.getAttribute('data-r792-state')!=='NATIVE_SINGLE_FIELD')throw new Error(`${label}: R792 native field cannot invent observed temporal frames`);
+   }
    await contained(page,`${label} SAR lens ${i+1}`);
   }
   if(names.size!==12)throw new Error(`${label}: duplicate lens identities`);
