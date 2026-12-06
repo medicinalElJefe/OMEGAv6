@@ -46,6 +46,27 @@ try{
    await page.waitForFunction(()=>{const el=document.querySelector('.sar-r285-live .sar-r280');if(!el)return false;const head=el.querySelector('.r280-screen-head b')?.textContent||'',lemma=el.querySelector('.r3565-lemma-canvas[data-truth-class="DERIVED_TRIANGULATED"]'),native=head.includes('BOUND MEASUREMENT FIELD')?el.querySelector('.r280-canvas'):null;return Boolean(lemma||native)},null,{timeout:45000});
   }catch(error){
    const diag=await page.evaluate(()=>{const el=document.querySelector('.sar-r285-live .sar-r280');return{mounted:!!el,lemmaState:el?.getAttribute('data-r787-lemma-state')||'NOT_MOUNTED',lemmaError:el?.getAttribute('data-r787-lemma-error')||'',evidenceBound:el?.getAttribute('data-r787-evidence-bound')||'unknown',currentAnchor:el?.getAttribute('data-r787-current-anchor')||'',previousAnchor:el?.getAttribute('data-r787-previous-anchor')||'',stage:el?.getAttribute('data-source-stage')||'',head:el?.querySelector('.r280-screen-head b')?.textContent||'',lensCount:el?.querySelectorAll('.r284-lens-card').length||0}}).catch(e=>({probeError:String(e)}));
+   // A hidden ancestor can clip a wide grid child while document overflow is zero.
+   // Capture real element geometry as an additional diagnostic; live admission still fails.
+   let disclosure={state:'NOT_PRESENT'};
+   try{
+    const summary=sarInstrument.locator('.r787-anchor-diagnostics>summary');
+    if(await summary.count()){
+     await summary.focus();
+     const details=sarInstrument.locator('.r787-anchor-diagnostics');
+     if(!(await details.evaluate(el=>el.open)))await summary.press('Enter');
+     disclosure=await details.evaluate(el=>{
+      const root=el.closest('.sar-r280'),rr=root.getBoundingClientRect(),dr=el.getBoundingClientRect();
+      const children=[...el.querySelectorAll(':scope > summary,:scope > p')].map(child=>{
+       const r=child.getBoundingClientRect();
+       return {tag:child.tagName,left:r.left,right:r.right,width:r.width,scrollWidth:child.scrollWidth,clientWidth:child.clientWidth};
+      });
+      const fits=dr.left>=rr.left-1&&dr.right<=rr.right+1&&el.scrollWidth<=el.clientWidth+1&&children.every(c=>c.left>=rr.left-1&&c.right<=rr.right+1&&c.scrollWidth<=c.clientWidth+1);
+      return {state:fits&&el.open?'OPEN_FITS':'CLIPPED_OR_CLOSED',open:el.open,instrumentWidth:rr.width,disclosureWidth:dr.width,children};
+     });
+    }
+   }catch(probeError){disclosure={state:'PROBE_FAILED',error:String(probeError)}}
+   console.log(name+' R787.1 live failure disclosure '+JSON.stringify(disclosure));
    throw new Error(name+': R284 material source-bound SAR unavailable after 45s: '+JSON.stringify(diag)+'; Playwright '+String(error));
   }
   await page.waitForFunction(()=>{const cards=[...document.querySelectorAll('.r284-lens-card')];return cards.length===12&&cards.every(card=>card.querySelector('.r3565-mini-lemma,.r284-mini-grid'))},null,{timeout:45000});
