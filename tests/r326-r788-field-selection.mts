@@ -16,3 +16,13 @@ for(const [view,key] of [['SCAR_UNCERTAINTY','scarBurden'],['PROOF','proofCovera
 assert.equal(rasterCoverageR283({...base,uncertainty:[.1,.3],scarBurden:[.2,.8]},'SCAR_UNCERTAINTY').field,'uncertainty');
 assert.equal(rasterCoverageR283({...base,quality:[.1,.3],proofCoverage:[.2,.8]},'PROOF').field,'quality');
 console.log('R326/R336/R788 field identity, precedence, mask and missingness behavioral regression PASS');
+
+const allFields={...base,validMask:[1,0],phaseRad:[0,1],interferogramPhaseRad:[.5,1],correctedInterferometricPhaseRad:[1.5,2],coherence:[.3,.9],losDisplacementM:[.01,.02],elevationM:[1,2],polarimetricPower:[1,2],multiBandRelative:[.1,.2],timeStackRelative:[.1,.2],uncertainty:[.2,.8],quality:[.1,.9]};
+for(const view of ['SOURCE','AMPLITUDE','PHASE','INTERFEROGRAM','COHERENCE','DEFORMATION','ELEVATION','POLARIMETRY','MULTI_BAND','TIME_STACK','SCAR_UNCERTAINTY','PROOF']){
+ const p=prepareSarRasterDisplayR788(allFields)!;assert.equal(rasterCoverageR283(p,view).actual,1);assert.equal(rasterVisualValueR283(p,view,1,0),null);
+ const invalid={...allFields,validMask:[1]};assert.equal(rasterCoverageR283(invalid,view).bound,false);assert.equal(rasterVisualValueR283(invalid,view,0,0),null);
+}
+const phase=(v:number)=>((v+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)/(2*Math.PI);
+const corrected=select(allFields,'INTERFEROGRAM','correctedInterferometricPhaseRad');assert.equal(rasterVisualValueR283(corrected,'INTERFEROGRAM',0,0),phase(1.5));
+const raw={...allFields};delete (raw as Partial<typeof raw>).correctedInterferometricPhaseRad;assert.equal(rasterVisualValueR283(select(raw,'INTERFEROGRAM','interferogramPhaseRad'),'INTERFEROGRAM',0,0),phase(.5));
+delete (raw as Partial<typeof raw>).interferogramPhaseRad;assert.equal(rasterCoverageR283(raw,'INTERFEROGRAM').bound,false);assert.equal(rasterVisualValueR283(raw,'INTERFEROGRAM',0,0),null);
