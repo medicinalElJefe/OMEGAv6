@@ -47,7 +47,7 @@ assert.ok(r787Browser.includes('return Boolean(lemma||native)},null,{timeout:450
 
 for(const token of ["sourceLayer='MODIS_Terra_CorrectedReflectance_TrueColor'","Promise.allSettled([loadFirstImage(current),loadFirstImage(previous)])","currentResult.status!=='fulfilled'||previousResult.status!=='fulfilled'","src:row.src+'&layer='+sourceLayer","sourceLayer,evidenceBound:Boolean(evidenceHash)","'NASA GIBS '+sourceLayer"])
  assert.ok(lemma.includes(token),'R788 exact paired real NASA sensor fallback/provenance missing '+token);
-assert.ok(lemma.includes('catch(secondaryError){throw new Error('),'R788 fail-closed when every NASA sensor is non-material');
+assert.ok(lemma.includes("catch(noaaError){throw new Error('NASA GIBS SNPP '+String(primaryError)+'; MODIS Terra '+String(secondaryError)+'; '+String(noaaError))}"),'R788/R790.1 fail-closed with all four NASA sensor failures preserved');
 assert.ok(lemma.includes('try{[aAnchor,bAnchor]=await paired(currentCandidates,previousCandidates)}'),'R788 must prefer existing NASA VIIRS source before switching sensor');
 assert.ok(!lemma.includes('Math.random()'),'R788 must not substitute artificial observed satellite samples');
 
@@ -112,6 +112,37 @@ assert.ok(lemma.includes('try{const recovered=await loadNoaaPairR790(currentCand
 assert.ok(lemma.includes("catch(noaaError){throw new Error('NASA GIBS SNPP '"));
 for(const layer of layers)assert.ok(r787Browser.includes(layer),'exact source identity must be admitted in live proof');
 console.log('R790.1 PAIR PASS · deterministic complete NOAA pair selection, both source refusals, date/identity conservation');
+
+// R790.1: execute the actual four-source orchestration, not merely its final catch marker.
+const pairStart=lemma.indexOf('   let aAnchor:'),pairEnd=lemma.indexOf('   const aPix=',pairStart);
+assert.ok(pairStart>=0&&pairEnd>pairStart);
+const orchestration=ts.transpileModule('async function recover(currentCandidates:any[],previousCandidates:any[],alive:boolean){'+lemma.slice(pairStart,pairEnd)+'\nreturn {aAnchor,bAnchor,sourceLayer};}',{compilerOptions:{target:ts.ScriptTarget.ES2022},reportDiagnostics:true});
+assert.equal(orchestration.diagnostics?.filter(d=>d.category===ts.DiagnosticCategory.Error).length||0,0);
+const allLayers=['VIIRS_SNPP_CorrectedReflectance_TrueColor','MODIS_Terra_CorrectedReflectance_TrueColor',...layers];
+function wholePairFixture(available){
+ const calls=[];
+ const recover=new Function('loadFirstImage','loadNoaaPairR790',orchestration.outputText+'\nreturn recover;')(async rows=>{
+  const layer=rows[0].src.split('&layer=')[1]||allLayers[0],date=rows[0].date;
+  calls.push({layer,date});
+  if(!available.has(layer+'|'+date))throw Error('unavailable '+layer+' '+date);
+  return rows[0];
+ },noaa);
+ return {calls,recover};
+}
+const bothDates=layer=>[layer+'|'+current[0].date,layer+'|'+previous[0].date];
+for(const layer of allLayers){
+ const f=wholePairFixture(new Set(bothDates(layer))),result=await f.recover(current,previous,true);
+ assert.equal(result.sourceLayer,layer);
+ assert.equal(result.aAnchor.date,current[0].date);assert.equal(result.bAnchor.date,previous[0].date);
+ assert.equal(f.calls.length,layer===allLayers[0]?2:layer===allLayers[1]?4:8);
+}
+const crossSensor=wholePairFixture(new Set([layers[0]+'|'+current[0].date,layers[1]+'|'+previous[0].date]));
+await assert.rejects(crossSensor.recover(current,previous,true),error=>['NASA GIBS SNPP','MODIS Terra',...layers].every(layer=>error.message.includes(layer)));
+assert.equal(crossSensor.calls.length,8,'all four incomplete pairs must be refused');
+const stalePair=wholePairFixture(new Set());
+assert.equal(await stalePair.recover(current,previous,false),undefined);
+assert.equal(stalePair.calls.length,2,'stale generation must not launch additional fallbacks');
+console.log('R790.1 FULL ORCHESTRATION PASS · four source preferences · date retention · cross-sensor refusal · stale fallback suppression');
 
 const mixed=loaderFixture({first:'timeout',second:'uniform',third:'unavailable'});
 const mixedResult=mixed.load(sources);
