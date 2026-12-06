@@ -54,6 +54,24 @@ export async function dispatchProjectSynthesis(expected:{id:string;address:numbe
  if(r?.run?.id!==next.id||r?.run?.state!=='VERIFIED'||r?.result?.executorId!=='WORKERS_AI')throw Error('Cloud return not verified. Inspect exact durable run.');
  return verifySaiCloudReturn(next.id,expected);
 }
+// A single read-only completion path for both immediate execution and later
+// recovery. No client-side result or dispatch response can replace durable replay.
+export async function inspectSaiCloudCompletion(id:string,expected?:Snapshot){
+ const {run,next,receipt}=await readSaiCloudRun(id);
+ if(expected&&(next.id!==expected.id||next.kind!==expected.kind||next.address!==expected.address||next.query!==expected.query||next.sourceSha256!==expected.sourceSha256))throw Error('Durable source intent changed.');
+ if(next.state!=='VERIFIED')return {next,stored:null,transfer:''};
+ const v=await executionResultR147(id),stored=v?.result,executor=next.kind==='SYNTHESIS'?'WORKERS_AI':'LOCAL_RUNTIME';
+ if(v?.runId!==id||v?.state!=='VERIFIED'||stored?.runId!==id||stored?.executorId!==executor||!HEX.test(stored?.resultFingerprint||'')||stored?.canonicalMutation!==false)throw Error('Persisted return did not match SAI run.');
+ if(run.events?.at(-1)?.evidence?.resultFingerprint!==stored.resultFingerprint)throw Error('Result fingerprint differs from verification event.');
+ const {resultFingerprint,...body}=stored;
+ if(await inspectionSHA(body)!==resultFingerprint)throw Error('Persisted result content hash mismatch.');
+ let transfer='';
+ if(next.kind==='TRAIN_REGIONAL'){
+  await verifyRegionalReturnR997(next.packet,stored);
+  transfer=await encodeRegionalTransferR997(next.packet,stored,run,receipt);
+ }
+ return {next,stored,transfer};
+}
 export default function SaiCloudExecution({record,query,onNavigate}:{record:any;query:string;onNavigate?:(route:string)=>void}){
  const [snapshot,setSnapshot]=useState<Snapshot|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState('No cloud run selected.'),[result,setResult]=useState<any>(null),[runId,setRunId]=useState(''),[transfer,setTransfer]=useState('');
  const lock=useRef(false);
@@ -70,17 +88,15 @@ export default function SaiCloudExecution({record,query,onNavigate}:{record:any;
   if(next.state!=='AUTHORIZED'||next.address!==record.address||next.kind!==kind)throw Error('No exact authorized source run returned.');
   setSnapshot(next);setRunId(next.id);setMessage('Server source packet bound; authorized, not dispatched. Review before execution.');
  });
+ const observeCompletion=async(id:string,expected?:Snapshot)=>{
+  setResult(null);setTransfer('');
+  const completed=await inspectSaiCloudCompletion(id,expected);
+  setSnapshot(completed.next);
+  setResult(completed.stored);setTransfer(completed.transfer);
+  setMessage(completed.stored?'Persisted execution return and source-bound R146 replay agree. Not empirical or Canon proof.':'Observed durable state: '+completed.next.state+'. No new dispatch performed.');
+ };
  const inspect=()=>void act(async()=>{
-  const id=runId.trim(),{run,next,receipt}=await readSaiCloudRun(id);setResult(null);setTransfer('');setSnapshot(next);
-  if(next.state==='VERIFIED'){
-   const v=await executionResultR147(id),stored=v?.result,executor=next.kind==='SYNTHESIS'?'WORKERS_AI':'LOCAL_RUNTIME';
-   if(v?.runId!==id||v?.state!=='VERIFIED'||stored?.runId!==id||stored?.executorId!==executor||!HEX.test(stored?.resultFingerprint||'')||stored?.canonicalMutation!==false)throw Error('Persisted return did not match SAI run.');
-   const terminal=run.events?.at(-1);
-   if(terminal?.evidence?.resultFingerprint!==stored.resultFingerprint)throw Error('Result fingerprint differs from verification event.');
-   const {resultFingerprint,...body}=stored;if(await inspectionSHA(body)!==resultFingerprint)throw Error('Persisted result content hash mismatch.');
-   if(next.kind==='TRAIN_REGIONAL'){await verifyRegionalReturnR997(next.packet,stored);setTransfer(await encodeRegionalTransferR997(next.packet,stored,run,receipt));}
-   setResult(stored);setMessage('Persisted execution return and source-bound R146 replay agree. Not empirical or Canon proof.');
-  }else setMessage('Observed durable state: '+next.state+'. No new dispatch performed.');
+  await observeCompletion(runId.trim());
  });
  const execute=()=>void act(async()=>{
   if(!snapshot||snapshot.state!=='AUTHORIZED'||snapshot.address!==record.address||(snapshot.kind==='SYNTHESIS'&&snapshot.query!==query.trim()))throw Error('Current address or query differs from authorized request.');
@@ -90,10 +106,11 @@ export default function SaiCloudExecution({record,query,onNavigate}:{record:any;
   setMessage('Dispatching authorized '+next.kind+'…');setSnapshot({...next,state:'DISPATCH_REQUESTED'});
   const r=await dispatchExecutionRunR147(next.id,{executorId:executor,sourceSha256:next.sourceSha256});
   if(r?.run?.id!==next.id||r?.run?.state!=='VERIFIED'||r?.result?.executorId!==executor)throw Error('Cloud return not verified; inspect the durable run.');
-  setMessage('Cloud return received. Inspect saved result and replay to verify.');setSnapshot({...next,state:'RETURN_INSPECTION_REQUIRED'});
+  setSnapshot({...next,state:'RETURN_INSPECTION_REQUIRED'});setMessage('Cloud return received; independently reading persisted proof and preparing offline transfer…');
+  await observeCompletion(next.id,next);
  });
  const downloadTransfer=()=>{if(!transfer)return;const u=URL.createObjectURL(new Blob([transfer],{type:'application/json'}));try{const a=document.createElement('a');a.href=u;a.download='omega-sai-regional-transfer-'+snapshot?.id+'.json';a.click()}finally{setTimeout(()=>URL.revokeObjectURL(u),1000)}};
- const download=()=>{if(!result)return;const blob=new Blob([JSON.stringify(result,null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='omega-sai-cloud-'+runId+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+ const download=()=>{if(!result)return;const blob=new Blob([JSON.stringify(result,null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='omega-sai-cloud-'+snapshot?.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
  return <section aria-label='SAI cloud execution' data-sai-cloud-execution='R146_R147' style={{border:'1px solid #527286',padding:12,borderRadius:10,margin:'12px 0',minWidth:0,overflowWrap:'anywhere'}}>
  <h3>SAI · Cloud execution and supervised learning</h3><p>The Worker reconstructs source evidence from its packaged 20,736-address field. Query synthesis uses actual region witnesses and source-backed modes. Regional training runs the recovered R995 optimizer against the source-derived scar channel (not empirical data or foundation weights).</p>
  <button type='button' disabled={busy||!query.trim()||query.trim().length>1200} onClick={()=>prepare('SYNTHESIS')}>Authorize cloud synthesis</button> <button type='button' disabled={busy} onClick={()=>prepare('TRAIN_REGIONAL')}>Authorize regional learning</button> <button type='button' disabled={busy||snapshot?.state!=='AUTHORIZED'} onClick={execute}>Execute authorized operation</button>
