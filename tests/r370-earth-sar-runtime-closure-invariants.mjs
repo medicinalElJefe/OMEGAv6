@@ -12,7 +12,23 @@ for(const token of ['Search SAR location','Use my location','Tucson Arizona','wa
 assert.ok(browser.includes(".r3565-mini-lemma,.r284-mini-grid"),'R391 R370 must accept only materially populated derived/native lens previews');
 for(const token of ['data-target-lat','data-target-lon','targetBound','field&&field===lemma'])assert.ok(browser.includes(token),`R398 R370 exact-target transition proof missing ${token}`);
 assert.ok(browser.includes('count<4096')&&browser.includes('unique<8'),'R391 R370 must retain material-render acceptance for either truth state');
-for(const proof of [browser,earthLive,totalLive]){assert.ok(!proof.includes('cells.slice(0,1500)'),'R433 material-render proof must not use a row-major prefix as a proxy for the whole analytical field');assert.ok(proof.includes('Math.round(i*(cells.length-1)/Math.max(1,Math.min(1500,cells.length)-1))'),'R433 material-render proof must sample evenly across the complete analytical field extent')}
+for(const proof of [browser,earthLive,totalLive]){
+ assert.ok(!proof.includes('cells.slice(0,1500)'),'R433 material-render proof must not use a row-major prefix as a proxy for the whole analytical field');
+ assert.ok(proof.includes("canvas[data-painted=\"true\"]")&&proof.includes("getImageData(0,0,bitmap.width,bitmap.height)"),'R791 requires actual painted RGBA from the entire canvas');
+ const start=proof.indexOf('pixelStats=(()=>{'),end=proof.indexOf('})()',start);
+ assert.ok(start>=0&&end>start,'R791 full pixel census missing');
+ const census=new Function('pixels','return '+proof.slice(start+'pixelStats='.length,end+4));
+ const pixels=new Uint8ClampedArray(65536*4);
+ // Only the final 4096 pixels carry valid samples. A prefix or alpha-blind
+ // implementation must fail, while the complete census preserves all eight colors.
+ for(let i=0;i<65536;i++)pixels.set([i%8,17,31,i>=61440?255:0],i*4);
+ assert.deepEqual(census(pixels),{count:4096,unique:8});
+ pixels[65535*4+3]=0;
+ assert.deepEqual(census(pixels),{count:4095,unique:8});
+ assert.deepEqual(census(new Uint8ClampedArray(4096*4)),{count:0,unique:0});
+ assert.deepEqual(census(new Uint8ClampedArray()),{count:0,unique:0});
+ assert.ok(proof.includes('count<4096')&&proof.includes('unique<8'),'R791 cannot lower the inherited material-render thresholds');
+}
 for(const token of ['paddingLeft','paddingRight','contentWidth','rect.width<centerMetrics.contentWidth-2','rect.width>centerMetrics.rect.width+2'])assert.ok(browser.includes(token),`R393 R370 responsive content-box proof missing ${token}`);
 assert.ok(!browser.includes('rect.width<centerRect.width-2'),'R393 R370 must not compare a child border box to the padded parent border box');
 assert.ok(browser.includes("document.querySelectorAll('.r309-sar-assets[open]').length>0")&&browser.includes("document.querySelectorAll('.r309-sar-assets[open]').length===0"),'R394 R370 evidence disclosure must wait for real open and close DOM state');
@@ -36,7 +52,7 @@ assert.ok(!earthLive.includes('return Boolean(lemma||native)},{timeout:45000})')
  'R284 source-bound SAR state must not silently use the default 30s timeout');
 assert.ok(browser.includes('&&targetBound},null,{timeout});'),
  'R370 exact-target source-bound wait must retain original address proof and actual timeout');
-assert.ok(totalLive.includes('&&Boolean(lemma||native)},null,{timeout});'),
+assert.ok(totalLive.includes("&&Boolean((lemma||native)?.querySelector('canvas[data-painted=\"true\"]'))},null,{timeout});"),
  'R372 full Earth analytical wait must retain source truth and actual timeout');
 
 console.log('R394/R393/R391/R370 EARTH/SAR RUNTIME CLOSURE PASS · transition-safe evidence disclosure · resilient temporal anchors · derived-to-native transition-safe live proofs · twelve materially populated lenses · computed parent content-box responsive geometry · independent R237 observation · no authority widening');
