@@ -1,6 +1,6 @@
 import {validateFusionR1075} from '../sourceModeMissionR1075.mjs';
 import {inspectionSHA,stableInspectionJSON} from './saiHostInspectionR209.js';
-import {validateDatasetR995,verifyUserTrainingR995,evaluateUserTrainingR995} from '../saiRelationalLearningR992.mjs';
+import {validateDatasetR995,verifyUserTrainingR995,evaluateUserTrainingR995,projectedRegionR998,verifyRegionalModelR998} from '../saiRelationalLearningR992.mjs';
 const HEX=/^[a-f0-9]{64}$/;
 const ROOT='https://omega-assets.internal/omega-sai-source/';
 const validAddress=x=>Number.isSafeInteger(x)&&x>=0&&x<20736;
@@ -111,3 +111,19 @@ export async function decodeRegionalTransferR997(text){
  return {...verified,headSha256:body.headSha256,originAuthenticated:false,transferText:text};
 }
 
+
+// R1355: admit a replayed cloud regional computation to the local model bank
+// only if all source rows and the independent local optimizer agree. Source
+// labels differ by transport; exact numeric rows, weights and evaluation must
+// agree. This never authenticates the cloud origin or mutates CanonState.
+export async function replayCloudRegionIntoBankR1355(text,read){
+ const verified=await decodeRegionalTransferR997(text);
+ const cloudRows=verified.session.dataset.rows;
+ const region=Math.floor(cloudRows[0].address/144);
+ const local=projectedRegionR998(read,region);
+ if(stableInspectionJSON(local.rows)!==stableInspectionJSON(cloudRows))
+  throw Error('R1355 local and cloud projected source rows differ');
+ const replayed=verifyRegionalModelR998(local,{region,weights:verified.session.bestWeights,bestEpoch:verified.session.bestEpoch,partitions:verified.evaluation.partitions});
+ const model={region,weights:replayed.weights,bestEpoch:replayed.bestEpoch,partitions:replayed.partitions,sourceSha256:await inspectionSHA(local)};
+ return {model,runId:verified.runId,resultFingerprint:verified.resultFingerprint,originAuthenticated:false,canonicalMutation:false};
+}
