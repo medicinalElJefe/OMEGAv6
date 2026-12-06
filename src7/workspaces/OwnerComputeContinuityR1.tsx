@@ -1,0 +1,56 @@
+import {useRef,useState} from 'react';
+import {makeOwnerTensorRequest,verifyOwnerComputePacket,OWNER_COMPUTE_MAX_BYTES} from '../../src/execution/ownerComputePacketR1.mjs';
+
+const initial=JSON.stringify({seeds:[{cell:37,lane:73,mass:4096}],steps:4,cell_axis:0,lane_axis:1},null,2);
+function download(text:string,name:string){
+ const url=URL.createObjectURL(new Blob([text],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+export default function OwnerComputeContinuityR1(){
+ const [input,setInput]=useState(initial),[draft,setDraft]=useState(''),[message,setMessage]=useState(''),[proof,setProof]=useState<any>(null),[busy,setBusy]=useState(false);
+ const generation=useRef(0);
+ const prepare=()=>{try{
+  if(input.length>16000)throw Error('Input exceeds limit');
+  const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+  setDraft(makeOwnerTensorRequest(JSON.parse(input),id));setMessage('Request prepared only. Nothing submitted or executed.');
+ }catch(e){setDraft('');setMessage(String(e))}};
+ const importPacket=async(file:File)=>{
+  const run=++generation.current;setBusy(true);setProof(null);setMessage('');
+  try{
+   if(file.size>OWNER_COMPUTE_MAX_BYTES)throw Error('Portable evidence file exceeds limit');
+   const bytes=await file.arrayBuffer();
+   const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+   const next=await verifyOwnerComputePacket(text);
+   if(run===generation.current){setProof(next);setMessage('Independent full-state replay matched. Offline origin is not authenticated.')}
+  }catch(e){if(run===generation.current)setMessage(String(e))}
+  finally{if(run===generation.current)setBusy(false)}
+ };
+ const adjust=()=>{if(!proof)return;setInput(JSON.stringify(proof.input,null,2));setDraft('');setMessage('Verified input copied into editable draft. Original evidence unchanged.')};
+ return <section aria-label="Portable owner computation" data-owner-compute-r1="INDEPENDENT_R902_REPLAY" style={{border:'1px solid #60758c',borderRadius:12,padding:12,marginBottom:14,minWidth:0,overflowWrap:'anywhere'}}>
+  <header><h3>Owner compute · desktop and mobile continuity</h3><p>Prepare bounded R902 requests, or independently verify a returned owner packet. No new network connection, executor, Canon write, or authenticated origin is implied.</p></header>
+  <label>R902 numeric parameters<textarea rows={9} value={input} maxLength={16000} onChange={e=>{setInput(e.target.value);setDraft('')}} style={{display:'block',width:'100%',boxSizing:'border-box',fontFamily:'monospace'}}/></label>
+  <div style={{display:'flex',gap:8,flexWrap:'wrap',margin:'10px 0'}}>
+   <button type="button" onClick={prepare}>Prepare new request</button>
+   <button type="button" disabled={!draft} onClick={()=>download(draft,'omega-owner-request.json')}>Download prepared request</button>
+   {draft&&<button type="button" onClick={()=>void navigator.clipboard.writeText(draft).then(()=>setMessage('Prepared request copied. Nothing submitted.')).catch(()=>setMessage('Clipboard unavailable; download the request instead.'))}>Copy request</button>}
+  </div>
+  {draft&&<details><summary>Exact request bytes</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{draft}</pre></details>}
+  <p>Use the existing private owner transport to submit one request after the preceding return is verified. This workspace does not possess or request your GitHub or Hub credentials.</p>
+  <label>Import portable request + return packet<input type="file" accept=".json,application/json" disabled={busy} onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';if(f)void importPacket(f)}} style={{display:'block',maxWidth:'100%'}}/></label>
+  <p role="status" aria-live="polite">{busy?'Independently replaying exact computation…':message}</p>
+  {proof&&<div>
+   <h4>Independent computational replay: MATCH</h4>
+   <dl style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(125px,1fr))',gap:8}}>
+    <div><dt>Active components</dt><dd>{proof.tensor.activeComponents.toLocaleString()}</dd></div>
+    <div><dt>Active cells</dt><dd>{proof.tensor.activeCells.toLocaleString()}</dd></div>
+    <div><dt>Exact conserved mass</dt><dd>{proof.tensor.totalMassAfter.toLocaleString()}</dd></div>
+    <div><dt>Reported elapsed</dt><dd>{(proof.elapsedNs/1e9).toFixed(3)} s</dd></div>
+   </dl>
+   <p>Full state SHA-256: <code>{proof.tensor.fullStateSha256}</code></p>
+   <p>Original request: <code>{proof.requestId}</code> · Hub job: <code>{proof.hubJobId}</code></p>
+   <button type="button" onClick={adjust}>Reuse parameters for an adjusted request</button>
+   <details><summary>Exact replayed result and transition audit</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(proof.tensor,null,2)}</pre></details>
+   <small>Evidence only. Origin, physical-device identity, GPU and empirical truth are not established by this offline import. No SAI training or Canon promotion.</small>
+  </div>}
+ </section>
+}
