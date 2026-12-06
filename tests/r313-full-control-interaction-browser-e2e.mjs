@@ -31,7 +31,7 @@ async function twoFrames(page){
  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
 }
 
-async function waitForSurfaceReady(page,name){
+async function waitForSurfaceReady(page,name,origin='route activation'){
  await page.waitForFunction(route=>{
   const main=document.querySelector('.workstation-main');
   const surface=document.querySelector(`.omega-surface-r81[data-surface-name="${CSS.escape(route)}"]`);
@@ -42,7 +42,16 @@ async function waitForSurfaceReady(page,name){
   const rich=[...surface.querySelectorAll('canvas,svg,img,video,input,textarea,select,button,[role="button"]')].filter(visible);
   const loader=[...surface.querySelectorAll('.r109-specialist-loading')].some(visible);
   return visible(surface)&&!loader&&!surface.querySelector('.panel-failure')&&children.length>0&&(((surface.textContent||'').replace(/\s+/g,' ').trim().length>=8)||rich.length>0);
- },name,{timeout:30000});
+ },name,{timeout:30000}).catch(async error=>{
+  let diagnostic;
+  try{diagnostic=await page.evaluate(route=>{
+   const root=document.documentElement,main=document.querySelector('.workstation-main'),surface=document.querySelector(`.omega-surface-r81[data-surface-name="${CSS.escape(route)}"]`);
+   const visible=el=>{const s=getComputedStyle(el),r=el.getBoundingClientRect();return s.display!=='none'&&s.visibility!=='hidden'&&Number(s.opacity)!==0&&r.width>1&&r.height>1};
+   const rect=surface?.getBoundingClientRect(),style=surface?getComputedStyle(surface):null;
+   return {target:route,panel:document.querySelector('.omega-workstation-v2')?.getAttribute('data-panel')||null,routeState:root.dataset.omegaRouteState||null,routeEpoch:root.dataset.omegaRouteEpoch||null,routeCurrent:root.dataset.omegaRouteCurrent||null,routeTarget:root.dataset.omegaRouteTarget||null,mainPresent:!!main,surfacePresent:!!surface,ready:surface?.getAttribute('data-r356-interaction-ready')||null,stateKey:surface?.getAttribute('data-r356-interaction-state-key')||null,rect:rect?{width:rect.width,height:rect.height}:null,style:style?{display:style.display,visibility:style.visibility,opacity:style.opacity}:null,visibleChildren:surface?[...surface.children].filter(visible).length:0,visibleRich:surface?[...surface.querySelectorAll('canvas,svg,img,video,input,textarea,select,button,[role="button"]')].filter(visible).length:0,visibleLoader:!!surface&&[...surface.querySelectorAll('.r109-specialist-loading')].some(visible),panelFailure:!!surface?.querySelector('.panel-failure'),textLength:(surface?.textContent||'').replace(/\s+/g,' ').trim().length};
+  },name)}catch(probeError){diagnostic={probeError:String(probeError)}}
+  throw new Error(`R313 surface readiness timeout · ${origin} → ${name} · ${JSON.stringify(diagnostic)} · ${String(error)}`);
+ });
  await twoFrames(page);
 }
 
@@ -298,7 +307,7 @@ async function clickSafeControls(page,surface,profile,pageErrors){
     throw new Error(`${profile}/${surface}: internal route control failed to commit ${item.navTarget}: ${JSON.stringify(d)} · ${String(e)}`);
    });
    if((page.__r313MainFrameNavigations||0)!==beforeNavigationCount)throw new Error(`${profile}/${surface}: internal route control caused document navigation: ${item.label} url=${page.url()}`);
-   await waitForSurfaceReady(page,item.navTarget);
+   await waitForSurfaceReady(page,item.navTarget,`${profile}/${surface} control ${item.label}`);
    await activateSurface(page,surface);
    continue;
   }
