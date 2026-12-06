@@ -55,7 +55,7 @@ const altered=await dispatchRunR147(typedRuntime,typedCreated.run.id,{...typedIn
 assert.equal(altered.code,'R209_SAI_INSPECTION_EXACT_DISPATCH_HELD');
 const typedReturn=await dispatchRunR147(typedRuntime,typedCreated.run.id,typedInput,{queueHybrid:async job=>{assert.deepEqual(job.steps,typedSteps);assert.equal(job.targetDeviceId,host.id);return{ok:true,job:{id:'sai-r209-typed-host',inputFingerprint:'8'.repeat(64)}}}});
 assert.equal(typedReturn.ok,true);assert.equal(typedReturn.run.state,'AVAILABLE');assert.equal((await readResultR147(typedRuntime,typedCreated.run.id)).hostDispatchReservation.state,'BOUND');
-const {compileSaiCloudSource,validateSaiCloudPacket,verifyRegionalReturnR997,encodeRegionalTransferR997,decodeRegionalTransferR997}=await import('../src/execution/saiCloudCorpus.js');
+const {compileSaiCloudSource,validateSaiCloudPacket,verifyRegionalReturnR997,encodeRegionalTransferR997,decodeRegionalTransferR997,replayCloudRegionIntoBankR1355}=await import('../src/execution/saiCloudCorpus.js');
 const {inspectionSHA}=await import('../src/execution/saiHostInspectionR209.js');
 const regions=[],assets=new Map(),encoder=new TextEncoder();
 const assetHash=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(s)))].map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -77,6 +77,20 @@ assert.equal(local997.session.epoch,24);
 const transfer997=await encodeRegionalTransferR997(packet,trainingOut.result,trainingOut.run,trainingReplay997);
 const decoded997=await decodeRegionalTransferR997(transfer997);
 assert.deepEqual(decoded997.session,local997.session);assert.deepEqual(decoded997.evaluation,local997.evaluation);assert.equal(decoded997.originAuthenticated,false);
+const localRead1355=address=>{const row=makeRow(address);return {...row,math:{normalizedMotionRelativity:row.motion}}};
+const bank1355=await replayCloudRegionIntoBankR1355(transfer997,localRead1355);
+assert.equal(bank1355.model.region,1);
+assert.deepEqual(bank1355.model.weights,local997.session.bestWeights);
+assert.equal(bank1355.runId,trainingOut.result.runId);
+assert.equal(bank1355.originAuthenticated,false);
+assert.equal(bank1355.canonicalMutation,false);
+await assert.rejects(()=>replayCloudRegionIntoBankR1355(transfer997,address=>{
+ const row=localRead1355(address);return address===144?{...row,metrics:{...row.metrics,scar:.99}}:row;
+}),/projected source rows differ/);
+await assert.rejects(()=>replayCloudRegionIntoBankR1355(transfer997,address=>{
+ const row=localRead1355(address);return address===144?{...row,math:{normalizedMotionRelativity:.1}}:row;
+}),/projected source rows differ/);
+
 const changed997=JSON.parse(transfer997);changed997.body.result.payload.session.bestWeights[0]+=.1;
 await assert.rejects(()=>decodeRegionalTransferR997(JSON.stringify(changed997)),/digest/);
 const changedEvaluation997=structuredClone(trainingOut.result);changedEvaluation997.payload.evaluation.partitions.test.mse+=.01;delete changedEvaluation997.resultFingerprint;changedEvaluation997.resultFingerprint=await inspectionSHA(changedEvaluation997);
