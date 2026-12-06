@@ -56,8 +56,19 @@ async function openRoute(page,route){
     if(!surface||surface.querySelector('.panel-failure'))return false;
     if(surface.getAttribute('data-r356-interaction-ready')!=='true')return false;
     const loader=[...surface.querySelectorAll('.r109-specialist-loading')].some(el=>{const s=getComputedStyle(el),r=el.getBoundingClientRect();return s.display!=='none'&&s.visibility!=='hidden'&&r.width>1&&r.height>1});
-    return !loader;
-  },route,{timeout:30000});
+    if(loader)return false;
+    // The Convergence route owns an asynchronous full PCWD proof panel.
+    // Do not census while its disclosure is still being constructed.
+    const pcwd=[...surface.querySelectorAll('[data-pcwd-compile-state]')];
+    if(name==='Convergence'&&pcwd.length!==1)return false;
+    return pcwd.every(node=>node.getAttribute('data-pcwd-compile-state')==='READY'&&node.getAttribute('aria-busy')==='false'&&node.querySelector('details.pcwd-details > summary'));
+  },route,{timeout:30000}).catch(async error=>{
+    const readiness=await page.evaluate(name=>{
+      const surface=document.querySelector(`.omega-surface-r81[data-surface-name="${CSS.escape(name)}"]`);
+      return {route:name,ready:surface?.getAttribute('data-r356-interaction-ready')||null,pcwd:surface?[...surface.querySelectorAll('[data-pcwd-compile-state]')].map(node=>({state:node.getAttribute('data-pcwd-compile-state'),address:node.getAttribute('data-pcwd-requested-address'),busy:node.getAttribute('aria-busy'),disclosures:node.querySelectorAll('details.pcwd-details > summary').length})):[]};
+    },route);
+    throw new Error(`R313 ${route} disclosure readiness failed before census · ${JSON.stringify(readiness)} · ${String(error)}`);
+  });
 }
 
 async function directContentState(details){
