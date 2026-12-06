@@ -49,6 +49,15 @@ const testR788=async()=>{
  assert.equal(calls[0].searchParams.get('TIME'),'2026-10-20');
  assert.equal(row.headers.get('x-omega-layer'),'MODIS_Terra_CorrectedReflectance_TrueColor');
  assert.equal(row.headers.get('x-omega-source'),'NASA-GIBS-MODIS_Terra_CorrectedReflectance_TrueColor');
+ for(const layer of ['VIIRS_NOAA21_CorrectedReflectance_TrueColor','VIIRS_NOAA20_CorrectedReflectance_TrueColor']){
+  calls.length=0;
+  row=await run(localPath+'&layer='+layer);
+  assert.equal(row.status,200);assert.equal(calls.length,1);
+  assert.equal(calls[0].searchParams.get('LAYERS'),layer);
+  assert.equal(calls[0].searchParams.get('TIME'),'2026-10-20');
+  assert.equal(row.headers.get('x-omega-layer'),layer);
+  assert.equal(row.headers.get('x-omega-source'),'NASA-GIBS-'+layer);
+ }
  calls.length=0;
  row=await run(localPath+'&layer=UNTRUSTED_LAYER');
  assert.equal(row.status,400,'unrecognized source must fail closed before upstream access');
