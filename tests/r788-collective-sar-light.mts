@@ -43,8 +43,7 @@ for(const id of ['scanAtlasR788','cancelAtlasR788','openAtlasBestR788','scanStat
 const atlasSource=scripts[0][1].slice(scripts[0][1].indexOf('var atlasRequestR788=0;'),scripts[0][1].indexOf('var scanControllerR788'));
 const pageResponse=async(offset:number,w:number)=>(await worker.fetch(new Request('https://unit.test/api/optical/atlas?offset='+offset+'&limit=144&wavelength_nm='+w))).json();
 const page450=await pageResponse(0,450),page650=await pageResponse(0,650),lastPage=await pageResponse(20592,650);
-const buildUI=new Function('state',',scope:'synthetic SAR and reduced-order optical kernel, not live measurement or browser acceptance',seen,best:best.address,counts}));
-,'api','renderAtlas','renderSelected','renderQueue','renderMetrics','log',atlasSource+'\nreturn {validateAtlasPageR788,invalidateAtlasR788,loadAtlas};');
+const buildUI=new Function('state','$','api','renderAtlas','renderSelected','renderQueue','renderMetrics','log',atlasSource+'\nreturn {validateAtlasPageR788,invalidateAtlasR788,loadAtlas};');
 const cells=new Map<string,any>();
 const get=(id:string)=>{if(!cells.has(id))cells.set(id,{value:'',textContent:'',disabled:false});return cells.get(id)};
 get('wavelength').value='450';get('offset').value='0';
