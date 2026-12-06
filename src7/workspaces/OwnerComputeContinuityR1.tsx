@@ -19,11 +19,12 @@ export default function OwnerComputeContinuityR1(){
   setDraft(makeOwnerTensorRequest(JSON.parse(input),id));setMessage('Request prepared only. Nothing submitted or executed.');
  }catch(e){setDraft('');setMessage(String(e))}};
  const copyRequest=async()=>{
+  const run=generation.current;
   try{
    await navigator.clipboard.writeText(draft);
-   setMessage('Prepared request copied.');
+   if(run===generation.current)setMessage('Prepared request copied.');
   }catch{
-   setMessage('Clipboard unavailable. Use Download prepared request to save the same bytes.');
+   if(run===generation.current)setMessage('Clipboard unavailable. Use Download prepared request to save the same bytes.');
   }
  };
  const importPacket=async(file:File)=>{
@@ -55,7 +56,7 @@ export default function OwnerComputeContinuityR1(){
  const adjust=()=>{if(!proof)return;setInput(JSON.stringify(proof.input,null,2));setDraft('');setSuccessor('');setClosure('');setMessage('Verified input copied into editable draft. Original evidence unchanged.')};
  return <section aria-label="Portable owner computation" data-owner-compute-r1="INDEPENDENT_R902_REPLAY" style={{border:'1px solid #60758c',borderRadius:12,padding:12,marginBottom:14,minWidth:0,overflowWrap:'anywhere'}}>
   <header><h3>Owner compute · desktop and mobile continuity</h3><p>Prepare bounded R902 requests, or independently verify a returned owner packet. No new network connection, executor, Canon write, or authenticated origin is implied.</p></header>
-  <label>R902 numeric parameters<textarea rows={9} value={input} maxLength={16000} disabled={busy} onChange={e=>{setInput(e.target.value);setDraft('');setSuccessor('');setClosure('')}} style={{display:'block',width:'100%',boxSizing:'border-box',fontFamily:'monospace'}}/></label>
+  <label>R902 numeric parameters<textarea rows={9} value={input} maxLength={16000} disabled={busy} onChange={e=>{generation.current++;setInput(e.target.value);setDraft('');setSuccessor('');setClosure('');setMessage('Parameters edited. Prepare a request to use these values.')}} style={{display:'block',width:'100%',boxSizing:'border-box',fontFamily:'monospace'}}/></label>
   <div style={{display:'flex',gap:8,flexWrap:'wrap',margin:'10px 0'}}>
    <button type="button" style={actionStyle} disabled={busy} onClick={()=>{setSuccessor('');setClosure('');prepare()}}>Prepare new request</button>
    <button type="button" style={actionStyle} disabled={!draft} onClick={()=>download(draft,'omega-owner-request.json')}>Download prepared request</button>
