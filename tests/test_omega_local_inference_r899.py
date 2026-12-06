@@ -151,5 +151,48 @@ class LocalInferenceTests(unittest.TestCase):
             server.server_close()
 
 
+    def test_fixture_endpoint_cannot_escape_loopback(self):
+        for endpoint in ("https://127.0.0.1:11434/api/generate",
+                         "http://example.org:11434/api/generate",
+                         "http://127.0.0.1:11434/api/generate?extra=1",
+                         "http://name@127.0.0.1:11434/api/generate",
+                         "http://127.0.0.1:11434/api/tags"):
+            with self.subTest(endpoint=endpoint), self.assertRaisesRegex(ValueError, "LOCAL_MODEL_ENDPOINT_HELD"):
+                adapter.infer_local_r899({"model": "local", "prompt": "hello"}, endpoint=endpoint)
+        with self.assertRaisesRegex(ValueError, "LOCAL_MODEL_ENDPOINT_HELD"):
+            adapter.list_local_models_r899(endpoint="http://example.org:11434/api/tags")
+
+    def test_inference_receipt_preserves_reported_performance_and_truncation(self):
+        server, thread, calls = self._mock(response={
+            "model": "local", "response": "partial answer", "done": True,
+            "done_reason": "length", "eval_count": 40, "eval_duration": 2_000_000_000,
+            "load_duration": 150_000_000, "prompt_eval_count": True,
+            "total_duration": -1})
+        try:
+            result = adapter.infer_local_r899(
+                {"model": "local", "prompt": "hello"},
+                endpoint=f"http://127.0.0.1:{server.server_port}/api/generate")
+            metrics = result["performance"]
+            self.assertGreater(metrics["clientElapsedNs"], 0)
+            self.assertEqual(metrics["reportedTokensPerSecond"], 20.0)
+            self.assertEqual(metrics["load_duration"], 150_000_000)
+            self.assertNotIn("prompt_eval_count", metrics)
+            self.assertNotIn("total_duration", metrics)
+            self.assertTrue(result["answerMayBeTruncated"])
+            self.assertFalse(result["gpuProven"])
+        finally:
+            server.shutdown(); thread.join(timeout=3); server.server_close()
+
+    def test_reasoning_only_reply_is_held_not_completed(self):
+        server, thread, calls = self._mock(response={
+            "model": "local", "response": "  ", "thinking": "not a final answer", "done": True})
+        try:
+            with self.assertRaisesRegex(ValueError, "LOCAL_INFER_EMPTY_ANSWER_HELD"):
+                adapter.infer_local_r899({"model": "local", "prompt": "hello"},
+                    endpoint=f"http://127.0.0.1:{server.server_port}/api/generate")
+        finally:
+            server.shutdown(); thread.join(timeout=3); server.server_close()
+
+
 if __name__ == "__main__":
     unittest.main()

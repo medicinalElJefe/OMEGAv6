@@ -1000,6 +1000,8 @@ class Hub:
                 "contextReceiptSha256":[item[3] for item in turns],
                 "contextTurns":len(turns)+1,
                 "tokensRequested":tokens,"backend":"OLLAMA_LOOPBACK_ONLY",
+                **({"performance":result["performance"]} if "performance" in result else {}),
+                **({"answerMayBeTruncated":result["answerMayBeTruncated"]} if "answerMayBeTruncated" in result else {}),
                 "nativePcAccepted":False,"gpuProven":False,
                 "semanticTruthProven":False}
 

@@ -8,6 +8,8 @@ must already be running; absence is a held condition, not synthetic inference.
 from __future__ import annotations
 import json
 import re
+import time
+from urllib.parse import urlsplit
 import urllib.error
 import urllib.request
 
@@ -15,11 +17,43 @@ LOCAL_MODEL_ENDPOINT_R899 = "http://127.0.0.1:11434/api/generate"
 MAX_PROMPT_CHARS_R899 = 8192
 MAX_RESPONSE_BYTES_R899 = 65536
 MAX_TOKENS_R899 = 512
+LOCAL_GENERATE_TIMEOUT_R899 = 180
 MODEL_PATTERN_R899 = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}$")
+
+
+def _validate_loopback_endpoint_r899(endpoint: str, path: str) -> None:
+    """The fixture seam cannot turn into a remote endpoint, even internally."""
+    try:
+        u = urlsplit(endpoint)
+        port = u.port
+    except (ValueError, TypeError) as exc:
+        raise ValueError("LOCAL_MODEL_ENDPOINT_HELD") from exc
+    if (u.scheme != "http" or u.hostname != "127.0.0.1"
+            or port is None or not 1 <= port <= 65535
+            or u.username is not None or u.password is not None
+            or u.path != path or u.query or u.fragment):
+        raise ValueError("LOCAL_MODEL_ENDPOINT_HELD")
+
+
+def _performance_r899(data: dict, elapsed_ns: int) -> dict:
+    # Ollama reports durations in nanoseconds. Missing/malformed counters do
+    # not become zero measurements or hardware proof.
+    metrics = {"clientElapsedNs": elapsed_ns}
+    for key in ("total_duration", "load_duration", "prompt_eval_duration",
+                "eval_duration", "prompt_eval_count", "eval_count"):
+        value = data.get(key)
+        if type(value) is int and 0 <= value <= 2**63 - 1:
+            metrics[key] = value
+    duration = metrics.get("eval_duration", 0)
+    count = metrics.get("eval_count")
+    if duration > 0 and count is not None:
+        metrics["reportedTokensPerSecond"] = round(count * 1e9 / duration, 3)
+    return metrics
 
 
 def list_local_models_r899(*, endpoint: str = "http://127.0.0.1:11434/api/tags") -> dict:
     """Discover models from local Ollama only; never download or probe remote hosts."""
+    _validate_loopback_endpoint_r899(endpoint, "/api/tags")
     req = urllib.request.Request(endpoint, method="GET", headers={"Accept": "application/json"})
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, request, fp, code, msg, headers, newurl):
@@ -56,6 +90,7 @@ def infer_local_r899(args: dict, *, endpoint: str = LOCAL_MODEL_ENDPOINT_R899) -
     if not isinstance(args, dict):
         raise ValueError("LOCAL_INFER_ARGS_REQUIRED")
     # endpoint is an internal unit-test seam, never an operator argument.
+    _validate_loopback_endpoint_r899(endpoint, "/api/generate")
     model = args.get("model")
     prompt = args.get("prompt")
     if not isinstance(model, str) or not MODEL_PATTERN_R899.fullmatch(model):
@@ -82,8 +117,9 @@ def infer_local_r899(args: dict, *, endpoint: str = LOCAL_MODEL_ENDPOINT_R899) -
         def redirect_request(self, request, fp, code, msg, headers, newurl):
             return None
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect)
+    started = time.monotonic_ns()
     try:
-        with opener.open(req, timeout=45) as response:
+        with opener.open(req, timeout=LOCAL_GENERATE_TIMEOUT_R899) as response:
             if response.status != 200:
                 raise ValueError("LOCAL_INFER_BACKEND_STATUS_HELD")
             raw = response.read(MAX_RESPONSE_BYTES_R899 + 1)
@@ -104,6 +140,8 @@ def infer_local_r899(args: dict, *, endpoint: str = LOCAL_MODEL_ENDPOINT_R899) -
     answer = data.get("response")
     if not isinstance(answer, str) or len(answer) > 32768:
         raise ValueError("LOCAL_INFER_ANSWER_BOUND_HELD")
+    if not answer.strip():
+        raise ValueError("LOCAL_INFER_EMPTY_ANSWER_HELD")
     # This is software execution evidence, not proof of physical truth,
     # independent model correctness, R141 native host acceptance, or GPU use.
     return {
@@ -114,6 +152,8 @@ def infer_local_r899(args: dict, *, endpoint: str = LOCAL_MODEL_ENDPOINT_R899) -
         "backend": "OLLAMA_LOOPBACK_ONLY",
         "tokensRequested": tokens,
         "done": True,
+        "performance": _performance_r899(data, time.monotonic_ns() - started),
+        "answerMayBeTruncated": data.get("done_reason") == "length",
         "nativePcAccepted": False,
         "gpuProven": False,
         "semanticTruthProven": False

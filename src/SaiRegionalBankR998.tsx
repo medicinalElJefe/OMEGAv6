@@ -3,6 +3,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {SAI_SPHERE_KEY_R1003,SAI_SPHERE_LIMIT_R1003,packSaiSphereR1004} from './saiSphereBridgeR1003.mjs';
 import {corpusState} from './corpusRuntime';
 import {inspectionSHA} from './execution/saiHostInspectionR209.js';
+import {replayCloudRegionIntoBankR1355} from './execution/saiCloudCorpus.js';
 import {projectedRegionR998,trainProjectedRegionR998,summarizeBankR998,predictRegionalR998,verifyRegionalModelR998,R998_BANK,R998_FEATURES,correlateFieldR999,fieldReceiptR1000,verifyFieldReceiptR1000,auditCorrelationR1001,selectCorrelationR1002,verifySelectionR1002} from './saiRelationalLearningR992.mjs';
 type Model=ReturnType<typeof trainProjectedRegionR998>;
 type Row={region:number;weights:readonly number[];bestEpoch:number;partitions:Model['partitions'];sourceSha256:string};
@@ -52,6 +53,16 @@ export default function SaiRegionalBankR998({address}:{address:number}){
   }
   if(!alive.current)return;setModels(next.sort((a,b)=>a.region-b.region));setAuthorized(false);setMessage('Source digests and optimizer replay verified; bank restored.');
  };
+ const importCloudRegion=(file:File)=>void work(async()=>{
+  if(file.size>1048576)throw Error('Cloud regional transfer exceeds byte budget');
+  const verified=await replayCloudRegionIntoBankR1355(await file.text(),corpusState);
+  if(!alive.current)return;
+  const row:Row=verified.model,existing=models.find(x=>x.region===row.region);
+  if(existing&&await inspectionSHA(existing)!==await inspectionSHA(row))throw Error('Existing regional model differs; bank left unchanged');
+  if(!existing)setModels([...models,row].sort((a,b)=>a.region-b.region));
+  setAuthorized(false);
+  setMessage('Region '+row.region+' matches local source and independent optimizer replay. '+(existing?'Already in bank.':'Added to active bank.')+' Retain original transfer '+verified.runId+' separately; offline import does not authenticate origin.');
+ });
  const infer=()=>void work(async()=>{const model=models.find(x=>x.region===Math.floor(address/144));if(!model)throw Error('Selected region has not been trained');const dataset=projectedRegionR998(corpusState,model.region);if(await inspectionSHA(dataset)!==model.sourceSha256)throw Error('Projected source changed');setPrediction(predictRegionalR998(dataset,model,address));setMessage('Selected address evaluated by its source-bound regional model.')});
  const fieldInputs=async()=>{
   if(!summary.complete)throw Error('Complete model bank required');
@@ -139,6 +150,8 @@ export default function SaiRegionalBankR998({address}:{address:number}){
  <label>Verify selection receipt <input type='file' accept='.json,application/json' disabled={busy||!summary.complete} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)importSelection(file)}}/></label>
  {selection&&<div><p>Selected weight {selection.selected.weight} · steps {selection.selected.steps} · {selection.candidates.length} bounded candidates including identity.</p><p>Validation MSE: {selection.audit.partitions.validation.before.mse?.toPrecision(6)} → {selection.audit.partitions.validation.after.mse?.toPrecision(6)}. Held-out MSE: {selection.audit.partitions.test.before.mse?.toPrecision(6)} → {selection.audit.partitions.test.after.mse?.toPrecision(6)}.</p><p>Held-out labels do not select the exchange. Repeated review is not fresh external validation.</p></div>}
  <label>Verify field receipt <input type='file' accept='.json,application/json' disabled={busy||!summary.complete} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)importField(file)}}/></label>
+ <label>Replay cloud regional transfer into bank <input type='file' accept='.json,application/json' disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)importCloudRegion(file)}}/></label>
+ <small>Requires exact local/cloud source-row equality and independent optimizer replay; keep the original transfer file for cloud lineage. Save the resulting local bank using the existing checkpoint control.</small>
  <label>Import model bank <input type='file' accept='.json,application/json' disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void work(async()=>{if(file.size>LIMIT)throw Error('Bank too large');await restore(await file.text())})}}/></label>
  <progress value={summary.regions} max={144}/><p>{summary.regions} / 144 models · {summary.addresses.toLocaleString()} addresses · {summary.parameterCount.toLocaleString()} trainable parameters across trained regions</p>
  {Object.entries(summary.partitions).map(([kind,row])=><p key={kind}>{kind}: {row.count} addresses · MSE {row.initialMse===null?'—':row.initialMse.toPrecision(5)} → {row.mse===null?'—':row.mse.toPrecision(5)}</p>)}
