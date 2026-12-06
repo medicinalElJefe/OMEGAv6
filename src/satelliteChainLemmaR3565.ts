@@ -48,10 +48,10 @@ const lum=(p:Uint8ClampedArray,i:number)=>(.2126*p[i]+.7152*p[i+1]+.0722*p[i+2])
 const idx=(x:number,y:number,n:number)=>Math.max(0,Math.min(n-1,y))*n+Math.max(0,Math.min(n-1,x));
 const sample=(a:number[],x:number,y:number,n:number)=>a[idx(x,y,n)];
 
-export function useSatelliteChainLemmaR3565(lat:number,lon:number,evidence?:any,resolution=64){
+export function useSatelliteChainLemmaR3565(lat:number,lon:number,evidence?:any,resolution=256){
  const evidenceHash=String(evidence?.evidenceHash||'');
  const[result,setResult]=useState<SatelliteLemmaResultR3565>(()=>({schema:'OMEGA_SATELLITE_CHAIN_LEMMA_R3565',state:'LOADING',resolution,fields:{},anchors:{current:'',previous:'',evidenceBound:false,evidenceHash,lat,lon},metrics:{temporalResidual:0,meanGradient:0,meanCoherence:0,scar:1,support:0,cloudPenalty:0},operator:'PARTITION → TRANSFORM/EXCHANGE → INVARIANT CARRY → SCAR/RESIDUAL CARRY → RE-CONTEXTUALIZE',truthClass:'DERIVED_TRIANGULATED',boundary:'Derived triangulation only; no SAR measurement authority is claimed. GIBS anchors must be materially populated; blank or near-uniform newest-date imagery is rejected in favor of bounded fallback dates.'}));
- useEffect(()=>{let alive=true;const n=Math.max(24,Math.min(96,Math.floor(resolution))),mk=(offset:number)=>({date:day(offset),src:`/api/earth/gibs/image?lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}&date=${day(offset)}&span=2.5&width=256&height=256`}),currentCandidates=[mk(-1),mk(-2),mk(-3)],previousCandidates=[mk(-8),mk(-9),mk(-10)];
+ useEffect(()=>{let alive=true;const n=Math.max(24,Math.min(256,Math.floor(resolution))),mk=(offset:number)=>({date:day(offset),src:`/api/earth/gibs/image?lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}&date=${day(offset)}&span=2.5&width=256&height=256`}),currentCandidates=[mk(-1),mk(-2),mk(-3)],previousCandidates=[mk(-8),mk(-9),mk(-10)];
   setResult(r=>({...r,state:'LOADING',fields:{},sourceRgb:undefined,anchors:{current:currentCandidates[0].src,previous:previousCandidates[0].src,currentDate:currentCandidates[0].date,previousDate:previousCandidates[0].date,evidenceBound:Boolean(evidenceHash),evidenceHash,lat,lon},error:undefined}));
   if(!evidenceHash)return()=>{alive=false};
   (async()=>{try{
