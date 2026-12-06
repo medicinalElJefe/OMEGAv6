@@ -1,6 +1,6 @@
 /* R356.3 · SAR presentation convergence.
    Presentation only: preserves R280/R283/R285/R325/R336 evidence/proof authority. */
-.sar-r280{display:grid;gap:12px;min-width:0;width:100%;color:#e5eff1;background:#02090e}
+.sar-r280{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;width:100%;color:#e5eff1;background:#02090e}
 .sar-r280 *{box-sizing:border-box}
 .r284-commandbar{display:grid;grid-template-columns:minmax(190px,.85fr) minmax(320px,1.6fr) auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid rgba(128,174,186,.18);border-radius:12px;background:#061218;min-width:0}
 .r284-brand{display:flex;align-items:center;gap:9px;min-width:0}.r284-brand>span{display:grid;place-items:center;width:34px;height:34px;border:1px solid rgba(225,185,79,.4);border-radius:50%;color:#e1b94f;font-weight:800}.r284-brand>div{display:grid;gap:2px}.r284-brand b{font-size:11px}.r284-brand small,.r284-command-meta{font:700 8px ui-monospace,monospace;letter-spacing:.08em;color:#7f979f}
@@ -110,3 +110,10 @@
 .r280-screen,.r280-canvas,.r3565-lemma-canvas{contain:layout paint style}
 .r284-lens-dock,.r280-bottom{content-visibility:auto;contain-intrinsic-size:900px}
 .r284-lens-card{contain:layout paint style}
+
+/* R787.1: keep the unavailable-source explanation within the actual instrument,
+   not merely within the document's scroll width. Do not hide diagnostic text. */
+.sar-r280>.r787-anchor-diagnostics{box-sizing:border-box;justify-self:stretch;min-width:0;width:100%;max-width:100%;padding:10px 12px;border:1px solid rgba(225,185,79,.3);border-radius:9px;background:#071217;white-space:normal;overflow-wrap:anywhere}
+.sar-r280>.r787-anchor-diagnostics>summary{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;cursor:pointer;line-height:1.45;font-size:12px}
+.sar-r280>.r787-anchor-diagnostics>summary:focus-visible{outline:2px solid #6ed8d0;outline-offset:2px}
+.sar-r280>.r787-anchor-diagnostics>p{min-width:0;max-width:100%;margin:8px 0 0;white-space:normal;overflow-wrap:anywhere;line-height:1.5;font-size:12px;color:#c6d8dc}
