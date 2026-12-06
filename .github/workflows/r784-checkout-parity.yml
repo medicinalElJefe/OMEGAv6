@@ -1,0 +1,36 @@
+name: R784 science workspace checkout parity
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - src7/workspaces/ScienceWorkspaceR441.tsx
+      - tests/r784-science-address-sync-invariants.mjs
+      - .github/workflows/r784-checkout-parity.yml
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Record checkout identity and observed line endings
+        shell: bash
+        run: |
+          git rev-parse HEAD
+          git ls-files --eol -- src7/workspaces/ScienceWorkspaceR441.tsx tests/r784-science-address-sync-invariants.mjs
+          node --version
+      - name: Exercise address changes, fallback and cleanup for LF and CRLF
+        run: node tests/r784-science-address-sync-invariants.mjs
