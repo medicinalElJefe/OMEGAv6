@@ -1,5 +1,5 @@
 import {useRef,useState} from 'react';
-import {makeOwnerTensorRequest,verifyOwnerComputePacket,OWNER_COMPUTE_MAX_BYTES} from '../../src/execution/ownerComputePacketR1.mjs';
+import {makeOwnerTensorRequest,verifyOwnerComputePacket,prepareOwnerSuccessor,closeOwnerSuccessor,OWNER_COMPUTE_MAX_BYTES} from '../../src/execution/ownerComputePacketR1.mjs';
 
 const initial=JSON.stringify({seeds:[{cell:37,lane:73,mass:4096}],steps:4,cell_axis:0,lane_axis:1},null,2);
 function download(text:string,name:string){
@@ -9,28 +9,31 @@ function download(text:string,name:string){
 export default function OwnerComputeContinuityR1(){
  const [input,setInput]=useState(initial),[draft,setDraft]=useState(''),[message,setMessage]=useState(''),[proof,setProof]=useState<any>(null),[busy,setBusy]=useState(false);
  const generation=useRef(0);
+ const [parentPacket,setParentPacket]=useState(''),[successor,setSuccessor]=useState(''),[closure,setClosure]=useState('');
  const prepare=()=>{try{
   if(input.length>16000)throw Error('Input exceeds limit');
   const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
   setDraft(makeOwnerTensorRequest(JSON.parse(input),id));setMessage('Request prepared only. Nothing submitted or executed.');
  }catch(e){setDraft('');setMessage(String(e))}};
  const importPacket=async(file:File)=>{
-  const run=++generation.current;setBusy(true);setProof(null);setMessage('');
+  const run=++generation.current;setBusy(true);setProof(null);setParentPacket('');setSuccessor('');setClosure('');setMessage('');
   try{
    if(file.size>OWNER_COMPUTE_MAX_BYTES)throw Error('Portable evidence file exceeds limit');
    const bytes=await file.arrayBuffer();
    const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
    const next=await verifyOwnerComputePacket(text);
-   if(run===generation.current){setProof(next);setMessage('Independent full-state replay matched. Offline origin is not authenticated.')}
+   if(run===generation.current){setProof(next);setParentPacket(text);setMessage('Independent full-state replay matched. Offline origin is not authenticated.')}
   }catch(e){if(run===generation.current)setMessage(String(e))}
   finally{if(run===generation.current)setBusy(false)}
  };
- const adjust=()=>{if(!proof)return;setInput(JSON.stringify(proof.input,null,2));setDraft('');setMessage('Verified input copied into editable draft. Original evidence unchanged.')};
+ const prepareSuccessor=async()=>{setBusy(true);setSuccessor('');setClosure('');try{if(input.length>16000)throw Error('Input exceeds limit');const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');const plan=await prepareOwnerSuccessor(parentPacket,JSON.parse(input),id);setSuccessor(plan);setDraft(JSON.parse(plan).requestText);setMessage('Parent evidence and independent prediction bound. Not dispatched.')}catch(e){setMessage(String(e))}finally{setBusy(false)}};
+ const closeSuccessor=async(file:File)=>{setBusy(true);setClosure('');try{if(file.size>OWNER_COMPUTE_MAX_BYTES)throw Error('Portable evidence file exceeds limit');const result=await closeOwnerSuccessor(successor,new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()));setClosure(result.state);setMessage('Successor matches its predicted state and exact request. Origin remains unauthenticated.')}catch(e){setMessage(String(e))}finally{setBusy(false)}};
+ const adjust=()=>{if(!proof)return;setInput(JSON.stringify(proof.input,null,2));setDraft('');setSuccessor('');setClosure('');setMessage('Verified input copied into editable draft. Original evidence unchanged.')};
  return <section aria-label="Portable owner computation" data-owner-compute-r1="INDEPENDENT_R902_REPLAY" style={{border:'1px solid #60758c',borderRadius:12,padding:12,marginBottom:14,minWidth:0,overflowWrap:'anywhere'}}>
   <header><h3>Owner compute · desktop and mobile continuity</h3><p>Prepare bounded R902 requests, or independently verify a returned owner packet. No new network connection, executor, Canon write, or authenticated origin is implied.</p></header>
-  <label>R902 numeric parameters<textarea rows={9} value={input} maxLength={16000} onChange={e=>{setInput(e.target.value);setDraft('')}} style={{display:'block',width:'100%',boxSizing:'border-box',fontFamily:'monospace'}}/></label>
+  <label>R902 numeric parameters<textarea rows={9} value={input} maxLength={16000} disabled={busy} onChange={e=>{setInput(e.target.value);setDraft('');setSuccessor('');setClosure('')}} style={{display:'block',width:'100%',boxSizing:'border-box',fontFamily:'monospace'}}/></label>
   <div style={{display:'flex',gap:8,flexWrap:'wrap',margin:'10px 0'}}>
-   <button type="button" onClick={prepare}>Prepare new request</button>
+   <button type="button" disabled={busy} onClick={()=>{setSuccessor('');setClosure('');prepare()}}>Prepare new request</button>
    <button type="button" disabled={!draft} onClick={()=>download(draft,'omega-owner-request.json')}>Download prepared request</button>
    {draft&&<button type="button" onClick={()=>void navigator.clipboard.writeText(draft).then(()=>setMessage('Prepared request copied. Nothing submitted.')).catch(()=>setMessage('Clipboard unavailable; download the request instead.'))}>Copy request</button>}
   </div>
@@ -48,7 +51,9 @@ export default function OwnerComputeContinuityR1(){
    </dl>
    <p>Full state SHA-256: <code>{proof.tensor.fullStateSha256}</code></p>
    <p>Original request: <code>{proof.requestId}</code> · Hub job: <code>{proof.hubJobId}</code></p>
-   <button type="button" onClick={adjust}>Reuse parameters for an adjusted request</button>
+   <button type="button" disabled={busy} onClick={adjust}>Reuse parameters for an adjusted request</button>
+   <button type="button" disabled={busy||!parentPacket} onClick={()=>void prepareSuccessor()}>Prepare evidence-bound successor</button>
+   {successor&&<div><p>Predicted state: <code>{JSON.parse(successor).expectedFullStateSha256}</code></p><button type="button" onClick={()=>download(successor,'omega-owner-successor.json')}>Download parent-bound successor plan</button><label>Verify returned successor<input type="file" accept=".json,application/json" disabled={busy} onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';if(f)void closeSuccessor(f)}}/></label><p role="status">{closure}</p></div>}
    <details><summary>Exact replayed result and transition audit</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(proof.tensor,null,2)}</pre></details>
    <small>Evidence only. Origin, physical-device identity, GPU and empirical truth are not established by this offline import. No SAI training or Canon promotion.</small>
   </div>}
