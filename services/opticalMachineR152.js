@@ -1,3 +1,4 @@
+import {atlasHierarchyR788} from '../src/system/collectiveFieldR788.js';
 import {OPTICAL_UI_R152} from './opticalUiR152.js';
 
 export const R152_SERVICE='omega-optical-machine-r152';
@@ -85,7 +86,7 @@ async function route(request){
   const offset=Math.max(0,Math.min(R152_ATLAS_SIZE-1,Math.floor(Number(u.searchParams.get('offset'))||0))),limit=Math.max(1,Math.min(288,Math.floor(Number(u.searchParams.get('limit'))||144))),wavelength=Math.max(380,Math.min(780,Number(u.searchParams.get('wavelength_nm'))||532)),end=Math.min(R152_ATLAS_SIZE,offset+limit),items=[];
   for(let a=offset;a<end;a++)items.push(addressCandidateR152(a,wavelength));
   items.sort((a,b)=>b.scalar_focus-a.scalar_focus||b.continuity-a.continuity||a.address-b.address);
-  return json({ok:true,schema:'OMEGA_OPTICAL_ATLAS_PAGE_R152',offset,limit:items.length,nextOffset:end<R152_ATLAS_SIZE?end:null,total:R152_ATLAS_SIZE,wavelength_nm:wavelength,items,truth_boundary:R152_TRUTH_BOUNDARY});
+  return json({ok:true,schema:'OMEGA_OPTICAL_ATLAS_PAGE_R152',offset,limit:items.length,nextOffset:end<R152_ATLAS_SIZE?end:null,total:R152_ATLAS_SIZE,wavelength_nm:wavelength,items,collective:atlasHierarchyR788(items),truth_boundary:R152_TRUTH_BOUNDARY});
  }
  if(request.method==='POST'&&u.pathname==='/api/federation/screen'){
   const result=await screenCandidateR152((await request.json().catch(()=>({})))?.proposal||(await Promise.resolve(null)));
