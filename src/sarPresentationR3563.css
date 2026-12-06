@@ -117,3 +117,30 @@
 .sar-r280>.r787-anchor-diagnostics>summary{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;cursor:pointer;line-height:1.45;font-size:12px}
 .sar-r280>.r787-anchor-diagnostics>summary:focus-visible{outline:2px solid #6ed8d0;outline-offset:2px}
 .sar-r280>.r787-anchor-diagnostics>p{min-width:0;max-width:100%;margin:8px 0 0;white-space:normal;overflow-wrap:anywhere;line-height:1.5;font-size:12px;color:#c6d8dc}
+
+/* R791: retain full returned sample grids; do not upscale coarse colored tiles. */
+.r284-lens-dock .r284-lens-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px}
+.r284-lens-dock .r284-lens-card{grid-template-rows:auto auto auto;gap:8px!important;padding:10px!important;align-content:start}
+.r284-lens-dock .r284-lens-card header{align-items:flex-start;flex-wrap:wrap}
+.r284-lens-dock .r284-lens-card header b{font-size:11px;white-space:normal;overflow-wrap:anywhere}
+.r284-lens-dock .r284-lens-card header span{font-size:9px;white-space:normal;overflow-wrap:anywhere}
+.r284-lens-dock .r791-lens-pixels{display:flex;align-items:center;justify-content:center;aspect-ratio:auto;min-height:0;overflow:hidden;background:repeating-linear-gradient(135deg,#101b23 0 5px,#1b2932 5px 6px,#101b23 6px 11px);border-radius:6px}
+.r791-lens-pixels canvas{display:block;width:100%;height:auto;max-height:250px;object-fit:contain;image-rendering:pixelated;min-width:0}
+.r791-lens-footer{display:grid;gap:4px;overflow-wrap:anywhere;white-space:normal!important}
+.r284-lens-card .r791-lens-footer{font-size:10px;line-height:1.45;color:#9eb4bd}
+.r791-lens-footer strong{color:#d7e5e9;font-size:11px;font-weight:600}
+.r791-lens-footer span{display:block}
+.r791-proof-summary{display:grid;gap:8px;width:100%;padding:10px;font-size:10px;line-height:1.35;color:#b6d7d4;overflow-wrap:anywhere}
+.r791-proof-summary b{font-size:11px}
+.r791-proof-summary canvas{max-height:108px}
+.r791-coverage-track{height:5px;border-radius:4px;background:#22323c;overflow:hidden}
+.r791-coverage-track i{display:block;height:100%;background:#79bfb0}
+.r284-lens-card[data-r791-evidence='UNBOUND'] header span{color:#e2bc76}
+.r3565-lemma-canvas{background:repeating-linear-gradient(135deg,#101b23 0 5px,#1b2932 5px 6px,#101b23 6px 11px)}
+@media(max-width:620px){.r284-lens-dock .r284-lens-grid{grid-template-columns:1fr}.r791-lens-pixels canvas{max-height:300px}}
+
+/* Bound fields use one bitmap rather than tens of thousands of React nodes.
+   Retain the 78x78 demonstration geometry only in its original branch. */
+.sar-r280 .r791-main-pixels{display:flex;align-items:center;justify-content:center;grid-template-columns:none;grid-template-rows:none;background:repeating-linear-gradient(135deg,#101b23 0 5px,#1b2932 5px 6px,#101b23 6px 11px)}
+.sar-r280 .r791-main-pixels>canvas{display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;min-width:0;min-height:0}
+.r791-main-pixels>.r280-grid,.r791-main-pixels>.r280-crosshair{pointer-events:none}

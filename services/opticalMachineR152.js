@@ -1,3 +1,4 @@
+import {atlasHierarchyR788} from '../src/system/collectiveFieldR788.js';
 import {OPTICAL_UI_R152} from './opticalUiR152.js';
 
 export const R152_SERVICE='omega-optical-machine-r152';
@@ -74,18 +75,29 @@ export async function screenCandidateR152(proposal){
  const tier2_job=screened.gate==='STAY'?{schema:'OMEGA_FULLWAVE_QUEUE_v1',job_id:'r152_'+packetId,source_packet_id:packetId,solver:'rcwa',geometry:packet.geometry,wavelength_nm:Number(proposal.wavelength_nm),polarization:packet.polarization,material_model:screened.material,numerics:packet.numerics,proof:screened.proof,lineage:[...lineage,'omega-optical:r152-tier2-request'],priority:round(clamp(.35+.50*screened.metrics.scalar_focus+.15*screened.proof.continuity)),state:'PREPARED_NOT_SOLVED',truth:'This is a Tier-2 request packet. RCWA is not claimed until the authenticated Sovereign solver returns a current result receipt.'}:null;
  return{ok:true,status:200,body:{ok:true,schema:'OMEGA_OPTICAL_SCREEN_RESPONSE_R152',service:R152_SERVICE,version:R152_VERSION,authority:R152_AUTHORITY,packet,screened_packet:packet,tier2_job,canonical_mutation:false,screening_truth:R152_TRUTH_BOUNDARY}};
 }
-function manifest(){return{schema:'OMEGA_OPTICAL_OPERATIONAL_CONVERGENCE_R152',version:R152_VERSION,service:R152_SERVICE,authority:R152_AUTHORITY,canonicalAuthority:'https://omegav6.jeffdeweyeljefe.workers.dev',humanSurfaceTarget:'https://omega-living-light-etching-private-woven2.vercel.app/',atlas:{size:R152_ATLAS_SIZE,radix:12,levels:[12,144,1728,20736],meaning:'address/composition resolution, not literal physical dimensions'},inherited:{r44:R152_R44,r115:'omega-optical-machine-r115',r151:'CURRENT HEARTBEAT -> INDEX -> HASH_TREE -> PROOF-CONDITIONED REPAIR -> BUILD -> TEST -> PACKAGE -> R141 CLOSURE'},capabilities:['volumetric-field-ui','20736-address-atlas','bounded-batch-screen','candidate-screen','tier2-rcwa-request-preparation','proof-truth-ledger','mobile-desktop-responsive'],plannedValidation:['independent full-wave cross-check','process-specific measured dispersion','fabrication tolerance','physical measurement'],truth_boundary:R152_TRUTH_BOUNDARY};}
+function manifest(){return{schema:'OMEGA_OPTICAL_OPERATIONAL_CONVERGENCE_R152',version:R152_VERSION,service:R152_SERVICE,authority:R152_AUTHORITY,canonicalAuthority:'https://omegav6.jeffdeweyeljefe.workers.dev',humanSurfaceTarget:'https://omega-living-light-etching-private-woven2.vercel.app/',atlas:{size:R152_ATLAS_SIZE,radix:12,levels:[12,144,1728,20736],meaning:'address/composition resolution, not literal physical dimensions'},inherited:{r44:R152_R44,r115:'omega-optical-machine-r115',r151:'CURRENT HEARTBEAT -> INDEX -> HASH_TREE -> PROOF-CONDITIONED REPAIR -> BUILD -> TEST -> PACKAGE -> R141 CLOSURE'},capabilities:['volumetric-field-ui','20736-address-atlas','bounded-batch-screen','collective-atlas-chunk-screen','candidate-screen','tier2-rcwa-request-preparation','proof-truth-ledger','mobile-desktop-responsive'],plannedValidation:['independent full-wave cross-check','process-specific measured dispersion','fabrication tolerance','physical measurement'],truth_boundary:R152_TRUTH_BOUNDARY};}
 async function route(request){
  const u=new URL(request.url);
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:BASE_HEADERS});
  if(request.method==='GET'&&(u.pathname==='/'||u.pathname==='/ui'||u.pathname==='/index.html'))return html(OPTICAL_UI_R152);
  if(request.method==='GET'&&u.pathname==='/api/health')return json({ok:true,status:'OK',service:R152_SERVICE,version:R152_VERSION,authority:R152_AUTHORITY,engine:'R152_BOUNDED_OPTICAL_ATLAS_SCREEN',atlasSize:R152_ATLAS_SIZE,ui:true,canonicalMutation:false,truth_boundary:R152_TRUTH_BOUNDARY});
  if(request.method==='GET'&&u.pathname==='/api/optical/manifest')return json(manifest());
+ // Compact, exhaustive screen of one bounded 288-address chunk. No extrapolation.
+ if(request.method==='GET'&&u.pathname==='/api/optical/atlas-chunk'){
+  const offset=Number(u.searchParams.get('offset')),wavelength=Number(u.searchParams.get('wavelength_nm'));
+  if(!u.searchParams.has('offset')||!Number.isInteger(offset)||offset<0||offset>=R152_ATLAS_SIZE||offset%288!==0||!Number.isFinite(wavelength)||wavelength<380||wavelength>780)return json({ok:false,code:'VALID_ALIGNED_ATLAS_CHUNK_REQUIRED'},400);
+  const end=Math.min(R152_ATLAS_SIZE,offset+288),items=[];
+  for(let a=offset;a<end;a++)items.push(addressCandidateR152(a,wavelength));
+  const collective=atlasHierarchyR788(items),best=items[collective.bestAddress-offset];
+  const counts={STAY:0,TURN:0,HOLD:0};
+  for(const item of items)counts[item.gate]++;
+  return json({ok:true,schema:'OMEGA_OPTICAL_ATLAS_CHUNK_R788',authority:R152_AUTHORITY,offset,count:items.length,nextOffset:end<R152_ATLAS_SIZE?end:null,total:R152_ATLAS_SIZE,wavelength_nm:wavelength,best,counts,collective,truth_boundary:R152_TRUTH_BOUNDARY});
+ }
  if(request.method==='GET'&&u.pathname==='/api/optical/atlas'){
   const offset=Math.max(0,Math.min(R152_ATLAS_SIZE-1,Math.floor(Number(u.searchParams.get('offset'))||0))),limit=Math.max(1,Math.min(288,Math.floor(Number(u.searchParams.get('limit'))||144))),wavelength=Math.max(380,Math.min(780,Number(u.searchParams.get('wavelength_nm'))||532)),end=Math.min(R152_ATLAS_SIZE,offset+limit),items=[];
   for(let a=offset;a<end;a++)items.push(addressCandidateR152(a,wavelength));
   items.sort((a,b)=>b.scalar_focus-a.scalar_focus||b.continuity-a.continuity||a.address-b.address);
-  return json({ok:true,schema:'OMEGA_OPTICAL_ATLAS_PAGE_R152',offset,limit:items.length,nextOffset:end<R152_ATLAS_SIZE?end:null,total:R152_ATLAS_SIZE,wavelength_nm:wavelength,items,truth_boundary:R152_TRUTH_BOUNDARY});
+  return json({ok:true,schema:'OMEGA_OPTICAL_ATLAS_PAGE_R152',offset,limit:items.length,nextOffset:end<R152_ATLAS_SIZE?end:null,total:R152_ATLAS_SIZE,wavelength_nm:wavelength,items,collective:atlasHierarchyR788(items),truth_boundary:R152_TRUTH_BOUNDARY});
  }
  if(request.method==='POST'&&u.pathname==='/api/federation/screen'){
   const result=await screenCandidateR152((await request.json().catch(()=>({})))?.proposal||(await Promise.resolve(null)));
@@ -97,6 +109,6 @@ async function route(request){
   const items=[...new Set(addresses.map(x=>Math.max(0,Math.min(R152_ATLAS_SIZE-1,Math.floor(Number(x)||0)))))].map(a=>addressCandidateR152(a,wavelength)).sort((a,b)=>b.scalar_focus-a.scalar_focus||b.continuity-a.continuity||a.address-b.address);
   return json({ok:true,schema:'OMEGA_OPTICAL_BATCH_SCREEN_R152',count:items.length,wavelength_nm:wavelength,items,truth_boundary:R152_TRUTH_BOUNDARY});
  }
- return json({ok:false,code:'NOT_FOUND',available:['/','/api/health','/api/optical/manifest','/api/optical/atlas','/api/federation/screen','/api/optical/batch-screen']},404);
+ return json({ok:false,code:'NOT_FOUND',available:['/','/api/health','/api/optical/manifest','/api/optical/atlas','/api/optical/atlas-chunk','/api/federation/screen','/api/optical/batch-screen']},404);
 }
 export default{fetch:route};

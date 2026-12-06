@@ -1,3 +1,4 @@
+import {execSync} from 'node:child_process';
 import assert from'node:assert/strict';
 import fs from'node:fs';
 import{R326_TESTABLE}from'../src/sarNativeRasterR326.js';
@@ -26,11 +27,8 @@ assert.ok(native.includes("truthBoundary:'R326 binds a bounded grid of decoded n
 assert.ok(!native.includes('amplitudeDb:values'),'uncalibrated DN must never be relabeled calibrated amplitude');
 
 for(const token of ['nativeIntensity?:number[]','validMask?:number[]','sourceUnits?:string','timeStackRelative?:number[]'])assert.ok(raster.includes(token),`R326 raster contract missing ${token}`);
-assert.ok(raster.includes("if(view==='SOURCE'){v=at(r.nativeIntensity,i,r.validMask)"),'SOURCE lens must read exact native samples when present');
-assert.ok(raster.includes("if(view==='AMPLITUDE'){const power=r.terrainFlattenedGamma0?.length?r.terrainFlattenedGamma0:r.gamma0?.length?r.gamma0:r.sigma0?.length?r.sigma0:r.beta0?.length?r.beta0:undefined"),'AMPLITUDE must prefer independently materialized calibrated power products when present');
-assert.ok(raster.includes("v=at(r.amplitudeDb,i)"),'AMPLITUDE must retain independently calibrated amplitudeDb as the next fallback before native DN');
-assert.ok(raster.includes("v=at(r.nativeIntensity,i,r.validMask)"),'R336 may render exact native intensity in the AMPLITUDE lens only as an explicitly uncalibrated native-DN fallback');
-assert.ok(raster.includes("if(view==='TIME_STACK'){v=at(r.timeStackRelative,i)"),'TIME_STACK must not reuse a single-scene amplitude raster');
+// Test the actual shared field selector and renderer, not their former literal source syntax.
+execSync('npx --yes tsx tests/r326-r788-field-selection.mts',{stdio:'inherit'});
 
 for(const token of ["'/api/earth/sar/measurement-raster'","native?.nativeDataBound?'NATIVE SOURCE BOUND'",'raster={(native?.nativeDataBound||hostPreviewRaster)?displayRaster:undefined}','Decode native raster','NATIVE PIXELS {native?.nativeDataBound?\'BOUND\':\'UNBOUND\'}'])assert.ok(live.includes(token),`R326/R337/R341 live surface missing ${token}`);
 assert.ok(live.includes("truth:nativeBound?'OBSERVED_NATIVE':'VISUAL_ENHANCED'"),'decoded native samples must upgrade only to OBSERVED_NATIVE');
