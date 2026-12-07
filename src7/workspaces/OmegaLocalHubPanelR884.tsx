@@ -5,6 +5,16 @@ import {executeR908GpuProjection} from './omegaR908GpuProjection';
 type HubJob={id:string;operation:string;state:string;scheduled_ms:number;created_ms:number;updated_ms:number;error?:string|null;result_sha256?:string|null;args?:Record<string,unknown>;result?:unknown;history?:{event:string;at_ms:number;details:string}[]};
 type Json=Record<string,unknown>;
 const BASE='http://127.0.0.1:8765';
+const OWNER_LEASE='@R797_OWNER_LAUNCH';
+const localLeaseOrigin=()=>typeof window!=='undefined'&&window.location.origin==='http://127.0.0.1:4177';
+function hubFetchR797(access:string,path:string,options:RequestInit){
+ if(!path.startsWith('/api/hub/'))throw Error('Local Hub route held.');
+ if(access===OWNER_LEASE){
+  if(!localLeaseOrigin())throw Error('Owner lease requires the local OMEGA Studio.');
+  return fetch('/_omega/hub'+path,{...options,credentials:'same-origin',redirect:'error'});
+ }
+ return fetch(BASE+path,{...options,headers:{...options.headers,'X-Omega-Local-Token':access},credentials:'omit',redirect:'error'});
+}
 const OPS=['HASH_TREE','CSV_STATS','COPY_ARTIFACT','EXPORT_MANIFEST','VERIFY_LEDGER_SPLIT','VERIFY_LEDGER_SET','HISTORICAL_ZIP_AUDIT','HISTORICAL_RELEASE_SET_AUDIT','HISTORICAL_V35_ATLAS_QUERY','HISTORICAL_V35_CENSUS','HISTORICAL_V35_ATLAS_PREPARE','HISTORICAL_B043_RECONSTRUCT','HISTORICAL_B010_EXECUTE','HISTORICAL_DUPLEX24_CORRELATE','CORRELATE_HISTORICAL_FIELD','LOCAL_INFER','LOCAL_ATLAS_INFER','SPHERE_V35_TENSOR_EXPORT','SPHERE_ATLAS_OUTPUT_REPLAY','SPHERE_ATLAS_TENSOR_EXPORT','SPHERE_CUDA_PROJECTION_VERIFY','SPHERE_TENSOR_STEP','SPHERE_TENSOR_EXPORT','SPHERE_TENSOR_VERIFY','SPHERE_TENSOR_CONTINUE','SPHERE_TENSOR_RENDER','SPHERE_TENSOR_AUDIT_LINEAGE','RESIDUAL_RESTORE'] as const;
 type Operation=typeof OPS[number];
 const surface:CSSProperties={padding:16,borderRadius:12,border:'1px solid #436079',background:'#0d1d2d',color:'#eff6fc',margin:'14px 0'};
@@ -14,7 +24,7 @@ export async function requestHub(token:string,path:string,method:'GET'|'POST'='G
  const controller=new AbortController();
  const timeout=window.setTimeout(()=>controller.abort(),7000);
  try{
-  const response=await fetch(BASE+path,{method,headers:{'X-Omega-Local-Token':token,...(method==='POST'?{'content-type':'application/json'}:{})},
+  const response=await hubFetchR797(token,path,{method,headers:{...(method==='POST'?{'content-type':'application/json'}:{})},
    ...(method==='POST'?{body:JSON.stringify(body||{})}:{}),signal:controller.signal,cache:'no-store',credentials:'omit',redirect:'error'});
   const text=await response.text();
   if(text.length>350000)throw Error('Response exceeds local UI bound.');
@@ -28,8 +38,8 @@ async function fetchVerifiedSvgR909(token:string,jobId:string,expectedHash:strin
  if(!/^[a-f0-9]{32}$/.test(jobId))throw Error('R909 requires a completed verified render job ID.');
  const controller=new AbortController(),timeout=window.setTimeout(()=>controller.abort(),12000);
  try{
-  const response=await fetch(BASE+'/api/hub/artifacts/'+jobId,{
-   method:'GET',headers:{'X-Omega-Local-Token':token},cache:'no-store',
+  const response=await hubFetchR797(token,'/api/hub/artifacts/'+jobId,{
+   method:'GET',cache:'no-store',
    redirect:'error',credentials:'omit',signal:controller.signal
   });
   if(!response.ok||!response.headers.get('content-type')?.startsWith('image/svg+xml'))
@@ -49,8 +59,8 @@ async function fetchVerifiedCsvR910(token:string,jobId:string,expectedHash:strin
  if(!/^[a-f0-9]{64}$/.test(expectedHash))throw Error('R910 original CSV receipt SHA-256 required.');
  const controller=new AbortController(),timeout=window.setTimeout(()=>controller.abort(),15000);
  try{
-  const response=await fetch(BASE+'/api/hub/artifacts/csv/'+jobId,{
-   method:'GET',headers:{'X-Omega-Local-Token':token},cache:'no-store',
+  const response=await hubFetchR797(token,'/api/hub/artifacts/csv/'+jobId,{
+   method:'GET',cache:'no-store',
    redirect:'error',credentials:'omit',signal:controller.signal
   });
   if(!response.ok||!response.headers.get('content-type')?.startsWith('text/csv'))
@@ -66,6 +76,8 @@ async function fetchVerifiedCsvR910(token:string,jobId:string,expectedHash:strin
 }
 export default function OmegaLocalHubPanelR884({initialOperation='HASH_TREE',requestedRelease=null}:{initialOperation?:Operation;requestedRelease?:string|null}={}){
  const [token,setToken]=useState(''),[state,setState]=useState<'UNCONNECTED'|'LOOPBACK_AUTHENTICATED'|'HELD'>('UNCONNECTED');
+ const [lease,setLease]=useState(false);
+ const access=lease?OWNER_LEASE:token;
  const [operation,setOperation]=useState<Operation>(initialOperation),[source,setSource]=useState('.'),[destination,setDestination]=useState('exports/omega-artifact.json');
  const [b010Steps,setB010Steps]=useState('3'),[b010Domain,setB010Domain]=useState('semantic'),[b010Scale,setB010Scale]=useState('surface'),[b010View,setB010View]=useState('cinematic'),[b010Color,setB010Color]=useState('violet'),[correlateDonorId,setCorrelateDonorId]=useState(''),[correlateTensorId,setCorrelateTensorId]=useState(''),[correlateDuplexId,setCorrelateDuplexId]=useState(''),[duplexFolder,setDuplexFolder]=useState('.'),[archiveExpectedSha,setArchiveExpectedSha]=useState(''),[delay,setDelay]=useState('0'),[eventName,setEventName]=useState(''),[jobs,setJobs]=useState<HubJob[]>([]);
  const [model,setModel]=useState(''),[prompt,setPrompt]=useState(''),[maxTokens,setMaxTokens]=useState('256');
@@ -114,7 +126,7 @@ export default function OmegaLocalHubPanelR884({initialOperation='HASH_TREE',req
   try{
    const text=(await file.text()).trim();
    if(!/^[A-Za-z0-9_-]{32,256}$/.test(text))throw Error('Invalid local Hub token bytes');
-   setToken(text);setJobs([]);setSelected(null);setSelectedJobDetail(null);setHistoryCursor(null);setHistoryTotal(null);setState('UNCONNECTED');setConnectedAt(null);
+   setLease(false);setToken(text);setJobs([]);setSelected(null);setSelectedJobDetail(null);setHistoryCursor(null);setHistoryTotal(null);setState('UNCONNECTED');setConnectedAt(null);
    setInfo('Local token read in browser memory. Select Authenticate to connect over loopback. File was not uploaded or stored.');
   }catch{setState('HELD');setInfo('Token file read refused; no credentials retained.')}
  };
@@ -125,31 +137,33 @@ export default function OmegaLocalHubPanelR884({initialOperation='HASH_TREE',req
   setJobs(list.jobs as HubJob[]);setHistoryCursor(list.nextCursor as string|null);
  };
  const loadHistoryPage=async(cursor:string|null=null)=>{
-  applyHistoryPage(await requestHub(token,'/api/hub/job-history'+(cursor?'?cursor='+encodeURIComponent(cursor):'')));
+  applyHistoryPage(await requestHub(access,'/api/hub/job-history'+(cursor?'?cursor='+encodeURIComponent(cursor):'')));
  };
  const refreshSelectedDetail=async(id:string)=>{
-  const result=await requestHub(token,'/api/hub/jobs/'+encodeURIComponent(id));
+  const result=await requestHub(access,'/api/hub/jobs/'+encodeURIComponent(id));
   const job=result.job as HubJob|undefined;
   if(job?.id!==id)throw Error('Selected job detail was unavailable.');
   setSelectedJobDetail(job);
  };
- const refresh=async()=>{
-  if(!token){setState('HELD');setInfo('Enter the private local token from your approved project root.');return}
+ const refresh=async(chosen=access)=>{
+  if(!chosen){setState('HELD');setInfo('Connect the local workstation or enter the token from your approved project root.');return}
   await act(async()=>{
-   const [status,list]=await Promise.all([requestHub(token,'/api/hub/status'),requestHub(token,'/api/hub/job-history')]);
+   const [status,list]=await Promise.all([requestHub(chosen,'/api/hub/status'),requestHub(chosen,'/api/hub/job-history')]);
    if(status.schema!=='OMEGA_LOCAL_EDGE_HUB_R881'||status.physicalPcAccepted!==false)throw Error('Unexpected local schema or asserted PC acceptance.');
    applyHistoryPage(list);
    setHistoryTotal(typeof status.jobs==='number'?status.jobs:null);
    setState('LOOPBACK_AUTHENTICATED');setConnectedAt(Date.now());
-   if(selected){setSelectedJobDetail(null);await refreshSelectedDetail(selected);}
-   setInfo('Authenticated loopback response verified. This is NOT device, GPU, native execution, or federation acceptance.');
+   if(chosen===OWNER_LEASE){setLease(true);setToken('');}
+   if(chosen!==access){setSelected(null);setSelectedJobDetail(null);}
+   else if(selected){setSelectedJobDetail(null);await refreshSelectedDetail(selected);}
+   setInfo(chosen===OWNER_LEASE?'Owner-launched local session authenticated. Hub credentials remain on this computer. No R141 or GPU proof claimed.':'Authenticated loopback response verified. This is NOT device, GPU, native execution, or federation acceptance.');
   });
  };
  const discoverModels=async()=>{
-  if(!token){setInfo('Authenticate the local Hub before listing installed models.');return;}
+  if(!access){setInfo('Authenticate the local Hub before listing installed models.');return;}
   await act(async()=>{
    try{
-    const r=await requestHub(token,'/api/hub/models');
+    const r=await requestHub(access,'/api/hub/models');
     if(r.schema!=='OMEGA_LOCAL_MODELS_R899'||!Array.isArray(r.models))throw Error('Unexpected local model inventory schema.');
     const names=(r.models as unknown[]).filter((n):n is string=>typeof n==='string'&&/^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}$/.test(n));
     if(names.length!==r.models.length)throw Error('Invalid local model inventory.');
@@ -163,7 +177,7 @@ export default function OmegaLocalHubPanelR884({initialOperation='HASH_TREE',req
   });
  };
  const queue=async()=>{
-  if(!token){setInfo('Local token is required.');return}
+  if(!access){setInfo('Local token is required.');return}
   await act(async()=>{
    const n=Number(delay);
    if(!Number.isFinite(n)||n<0||n>604800)throw Error('Delay must be between 0 and 604800 seconds.');
@@ -286,7 +300,7 @@ export default function OmegaLocalHubPanelR884({initialOperation='HASH_TREE',req
    if(operation==='EXPORT_MANIFEST')args.sources=source.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
    const payload:Record<string,unknown>={operation,args,scheduled_ms:Date.now()+Math.round(n*1000)};
    if(eventName.trim())payload.event_name=eventName.trim();
-   const result=await requestHub(token,'/api/hub/jobs','POST',payload);
+   const result=await requestHub(access,'/api/hub/jobs','POST',payload);
    const job=result.job as HubJob|undefined;
    if(!job?.id)throw Error('Worker did not return a persisted job ID.');
    setSelected(job.id);setInfo('Job persisted: '+job.id+' · '+job.state);
@@ -295,14 +309,14 @@ export default function OmegaLocalHubPanelR884({initialOperation='HASH_TREE',req
  };
  const action=async(name:'cancel'|'replay',jobId:string)=>{
   await act(async()=>{
-   const result=await requestHub(token,'/api/hub/'+name+'/'+encodeURIComponent(jobId),'POST',{});
+   const result=await requestHub(access,'/api/hub/'+name+'/'+encodeURIComponent(jobId),'POST',{});
    setInfo(name+' returned: '+String(result.state||'UNKNOWN')+' · '+(result.ok===true?'receipt accepted':'not accepted'));
    await loadHistoryPage();setHistoryTotal(null);if(selected){setSelectedJobDetail(null);await refreshSelectedDetail(selected);}
   });
  };
  const emit=async()=>{
   if(!eventName.trim()){setInfo('Specify an event name before emitting it.');return}
-  await act(async()=>{const r=await requestHub(token,'/api/hub/events','POST',{event_name:eventName.trim()});
+  await act(async()=>{const r=await requestHub(access,'/api/hub/events','POST',{event_name:eventName.trim()});
    setInfo('Event '+String(r.event)+' released '+String(r.released)+' job(s).');
    await loadHistoryPage();setHistoryTotal(null);if(selected){setSelectedJobDetail(null);await refreshSelectedDetail(selected);}
   });
@@ -310,7 +324,7 @@ export default function OmegaLocalHubPanelR884({initialOperation='HASH_TREE',req
  const downloadCsv=async(jobId:string,expectedHash:string)=>{
   await act(async()=>{
    if(state!=='LOOPBACK_AUTHENTICATED')throw Error('Authenticate the local Hub before downloading checkpoint.');
-   const csv=await fetchVerifiedCsvR910(token,jobId,expectedHash);
+   const csv=await fetchVerifiedCsvR910(access,jobId,expectedHash);
    const uri=URL.createObjectURL(csv);
    try{
     const link=document.createElement('a');
@@ -323,7 +337,7 @@ export default function OmegaLocalHubPanelR884({initialOperation='HASH_TREE',req
  const downloadSvg=async(jobId:string,expectedHash:string)=>{
   await act(async()=>{
    if(state!=='LOOPBACK_AUTHENTICATED')throw Error('Authenticate the local Hub before downloading the SVG.');
-   const svg=await fetchVerifiedSvgR909(token,jobId,expectedHash);
+   const svg=await fetchVerifiedSvgR909(access,jobId,expectedHash);
    const uri=URL.createObjectURL(svg);
    try{
     const link=document.createElement('a');
@@ -401,10 +415,10 @@ export default function OmegaLocalHubPanelR884({initialOperation='HASH_TREE',req
  return <section data-r884-local-hub='LOOPBACK_INTEGRATION_ONLY' style={surface}>
    <header><h2>Ω Local / Edge Automation Hub</h2><p>Persistent local jobs and byte receipts. Local daemon runs on your own computer, not in the browser. An authenticated loopback result is not R141 host acceptance.</p></header>
    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(210px,1fr))',gap:14}}>
-    <div><label htmlFor='r884-token'>Private local token</label><input id='r884-token' ref={tokenRef} style={field} type='password' autoComplete='off' value={token} onChange={e=>{setToken(e.target.value);setJobs([]);setSelected(null);setSelectedJobDetail(null);setHistoryCursor(null);setHistoryTotal(null);setState('UNCONNECTED')}} placeholder='Read from .omega/hub-r881.token' aria-label='Private local token'/><small>Token stays in this component’s memory and is never saved to storage.</small><label style={{display:'block',marginTop:8}}>Load local token file<input type='file' accept='.token,.txt' aria-label='Load hub-r881.token from local computer' style={{...field,marginTop:4}} onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';void importLocalToken(file)}}/></label><small>Local file chooser only. Select the private .omega/hub-r881.token file. Nothing is uploaded.</small></div>
-    <div><label>Loopback endpoint</label><div style={{...field,opacity:.9}}>{BASE}</div><small>Fixed destination. No arbitrary host or cross-device discovery.</small></div>
+    <div><label htmlFor='r884-token'>Private local token</label><input id='r884-token' ref={tokenRef} style={field} type='password' autoComplete='off' value={token} onChange={e=>{setLease(false);setToken(e.target.value);setJobs([]);setSelected(null);setSelectedJobDetail(null);setHistoryCursor(null);setHistoryTotal(null);setState('UNCONNECTED')}} placeholder='Read from .omega/hub-r881.token' aria-label='Private local token'/><small>Token stays in this component’s memory and is never saved to storage.</small><label style={{display:'block',marginTop:8}}>Load local token file<input type='file' accept='.token,.txt' aria-label='Load hub-r881.token from local computer' style={{...field,marginTop:4}} onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';void importLocalToken(file)}}/></label><small>Local file chooser only. Select the private .omega/hub-r881.token file. Nothing is uploaded.</small></div>
+    <div><label>Loopback endpoint</label><div style={{...field,opacity:.9}}>{lease?'Owner-launched same-origin session':BASE}</div><small>Fixed destination. No arbitrary host or cross-device discovery.</small></div>
    </div>
-   <div style={{display:'flex',gap:8,flexWrap:'wrap',margin:'10px 0'}}><button type='button' disabled={busy} onClick={refresh} style={button}>Authenticate & refresh jobs</button><button type='button' disabled={busy} onClick={()=>{setToken('');setJobs([]);setSelected(null);setSelectedJobDetail(null);setHistoryCursor(null);setHistoryTotal(null);setHistoryLookup('');setState('UNCONNECTED');setInfo('Disconnected; token cleared from UI.');tokenRef.current?.focus()}} style={button}>Clear credentials</button></div>
+   <div style={{display:'flex',gap:8,flexWrap:'wrap',margin:'10px 0'}}><button type='button' disabled={busy} onClick={()=>void refresh()} style={button}>Authenticate & refresh jobs</button>{localLeaseOrigin()&&<button type='button' disabled={busy} data-r797-owner-session='connect' onClick={()=>void refresh(OWNER_LEASE)} style={button}>{lease?'Refresh workstation session':'Connect local workstation'}</button>}<button type='button' disabled={busy} onClick={()=>{setLease(false);setToken('');setJobs([]);setSelected(null);setSelectedJobDetail(null);setHistoryCursor(null);setHistoryTotal(null);setHistoryLookup('');setState('UNCONNECTED');setInfo('Disconnected; token cleared from UI.');tokenRef.current?.focus()}} style={button}>Clear credentials</button></div>
    <p role='status' data-r884-loopback-state={state}>{state==='LOOPBACK_AUTHENTICATED'?'LOOPBACK AUTHENTICATED — NOT PC ACCEPTED':state==='HELD'?'HELD — NO LOCAL PROOF':'NOT CONNECTED'} · {info}</p>
    {connectedAt!==null&&<small>Last source response: {new Date(connectedAt).toLocaleString()}</small>}
    <div style={{...surface,marginTop:14}}>
