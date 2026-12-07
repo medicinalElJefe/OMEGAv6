@@ -35,7 +35,7 @@ MAX_ASSET = 128 * 1024 * 1024
 METHODS = {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"}
 CLOUD_FAMILIES = frozenset("archive chat core-health creation earth execution federation health hybrid intelligence live-state-spine missions orchestrator proof release-evidence restoration route-preview runtime-attestation runtime-now-r154 status swarm system".split())
 CLOUD_HEADERS = frozenset("accept content-type authorization range if-none-match if-modified-since cache-control pragma x-omega-session-id x-omega-bridge-id x-omega-bridge-secret x-omega-federation-token x-omega-archive-token x-omega-calculus-revision x-omega-calculus-address x-omega-calculus-orientation x-omega-calculus-frame".split())
-RETURN_HEADERS = frozenset("content-type content-encoding content-disposition content-range accept-ranges etag last-modified retry-after allow x-omega-artifact-sha256 x-omega-runtime-successor x-omega-connector-revision x-omega-proof-closure x-omega-durable-execution x-omega-executor-fabric x-omega-sovereign-mission x-omega-control-plane x-omega-core-health x-omega-core-health-state".split())
+RETURN_HEADERS = frozenset("content-type content-encoding content-disposition content-range accept-ranges etag last-modified retry-after allow x-omega-artifact-sha256 x-omega-runtime-successor x-omega-connector-revision x-omega-proof-closure x-omega-durable-execution x-omega-executor-fabric x-omega-sovereign-mission x-omega-control-plane x-omega-core-health x-omega-core-health-state x-omega-agent-version x-omega-agent-sha256 x-omega-canonical-origin x-omega-rcwa-agent-sha256 x-omega-rcwa-worker-sha256".split())
 HUB_READS = frozenset("/api/hub/status /api/hub/catalog /api/hub/models /api/hub/job-history".split())
 HUB_MUTATIONS = frozenset("/api/hub/jobs /api/hub/events".split())
 LEASE_COOKIE = "omega_local_r797"
@@ -105,7 +105,7 @@ class LaunchLease:
         self.lock=threading.Lock()
     def activate(self,key):
         with self.lock:
-            if not self.nonce or time.monotonic()>self.activation_deadline or not isinstance(key,str) or not hmac.compare_digest(key,self.nonce):
+            if not self.nonce or time.monotonic()>self.activation_deadline or not isinstance(key,str) or not re.fullmatch(r"[A-Za-z0-9_-]{32,128}",key) or not hmac.compare_digest(key,self.nonce):
                 return None
             self.nonce=None
             self.expiry=time.monotonic()+LEASE_SECONDS
@@ -115,7 +115,7 @@ class LaunchLease:
     def valid(self,cookie):
         matches=[s.strip().partition("=")[2] for s in cookie.split(";") if s.strip().partition("=")[0]==LEASE_COOKIE]
         with self.lock:
-            return len(matches)==1 and time.monotonic()<self.expiry and hmac.compare_digest(matches[0],self.secret)
+            return len(matches)==1 and bool(re.fullmatch(r"[A-Za-z0-9_-]{32,128}",matches[0])) and time.monotonic()<self.expiry and hmac.compare_digest(matches[0],self.secret)
 
 class Gateway(ThreadingHTTPServer):
     daemon_threads=True
