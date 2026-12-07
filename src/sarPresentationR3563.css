@@ -108,9 +108,8 @@
 
 /* R385 · bounded paint/layout cost for deep SAR surfaces. */
 .r280-screen,.r280-canvas,.r3565-lemma-canvas{contain:layout paint style}
-/* R795: the interactive lens dock must retain real layout and text at all
-   scroll positions. Keep deferred paint only on the non-interactive lower panel. */
-.r284-lens-dock{content-visibility:visible;contain-intrinsic-size:none}
+/* R794.2: interactive lens controls must always participate in layout and paint. */
+.sar-r280 .r284-lens-dock{content-visibility:visible;contain-intrinsic-size:none}
 .r280-bottom{content-visibility:auto;contain-intrinsic-size:900px}
 .r284-lens-card{contain:layout paint style}
 
