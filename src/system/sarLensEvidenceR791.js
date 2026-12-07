@@ -111,3 +111,24 @@ export function temporalFramesR792(lemma){
  if(!earlier.image.actual||!later.image.actual||!difference.actual||difference.actual!==arrayCoverageR791(change,n,n,mask).actual)return null;
  return {earlier,later,difference,days,source:lemma.anchors.sourceLayer,evidenceHash:lemma.anchors.evidenceHash,positions:N,observations:2,physicalSarAdmitted:false};
 }
+
+// R793: inspect one returned grid address across all 12 fields. Grid indices
+// are not surveyed coordinates or independent physical measurements.
+export function opticalSampleR793(lemma,row,column){
+ const n=lemma?.resolution,N=n*n,anchors=lemma?.anchors;
+ if(lemma?.state!=='READY'||!anchors?.evidenceBound||!anchors.evidenceHash||!anchors.sourceLayer||!anchors.currentDate||!anchors.previousDate||anchors.previousDate>=anchors.currentDate||!Number.isSafeInteger(n)||n<1||n>256||!Number.isInteger(row)||!Number.isInteger(column)||row<0||column<0||row>=n||column>=n)return null;
+ const a=lemma.sourceRgb,b=lemma.previousRgb,sourceMask=lemma.sourceMask,pairMask=lemma.pairMask;
+ if(!(a instanceof Uint8ClampedArray)||!(b instanceof Uint8ClampedArray)||a.length!==N*4||b.length!==N*4||sourceMask?.length!==N||pairMask?.length!==N)return null;
+ const index=row*n+column,offset=index*4;
+ const rgb=bytes=>bytes[offset+3]>=26?Array.from(bytes.subarray(offset,offset+3)):null;
+ const current=rgb(a),previous=rgb(b);
+ const fields=Object.entries(LENS_FIELDS_R791).map(([view,[meaning,units]])=>{
+  const field=lemma.fields?.[view],mask=view==='SOURCE'?sourceMask:pairMask;
+  const shape=field?.length===N;
+  const maskValid=mask[index]===1,sourceValid=Boolean(current&&(view==='SOURCE'||previous));
+  const value=shape&&maskValid&&sourceValid&&Number.isFinite(field[index])?field[index]:null;
+  const state=!shape?'UNBOUND':!maskValid||!sourceValid?'MASKED':value===null?'NONFINITE':'VALID';
+  return {view,meaning,units,value,state,rgb:value===null?null:view==='SOURCE'?current:lensRgbR791(view,value,true)};
+ });
+ return {row,column,index,resolution:n,source:anchors.sourceLayer,currentDate:anchors.currentDate,previousDate:anchors.previousDate,evidenceHash:anchors.evidenceHash,current,previous,fields,physicalSarAdmitted:false};
+}
