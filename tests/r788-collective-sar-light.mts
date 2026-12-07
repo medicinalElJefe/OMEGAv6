@@ -4,7 +4,7 @@ import {prepareSarRasterDisplayR788,rasterVisualValueR283,rasterCoverageR283,typ
 import worker,{addressCandidateR152} from '../services/opticalMachineR152.js';
 import {OPTICAL_UI_R152} from '../services/opticalUiR152.js';
 import {compileOpticalFieldsR791} from '../src/satelliteChainLemmaR3565';
-import {arrayCoverageR791,lensImageR791,lensRgbR791,LENS_FIELDS_R791,opticalReadoutR791,temporalFramesR792} from '../src/system/sarLensEvidenceR791.js';
+import {arrayCoverageR791,lensImageR791,lensRgbR791,LENS_FIELDS_R791,opticalReadoutR791,temporalFramesR792,opticalSampleR793} from '../src/system/sarLensEvidenceR791.js';
 
 assert.deepEqual(summarizeFieldR788([0,999,NaN,4],4,[1,0,1,1]),{expected:4,actual:2,masked:1,nonfinite:1,shape:true,bound:true,complete:false,range:[0,4]});
 const r:SarRasterFieldR283={width:2,height:2,sourceId:'synthetic-test',native:true,validMask:[1,0,1,1],nativeIntensity:[1,999,NaN,3],amplitudeDb:[-10,-10,-10,-10],phaseRad:[0,1,NaN,Math.PI],sigma0:[1,1,0,4]};
@@ -179,3 +179,39 @@ for(const invalid of [
  ...[{evidenceBound:false},{evidenceHash:''},{sourceLayer:''},{previousDate:''},{previousDate:anchors791.currentDate},{previousDate:'2026-12-06'},{previousDate:'2026-02-30'},{currentDate:'2026-13-05'}].map(change=>({...temporalFixture792,anchors:{...temporalFixture792.anchors,...change}}))
 ])assert.equal(temporalFramesR792(invalid),null);
 console.log('R792 TEMPORAL COMPARISON PASS · exact earlier/later RGB · derived change equality · independent and pair masks · two real dates only · fail-closed missing provenance');
+
+ // R793 exact selected address across twelve lenses.
+ const fixture793={...temporalFixture792,sourceMask:compiled791.sourceMask};
+ const point793=opticalSampleR793(fixture793,73,91);
+ assert.ok(point793);
+ assert.equal(point793.index,sample791);
+ assert.equal(point793.fields.length,12);
+ assert.equal(point793.source,anchors791.sourceLayer);
+ assert.equal(point793.physicalSarAdmitted,false);
+ assert.deepEqual(point793.current,Array.from(a791.slice(sample791*4,sample791*4+3)));
+ assert.deepEqual(point793.previous,Array.from(b791.slice(sample791*4,sample791*4+3)));
+ for(const field of point793.fields){
+  assert.equal(field.state,'VALID');
+  assert.equal(field.value,compiled791.fields[field.view][sample791]);
+  assert.deepEqual(field.rgb,field.view==='SOURCE'?point793.current:lensRgbR791(field.view,field.value,true));
+ }
+ const zero793=opticalSampleR793(fixture793,0,0);
+ assert.equal(zero793.fields[0].value,0);
+ assert.equal(zero793.fields[0].state,'VALID');
+ const masked793=opticalSampleR793(fixture793,128,128);
+ assert.equal(masked793.current,null);
+ assert.ok(masked793.previous);
+ assert.ok(masked793.fields.every(f=>f.state==='MASKED'&&f.value===null&&f.rgb===null));
+ const previousMasked793=opticalSampleR793(fixture793,128,138);
+ assert.equal(previousMasked793.previous,null);
+ assert.equal(previousMasked793.fields[0].state,'VALID');
+ assert.ok(previousMasked793.fields.slice(1).every(f=>f.state==='MASKED'));
+ const unbound793=opticalSampleR793({...fixture793,fields:{...fixture793.fields,PHASE:[]}},73,91);
+ assert.equal(unbound793.fields.find(f=>f.view==='PHASE').state,'UNBOUND');
+ const nonfinite793=Array.from(compiled791.fields.PHASE);nonfinite793[sample791]=NaN;
+ const bad793=opticalSampleR793({...fixture793,fields:{...fixture793.fields,PHASE:nonfinite793}},73,91);
+ assert.equal(bad793.fields.find(f=>f.view==='PHASE').state,'NONFINITE');
+ assert.equal(bad793.fields.find(f=>f.view==='PHASE').value,null);
+ for(const [r,c] of [[-1,0],[0,256],[256,0],[.5,0],[0,NaN]])assert.equal(opticalSampleR793(fixture793,r,c),null);
+ for(const invalid of [{...fixture793,state:'LOADING'},{...fixture793,state:'UNAVAILABLE'},{...fixture793,previousRgb:undefined},{...fixture793,sourceMask:[]},{...fixture793,pairMask:[]},{...fixture793,anchors:{...fixture793.anchors,evidenceHash:''}}])assert.equal(opticalSampleR793(invalid,73,91),null);
+ console.log('R793 SAMPLE INSPECTION PASS · twelve exact sample values and colors · explicit masked/nonfinite/unbound states · no physical promotion');
