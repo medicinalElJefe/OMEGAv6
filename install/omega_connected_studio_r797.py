@@ -110,6 +110,8 @@ class LaunchLease:
             self.nonce=None
             self.expiry=time.monotonic()+LEASE_SECONDS
             return self.secret
+    def revoke(self):
+        with self.lock: self.expiry=0
     def valid(self,cookie):
         matches=[s.strip().partition("=")[2] for s in cookie.split(";") if s.strip().partition("=")[0]==LEASE_COOKIE]
         with self.lock:
@@ -206,6 +208,10 @@ class Handler(BaseHTTPRequestHandler):
         if path=="/_omega/status" and self.command in ("GET","HEAD"):
             with s.stats_lock: counts=dict(s.counts)
             return self.reply(200,json.dumps({"schema":"OMEGA_CONNECTED_STUDIO_R797","cloudMode":"CONNECTED" if s.online else "OFFLINE","requestCounts":counts,"physicalPcAccepted":False,"gpuProven":False},separators=(",",":")).encode())
+        if path=="/_omega/hub/disconnect":
+            if self.command!="POST" or not s.lease.valid(self.headers.get("Cookie","")): return self.fail(401,"LOCAL_LAUNCH_LEASE_REQUIRED")
+            s.lease.revoke()
+            return self.reply(200,b'{"ok":true,"state":"LOCAL_SESSION_REVOKED"}',headers={"Set-Cookie":f"{LEASE_COOKIE}=; HttpOnly; SameSite=Strict; Path=/_omega/hub/; Max-Age=0"})
         if path.startswith("/_omega/hub/"):
             target=self.path[len("/_omega/hub"):]
             actual=path[len("/_omega/hub"):]
@@ -269,6 +275,37 @@ class Handler(BaseHTTPRequestHandler):
         finally: self.server.all_slots.release()
     do_GET=do_HEAD=do_POST=do_PUT=do_PATCH=do_DELETE=do_OPTIONS=dispatch
 
+def self_test(server):
+    # Actual HTTP through compiled gateway and real local Hub, not a fake return.
+    t=threading.Thread(target=server.serve_forever,daemon=True)
+    t.start()
+    try:
+        def get(path,cookie=None):
+            headers={"Cookie":cookie} if cookie else {}
+            with contextlib.closing(http.client.HTTPConnection("127.0.0.1",server.server_port,timeout=10)) as conn:
+                conn.request("GET",path,headers=headers)
+                r=conn.getresponse()
+                return r.status,dict(r.getheaders()),r.read()
+        assert get("/_omega/hub/api/hub/status")[0]==401
+        activation="/_omega/activate?key="+server.lease.nonce
+        code,h,_=get(activation)
+        assert code==303 and h["Location"]=="/?omega7=1"
+        cookie=h["Set-Cookie"].split(";",1)[0]
+        assert "HttpOnly" in h["Set-Cookie"] and "SameSite=Strict" in h["Set-Cookie"]
+        assert get(activation)[0]==403
+        code,_,data=get("/_omega/hub/api/hub/status",cookie)
+        info=json.loads(data)
+        assert code==200 and info["schema"]=="OMEGA_LOCAL_EDGE_HUB_R881" and info["physicalPcAccepted"] is False
+        code,_,data=get("/_omega/hub/api/hub/catalog",cookie)
+        assert code==200 and "SPHERE_TENSOR_STEP" in json.loads(data)["operations"]
+        assert get("/")[2]==(server.dist/"index.html").read_bytes()
+        assert get("/api/core-health")[0]==503
+        assert get("/_omega/hub/api/hub/admin",cookie)[0]==403
+        print("R797 COMPILED GATEWAY PASS: exact Studio bytes, one-time scoped lease, actual authenticated Hub catalog/status, offline refusal",flush=True)
+    finally:
+        server.shutdown()
+        t.join(timeout=5)
+
 def main():
     parser=argparse.ArgumentParser(description="OMEGA7 original Studio, connected local gateway")
     parser.add_argument("--dist",required=True)
@@ -276,6 +313,7 @@ def main():
     parser.add_argument("--port",type=int,default=UI_PORT)
     parser.add_argument("--offline",action="store_true")
     parser.add_argument("--no-browser",action="store_true")
+    parser.add_argument("--self-test",action="store_true",help="Prove compiled gateway against an existing authenticated Hub; no cloud actions")
     args=parser.parse_args()
     root=ordinary(Path(args.root),True)
     if root==Path(root.anchor) or (os.name=="nt" and (root.drive.upper()==os.environ.get("SystemDrive","C:").upper() or root.drive.startswith("\\\\"))):
@@ -285,6 +323,10 @@ def main():
         status,_,data=local_request(root,"GET","/api/hub/status",b"")
         info=json.loads(data)
         if status!=200 or info.get("schema")!="OMEGA_LOCAL_EDGE_HUB_R881" or info.get("physicalPcAccepted") is not False: raise ValueError("AUTHENTICATED_HUB_REQUIRED")
+        if args.self_test:
+            if not args.offline: raise ValueError("SELF_TEST_REQUIRES_OFFLINE")
+            self_test(server)
+            return
         print("OMEGA7 connected Studio ready at "+server.origin,flush=True)
         if not args.no_browser:
             threading.Thread(target=lambda:webbrowser.open(server.launch_url,new=1),daemon=True).start()
