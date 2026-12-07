@@ -41,6 +41,8 @@ jobs:
           node --version
       - name: Exercise address changes, fallback and cleanup for LF and CRLF
         run: node tests/r784-science-address-sync-invariants.mjs
+      - name: R1072 real HTTP asset proof and natural process shutdown
+        run: node tests/r1072-promoted-assets-runtime.mjs
 
   verify:
     runs-on: ubuntu-latest

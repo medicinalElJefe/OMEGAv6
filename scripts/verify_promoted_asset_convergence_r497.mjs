@@ -25,6 +25,7 @@ const allRefs=[...new Set([...entryRefs,...deferredRefs])];
 const expectedAssets=new Map(allRefs.map(ref=>[ref,sha(readFileSync(join('dist',ref.replace(/^\//,''))))]));
 const headers={'cache-control':'no-cache','pragma':'no-cache','accept-encoding':'identity'};
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+let converged=false;
 let last={attempt:0,rootRefs:[],missing:[...entryRefs],hashMismatches:[],rootStatus:0};
 
 for(let attempt=1;attempt<=attempts;attempt++){
@@ -47,9 +48,9 @@ for(let attempt=1;attempt<=attempts;attempt++){
      const [ref,expectedHash]=next;
      try{
       const response=await fetch(`${base}${ref}?r497=${Date.now()}-${attempt}`,{headers,signal:AbortSignal.timeout(15000)});
-      if(!response.ok){hashMismatches.push({ref,state:`HTTP_${response.status}`});continue}
+      if(!response.ok){hashMismatches.push({ref,state:`HTTP_${response.status}`});await response.body?.cancel();continue}
       const type=response.headers.get('content-type')||'';
-      if((ref.endsWith('.js')&&!/(?:javascript|ecmascript)/i.test(type))||(ref.endsWith('.css')&&!/^text\/css\b/i.test(type))){hashMismatches.push({ref,state:'CONTENT_TYPE_MISMATCH',type});continue}
+      if((ref.endsWith('.js')&&!/(?:javascript|ecmascript)/i.test(type))||(ref.endsWith('.css')&&!/^text\/css\b/i.test(type))){hashMismatches.push({ref,state:'CONTENT_TYPE_MISMATCH',type});await response.body?.cancel();continue}
       const actualHash=sha(new Uint8Array(await response.arrayBuffer()));
       if(actualHash!==expectedHash)hashMismatches.push({ref,state:'SHA_MISMATCH',expectedHash,actualHash});
      }catch(error){hashMismatches.push({ref,state:'FETCH_FAILED',error:String(error).slice(0,200)})}
@@ -59,7 +60,10 @@ for(let attempt=1;attempt<=attempts;attempt++){
   last={attempt,rootRefs,missing,hashMismatches,rootStatus:rootResponse.status};
   if(rootResponse.ok&&!missing.length&&!hashMismatches.length){
    console.log(`R497 PROMOTED ASSET CONVERGENCE PASS · exact SHA ${expectedSha} · attempt ${attempt}/${attempts} · root refs ${entryRefs.length} · ${expectedAssets.size} entry and deferred assets byte-identical to promoted dist`);
-   process.exit(0);
+   // Allow Node to drain HTTP/undici and native libuv handles normally.
+   // A forced exit after fetch can abort on Windows even after proof passes.
+   converged=true;
+   break;
   }
   console.log(`R497 WAIT · attempt ${attempt}/${attempts} · root HTTP ${rootResponse.status} · missing ${missing.length} · hash mismatches ${hashMismatches.length}`);
  }catch(error){
@@ -68,4 +72,4 @@ for(let attempt=1;attempt<=attempts;attempt++){
  }
  if(attempt<attempts)await sleep(delayMs);
 }
-throw new Error(`R497 promoted asset convergence timeout for ${expectedSha}: ${JSON.stringify(last).slice(0,5000)}`);
+if(!converged)throw new Error(`R497 promoted asset convergence timeout for ${expectedSha}: ${JSON.stringify(last).slice(0,5000)}`);
