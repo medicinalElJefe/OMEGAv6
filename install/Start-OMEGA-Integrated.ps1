@@ -5,7 +5,8 @@ param(
     [string]$ApprovedRoot,
     [switch]$NoBrowser,
     [switch]$SelfTest,
-    [switch]$NativeDesktop
+    [switch]$NativeDesktop,
+    [switch]$Connected
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -48,6 +49,9 @@ try {
         -not (Test-Path -LiteralPath $server -PathType Leaf)) {
         throw 'Complete native worker and studio server are required'
     }
+    if ($Connected -and $NativeDesktop) { throw 'Connected mode opens the full OMEGA7 workspace; do not combine it with NativeDesktop' }
+    $gateway = Join-Path $package 'OMEGA-Connected-Studio\OMEGA-Connected-Studio.exe'
+    if ($Connected -and -not (Test-Path -LiteralPath $gateway -PathType Leaf)) { throw 'Compiled connected Studio missing from verified package' }
     Write-Host 'OMEGA7 LOCAL STUDIO + BOUNDED WORKER' -ForegroundColor Cyan
     Write-Host ('Approved root: ' + $root)
     $hubArgs = @('--root',('"' + $root + '"'),'--port','8765')
@@ -75,7 +79,8 @@ try {
     }
     if (-not $accepted) { throw 'Authenticated local worker never reached the expected bounded Hub schema' }
     Write-Host 'Local Hub authenticated on 127.0.0.1:8765. No native GPU or paired-PC claim.'
-    Write-Host 'Select Local / Edge Hub in OMEGA7 and load your private token file.'
+    if ($Connected) { Write-Host 'Open Local / Edge Hub and select Connect local workstation. No token copying required.' }
+    else { Write-Host 'Select Local / Edge Hub in OMEGA7 and load your private token file.' }
     if ($NativeDesktop -or $SelfTest) {
         $desktop = Join-Path $package 'OMEGA-Desktop.exe'
         if (-not (Test-Path -LiteralPath $desktop -PathType Leaf)) { throw 'Native desktop executable missing' }
@@ -107,9 +112,20 @@ try {
             throw 'Integrated Hub was not ready alongside the UI'
         }
         Write-Host 'R898 INTEGRATED WIN PASS: compiled Hub + authenticated localhost + OMEGA7 real HTTP, governed boundary retained.'
+        if ($Connected) {
+            & $gateway --dist (Join-Path $package 'dist') --root $root --port 0 --offline --self-test
+            if ($LASTEXITCODE -ne 0) { throw 'R797 compiled connected Studio proof failed' }
+        }
     } elseif (-not $NativeDesktop) {
         # Foreground UI keeps the integrated launcher attached to one lifecycle.
-        & $server -NoBrowser:$NoBrowser -Port 4177
+        if ($Connected) {
+            $gatewayArgs = @('--dist',(Join-Path $package 'dist'),'--root',$root,'--port','4177')
+            if ($NoBrowser) { $gatewayArgs += '--no-browser' }
+            & $gateway @gatewayArgs
+            if ($LASTEXITCODE -ne 0) { throw ('Connected Studio exited with code ' + $LASTEXITCODE) }
+        } else {
+            & $server -NoBrowser:$NoBrowser -Port 4177
+        }
     }
 } finally {
     if ($null -ne $uiProcess -and -not $uiProcess.HasExited) {
