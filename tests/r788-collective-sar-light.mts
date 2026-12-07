@@ -4,7 +4,7 @@ import {prepareSarRasterDisplayR788,rasterVisualValueR283,rasterCoverageR283,typ
 import worker,{addressCandidateR152} from '../services/opticalMachineR152.js';
 import {OPTICAL_UI_R152} from '../services/opticalUiR152.js';
 import {compileOpticalFieldsR791} from '../src/satelliteChainLemmaR3565';
-import {arrayCoverageR791,lensImageR791,lensRgbR791,LENS_FIELDS_R791,opticalReadoutR791,temporalFramesR792,opticalSampleR793} from '../src/system/sarLensEvidenceR791.js';
+import {arrayCoverageR791,lensImageR791,lensRgbR791,LENS_FIELDS_R791,opticalReadoutR791,temporalFramesR792,opticalSampleR793,fieldExplanationR794} from '../src/system/sarLensEvidenceR791.js';
 
 assert.deepEqual(summarizeFieldR788([0,999,NaN,4],4,[1,0,1,1]),{expected:4,actual:2,masked:1,nonfinite:1,shape:true,bound:true,complete:false,range:[0,4]});
 const r:SarRasterFieldR283={width:2,height:2,sourceId:'synthetic-test',native:true,validMask:[1,0,1,1],nativeIntensity:[1,999,NaN,3],amplitudeDb:[-10,-10,-10,-10],phaseRad:[0,1,NaN,Math.PI],sigma0:[1,1,0,4]};
@@ -215,3 +215,29 @@ console.log('R792 TEMPORAL COMPARISON PASS · exact earlier/later RGB · derived
  for(const [r,c] of [[-1,0],[0,256],[256,0],[.5,0],[0,NaN]])assert.equal(opticalSampleR793(fixture793,r,c),null);
  for(const invalid of [{...fixture793,state:'LOADING'},{...fixture793,state:'UNAVAILABLE'},{...fixture793,previousRgb:undefined},{...fixture793,sourceMask:[]},{...fixture793,pairMask:[]},{...fixture793,anchors:{...fixture793.anchors,evidenceHash:''}}])assert.equal(opticalSampleR793(invalid,73,91),null);
  console.log('R793 SAMPLE INSPECTION PASS · twelve exact sample values and colors · explicit masked/nonfinite/unbound states · no physical promotion');
+
+ // R794 explanations follow the admitted field, never generic radar labels.
+ for(const view of Object.keys(LENS_FIELDS_R791)){
+  const explanation=fieldExplanationR794({view,admission:'OPTICAL',coverage:coverage791,source:anchors791.sourceLayer,dates:anchors791.currentDate+' / '+anchors791.previousDate});
+  assert.ok(explanation);
+  assert.equal(explanation.title,LENS_FIELDS_R791[view][0]);
+  assert.equal(explanation.units,LENS_FIELDS_R791[view][1]);
+  assert.equal(explanation.coverage,'3/4 valid samples');
+  assert.equal(explanation.source,anchors791.sourceLayer);
+  assert.equal(explanation.physicalSarAdmitted,false);
+  assert.equal(explanation.evidence,view==='SOURCE'?'Observed optical context':'Derived optical index');
+  assert.ok(explanation.reading.length>20&&explanation.formula.length>10&&explanation.boundary.length>20);
+  assert.equal(fieldExplanationR794({view,admission:'OPTICAL',coverage:coverage791,source:'',dates:'date'}),null);
+  const held=fieldExplanationR794({view,admission:'HELD'});
+  assert.equal(held.coverage,'No admitted field samples');
+  assert.equal(held.formula,'No admitted calculation');
+  const demo=fieldExplanationR794({view,admission:'DEMO'});
+  assert.equal(demo.coverage,'No observed samples');
+  assert.equal(demo.physicalSarAdmitted,false);
+ }
+ const actual794={field:'sigma0',units:'linear sigma0',evidenceClass:'OBSERVED_CALIBRATED',interpretation:'Returned calibrated backscatter field.',formula:'Declared upstream calibration'};
+ const native794=fieldExplanationR794({view:'AMPLITUDE',admission:'NATIVE',result:actual794,coverage:coverage791,source:'native-source',dates:'2026-12-05'});
+ assert.equal(native794.title,actual794.field);assert.equal(native794.units,actual794.units);assert.equal(native794.formula,actual794.formula);assert.equal(native794.evidence,actual794.evidenceClass);assert.equal(native794.coverage,'3/4 valid samples');
+ assert.equal(fieldExplanationR794({view:'SOURCE',admission:'CONTEXT'}).evidence,'Catalogue context only');
+ assert.equal(fieldExplanationR794({view:'UNKNOWN',admission:'OPTICAL',coverage:coverage791,source:'x',dates:'x'}),null);
+ console.log('R794 FOCUSED EXPLANATION PASS · twelve admitted optical formulas, native metadata, held and demonstration truth boundaries');

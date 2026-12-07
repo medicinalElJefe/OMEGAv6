@@ -305,9 +305,17 @@ try{
   if(await sar.locator('.r280-left').isVisible()||await sar.locator('.r280-right').isVisible())throw new Error(`${label}: SAR must default field-first with inspectors yielded`);const restored=sar.getByRole('button',{name:'RESTORE INSPECTORS',exact:true});await restored.waitFor({state:'visible',timeout:10000});await restored.click();if(!(await sar.locator('.r280-left').isVisible())||!(await sar.locator('.r280-right').isVisible()))throw new Error(`${label}: SAR inspectors did not restore on request`);await sar.getByRole('button',{name:'FOCUS FIELD',exact:true}).click();if(await sar.locator('.r280-left').isVisible()||await sar.locator('.r280-right').isVisible())throw new Error(`${label}: SAR focus field did not yield inspectors`);
   const cards=page.locator('.r284-lens-card');
   if(await cards.count()!==12)throw new Error(`${label}: expected exactly 12 analytical lenses`);
+  // Census the real DOM identities, then verify each visible title after
+  // scrolling; offscreen paint/layout may be deferred on mobile.
+  const identities=await cards.evaluateAll(nodes=>nodes.map(el=>({id:el.getAttribute('data-r794-lens-id'),title:el.querySelector('header b')?.textContent?.trim()})));
+  if(JSON.stringify(identities)!==JSON.stringify(LENS_IDS.map(id=>({id,title:id.replaceAll('_',' ')}))))throw new Error(`${label}: incorrect ordered lens census ${JSON.stringify(identities)}`);
   const names=new Set();
   for(let i=0;i<12;i++){
-   const card=cards.nth(i);names.add((await card.locator('header b').innerText()).trim());await card.click();
+   const card=cards.nth(i);await card.scrollIntoViewIfNeeded();
+   const heading=card.locator('header b');await heading.waitFor({state:'visible',timeout:10000});
+   const name=(await heading.innerText()).trim();
+   if(name!==LENS_IDS[i].replaceAll('_',' '))throw new Error(`${label}: visible lens title mismatch ${i}: ${JSON.stringify(name)} expected ${LENS_IDS[i]}`);
+   names.add(name);await card.click();
    await page.waitForFunction(index=>document.querySelectorAll('.r284-lens-card')[index]?.getAttribute('data-active')==='true',i,{timeout:10000});
    await waitSarAnalytical(page,10000);
    const field=await sarAnalyticalState(sarInstrument);if(field.kind==='PENDING'||field.count<4096||field.unique<8)throw new Error(`${label}: ${LENS_IDS[i]} lacks a material derived/native analytical field ${JSON.stringify(field)}`);
@@ -364,9 +372,41 @@ try{
      if(restored.mode!=='PAIR'||restored.frames.length!==3||!restored.changeMatches||restored.hash!==initial.hash)throw new Error(`${label}: R792 restore failed`);
     }else if(await panel.getAttribute('data-r792-state')!=='NATIVE_SINGLE_FIELD')throw new Error(`${label}: R792 native field cannot invent observed temporal frames`);
    }
+   // R794: visible explanation must match the selected admitted field.
+   const explanation=sarInstrument.locator('.r794-explanation');
+   await explanation.waitFor({state:'visible',timeout:10000});
+   const explanatoryText=await explanation.innerText();
+   if(!explanatoryText.includes('How to read it')||!explanatoryText.includes('Interpretation limit:')||!explanatoryText.includes('Valid coverage'))throw new Error(`${label}: R794 explanation incomplete`);
+   if(selectedProof.optical){
+    const expected=LENS_IDS[i]==='SOURCE'?'Observed optical context':'Derived optical index';
+    if(await explanation.getAttribute('data-r794-evidence')!==expected||!explanatoryText.includes(LENS_FIELDS_R791[LENS_IDS[i]][0])||!explanatoryText.includes(selectedProof.actual+'/'+selectedProof.expected+' valid samples'))throw new Error(`${label}: R794 explanation does not follow selected optical field`);
+   }
+   const detail=explanation.locator('details.r794-detail');
+   if(i===0){
+    if(await detail.getAttribute('open')!==null)throw new Error(`${label}: R794 calculation disclosure must start closed`);
+    await detail.locator('summary').click();
+    if(await detail.getAttribute('open')===null||!(await detail.innerText()).includes('Calculation'))throw new Error(`${label}: R794 calculation disclosure failed`);
+    await detail.locator('summary').click();
+    if(await detail.getAttribute('open')!==null)throw new Error(`${label}: R794 calculation disclosure failed to close`);
+    if(selectedProof.optical){
+     const sample=sarInstrument.locator('.r794-sample-disclosure');
+     if(await sample.getAttribute('open')!==null)throw new Error(`${label}: R794 sample inspector must start closed`);
+     await sample.locator('summary').click();
+     const inspector=sample.locator('.r793-inspector');
+     await inspector.waitFor({state:'visible',timeout:10000});
+     const row=inspector.getByRole('spinbutton',{name:'Optical sample row'}),column=inspector.getByRole('spinbutton',{name:'Optical sample column'});
+     await row.fill('0');await column.fill('0');
+     if(await inspector.getAttribute('data-r793-index')!=='0'||await inspector.locator('[data-r793-field]').count()!==12)throw new Error(`${label}: R793 sample address/field census mismatch`);
+     await inspector.getByRole('button',{name:'Center sample',exact:true}).click();
+     const n=Math.sqrt(selectedProof.expected),center=Math.floor(n/2);
+     if(await inspector.getAttribute('data-r793-index')!==String(center*n+center))throw new Error(`${label}: R793 center recovery failed`);
+     await sample.locator('summary').click();
+     if(await sample.getAttribute('open')!==null)throw new Error(`${label}: R794 sample disclosure failed to close`);
+    }
+   }
    await contained(page,`${label} SAR lens ${i+1}`);
   }
-  if(names.size!==12)throw new Error(`${label}: duplicate lens identities`);
+  if(names.size!==12)throw new Error(`${label}: duplicate lens identities ${JSON.stringify([...names])}`);
   for(const mode of ['SLC','GRD']){
    const control=sar.locator('.r285-mode button').filter({hasText:mode}).first();await control.click();
    if(await control.getAttribute('aria-pressed')!=='true')throw new Error(`${label}: ${mode} did not activate`);
