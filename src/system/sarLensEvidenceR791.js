@@ -95,3 +95,19 @@ export function opticalReadoutR791(view,coverage,anchors){
  const gradient='linear-gradient(90deg, '+stops.join(', ')+')';
  return {meaning,units,low,high,gradient,evidence,coverage:coverage.actual+'/'+coverage.expected+' valid samples',range:coverage.range.map(v=>Number(v.toPrecision(4))).join(' … '),source:anchors.sourceLayer,dates:view==='SOURCE'?anchors.currentDate:anchors.currentDate+' / '+anchors.previousDate,physicalSarAdmitted:false};
 }
+
+// R792: two returned observations and one derived change field, never an
+// invented animation. The earlier image is held unless its admitted identity,
+// dimensions and current pair are all present. Pixel validity follows R791.
+export function temporalFramesR792(lemma){
+ if(lemma?.state!=='READY'||!lemma.anchors?.evidenceBound||!lemma.anchors.evidenceHash||!lemma.anchors.sourceLayer)return null;
+ const n=lemma.resolution,N=n*n,a=lemma.sourceRgb,b=lemma.previousRgb,change=lemma.fields?.TIME_STACK,mask=lemma.pairMask;
+ const current=lemma.anchors.currentDate,previous=lemma.anchors.previousDate;
+ if(!Number.isSafeInteger(n)||n<1||n>256||!(a instanceof Uint8ClampedArray)||!(b instanceof Uint8ClampedArray)||a.length!==N*4||b.length!==N*4||!change||change.length!==N||!mask||mask.length!==N||!/^\d{4}-\d{2}-\d{2}$/.test(current||'')||!/^\d{4}-\d{2}-\d{2}$/.test(previous||'')||previous>=current)return null;
+ const days=(Date.parse(current)-Date.parse(previous))/86400000;
+ if(!Number.isSafeInteger(days)||days<1||new Date(Date.parse(current)).toISOString().slice(0,10)!==current||new Date(Date.parse(previous)).toISOString().slice(0,10)!==previous)return null;
+ const frame=(rgb,date)=>({date,image:lensImageR791('SOURCE',n,n,i=>rgb[i*4+3]>=26?(.2126*rgb[i*4]+.7152*rgb[i*4+1]+.0722*rgb[i*4+2])/255:NaN,{proxy:true,sourceRgb:rgb})});
+ const earlier=frame(b,previous),later=frame(a,current),difference=lensImageR791('TIME_STACK',n,n,i=>mask[i]===1&&a[i*4+3]>=26&&b[i*4+3]>=26?change[i]:NaN,{proxy:true});
+ if(!earlier.image.actual||!later.image.actual||!difference.actual||difference.actual!==arrayCoverageR791(change,n,n,mask).actual)return null;
+ return {earlier,later,difference,days,source:lemma.anchors.sourceLayer,evidenceHash:lemma.anchors.evidenceHash,positions:N,observations:2,physicalSarAdmitted:false};
+}

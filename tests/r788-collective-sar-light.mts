@@ -4,7 +4,7 @@ import {prepareSarRasterDisplayR788,rasterVisualValueR283,rasterCoverageR283,typ
 import worker,{addressCandidateR152} from '../services/opticalMachineR152.js';
 import {OPTICAL_UI_R152} from '../services/opticalUiR152.js';
 import {compileOpticalFieldsR791} from '../src/satelliteChainLemmaR3565';
-import {arrayCoverageR791,lensImageR791,lensRgbR791,LENS_FIELDS_R791,opticalReadoutR791} from '../src/system/sarLensEvidenceR791.js';
+import {arrayCoverageR791,lensImageR791,lensRgbR791,LENS_FIELDS_R791,opticalReadoutR791,temporalFramesR792} from '../src/system/sarLensEvidenceR791.js';
 
 assert.deepEqual(summarizeFieldR788([0,999,NaN,4],4,[1,0,1,1]),{expected:4,actual:2,masked:1,nonfinite:1,shape:true,bound:true,complete:false,range:[0,4]});
 const r:SarRasterFieldR283={width:2,height:2,sourceId:'synthetic-test',native:true,validMask:[1,0,1,1],nativeIntensity:[1,999,NaN,3],amplitudeDb:[-10,-10,-10,-10],phaseRad:[0,1,NaN,Math.PI],sigma0:[1,1,0,4]};
@@ -137,3 +137,45 @@ assert.equal(opticalReadoutR791('DEFORMATION',arrayCoverageR791([NaN],1,1),ancho
 assert.equal(opticalReadoutR791('SOURCE',arrayCoverageR791([1],2,2),anchors791),null);
 assert.equal(opticalReadoutR791('UNRECOGNIZED',coverage791,anchors791),null);
 console.log('R791.1 SELECTED LENS PASS · exact field terminology, dates, units and coverage · no physical SAR promotion');
+
+// R792: exactly two returned RGB observations, separate from the derived field.
+const temporalFixture792={state:'READY',resolution:side791,sourceRgb:a791,previousRgb:b791,pairMask:compiled791.pairMask,fields:compiled791.fields,anchors:{...anchors791,evidenceBound:true,evidenceHash:'synthetic-r792-fixture'}};
+const frames792=temporalFramesR792(temporalFixture792);
+assert.ok(frames792);
+assert.equal(frames792.observations,2);
+assert.equal(frames792.positions,size791);
+assert.equal(frames792.days,7);
+assert.equal(frames792.source,anchors791.sourceLayer);
+assert.equal(frames792.evidenceHash,temporalFixture792.anchors.evidenceHash);
+assert.equal(frames792.physicalSarAdmitted,false);
+assert.equal(frames792.earlier.date,anchors791.previousDate);
+assert.equal(frames792.later.date,anchors791.currentDate);
+assert.equal(frames792.earlier.image.actual,size791-1);
+assert.equal(frames792.later.image.actual,size791-1);
+assert.equal(frames792.difference.actual,size791-6);
+assert.deepEqual(frames792.later.image.rgba,rgb791.rgba);
+assert.deepEqual(frames792.difference.rgba,lensImageR791('TIME_STACK',side791,side791,i=>compiled791.fields.TIME_STACK[i],{proxy:true}).rgba);
+assert.deepEqual(Array.from(frames792.earlier.image.rgba.slice(sample791*4,sample791*4+4)),Array.from(b791.slice(sample791*4,sample791*4+4)));
+assert.notDeepEqual(Array.from(frames792.earlier.image.rgba.slice(sample791*4,sample791*4+4)),Array.from(frames792.later.image.rgba.slice(sample791*4,sample791*4+4)));
+assert.equal(frames792.later.image.rgba[excluded791*4+3],0);
+assert.equal(frames792.earlier.image.rgba[excluded791*4+3],255);
+assert.equal(frames792.earlier.image.rgba[(excluded791+10)*4+3],0);
+assert.equal(frames792.later.image.rgba[(excluded791+10)*4+3],255);
+assert.equal(frames792.difference.rgba[excluded791*4+3],0);
+assert.equal(frames792.difference.rgba[(excluded791+1)*4+3],0);
+assert.equal(frames792.difference.rgba[(excluded791+10)*4+3],0);
+assert.equal(frames792.earlier.image.rgba[3],255);
+for(const invalid of [
+ {...temporalFixture792,state:'LOADING'},
+ {...temporalFixture792,state:'UNAVAILABLE'},
+ {...temporalFixture792,previousRgb:undefined},
+ {...temporalFixture792,sourceRgb:new Uint8ClampedArray(4)},
+ {...temporalFixture792,previousRgb:new Uint8ClampedArray(size791*4)},
+ {...temporalFixture792,resolution:257},
+ {...temporalFixture792,pairMask:new Uint8Array(size791-1)},
+ {...temporalFixture792,pairMask:new Uint8Array(size791)},
+ {...temporalFixture792,fields:{}},
+ {...temporalFixture792,fields:{TIME_STACK:[0]}},
+ ...[{evidenceBound:false},{evidenceHash:''},{sourceLayer:''},{previousDate:''},{previousDate:anchors791.currentDate},{previousDate:'2026-12-06'},{previousDate:'2026-02-30'},{currentDate:'2026-13-05'}].map(change=>({...temporalFixture792,anchors:{...temporalFixture792.anchors,...change}}))
+])assert.equal(temporalFramesR792(invalid),null);
+console.log('R792 TEMPORAL COMPARISON PASS · exact earlier/later RGB · derived change equality · independent and pair masks · two real dates only · fail-closed missing provenance');
