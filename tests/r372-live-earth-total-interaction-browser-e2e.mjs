@@ -311,10 +311,19 @@ try{
   if(JSON.stringify(identities)!==JSON.stringify(LENS_IDS.map(id=>({id,title:id.replaceAll('_',' ')}))))throw new Error(`${label}: incorrect ordered lens census ${JSON.stringify(identities)}`);
   const names=new Set();
   for(let i=0;i<12;i++){
-   const card=cards.nth(i);await card.scrollIntoViewIfNeeded();
-   const heading=card.locator('header b');await heading.waitFor({state:'visible',timeout:10000});
+   const card=cards.nth(i),expectedTitle=LENS_IDS[i].replaceAll('_',' ');
+   const heading=card.locator('header b');await heading.scrollIntoViewIfNeeded({timeout:10000});
+   await heading.waitFor({state:'visible',timeout:10000});
+   // Wait for a real rendered title in the viewport, not just a DOM node or
+   // nonzero bounding box. Deferred layout previously returned empty innerText.
+   await page.waitForFunction(({index,expected})=>{
+    const title=document.querySelectorAll('.r284-lens-card')[index]?.querySelector('header b');
+    if(!title)return false;
+    const rect=title.getBoundingClientRect(),style=getComputedStyle(title);
+    return title.innerText.trim()===expected&&rect.width>0&&rect.height>0&&rect.bottom>0&&rect.top<innerHeight&&rect.right>0&&rect.left<innerWidth&&style.visibility==='visible'&&style.display!=='none';
+   },{index:i,expected:expectedTitle},{timeout:10000});
    const name=(await heading.innerText()).trim();
-   if(name!==LENS_IDS[i].replaceAll('_',' '))throw new Error(`${label}: visible lens title mismatch ${i}: ${JSON.stringify(name)} expected ${LENS_IDS[i]}`);
+   if(name!==expectedTitle)throw new Error(`${label}: visible lens title mismatch ${i}: ${JSON.stringify(name)} expected ${expectedTitle}`);
    names.add(name);await card.click();
    await page.waitForFunction(index=>document.querySelectorAll('.r284-lens-card')[index]?.getAttribute('data-active')==='true',i,{timeout:10000});
    await waitSarAnalytical(page,10000);

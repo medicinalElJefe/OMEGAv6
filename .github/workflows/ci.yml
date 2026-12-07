@@ -240,6 +240,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Prove R787.1 source disclosure containment with internal clipping negative control
         run: node tests/r787-anchor-disclosure-browser.mjs
+      - name: Prove R795 actual instrument lens rendering before production promotion
+        run: node tests/r795-mobile-lens-rendering-browser.mjs
       - name: Start isolated portable evidence preview
         shell: bash
         run: |
