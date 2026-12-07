@@ -158,3 +158,21 @@
 .r792-frames figure{display:grid;gap:6px;min-width:0;margin:0;padding:8px;border:1px solid #2c4653;border-radius:7px}
 .r792-frames canvas{display:block;width:100%;max-height:320px;height:auto;object-fit:contain;image-rendering:pixelated;background:repeating-linear-gradient(135deg,#101b23 0 5px,#1b2932 5px 6px,#101b23 6px 11px);border-radius:4px}
 .r792-frames[data-r792-mode]:not([data-r792-mode="PAIR"]) figure{width:100%;max-width:620px;justify-self:center}
+
+/* R793: inspect actual sample relationships outside the unobstructed viewport. */
+.r793-inspector{display:grid;gap:10px;min-width:0;padding:12px;border:1px solid #2c4653;border-radius:10px;background:#0c1b24;color:#c2d5dc;font-size:12px;overflow-wrap:anywhere}
+.r793-inspector header,.r793-position{display:grid;gap:4px}
+.r793-inspector header span,.r793-inspector small,.r793-position span{color:#a4bec9;font-size:11px;line-height:1.4}
+.r793-coordinates{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.r793-coordinates label{display:grid;gap:4px;flex:1 1 95px;min-width:0}
+.r793-coordinates input,.r793-coordinates button{min-height:38px;max-width:100%;box-sizing:border-box;border:1px solid #3e5965;border-radius:5px;background:#122832;color:#d2e4e8;padding:6px 8px;font:inherit}
+.r793-coordinates input{width:100%}
+.r793-coordinates button:focus-visible,.r793-coordinates input:focus-visible{outline:2px solid #83d2cb;outline-offset:2px}
+.r793-rgb,.r793-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr));gap:6px}
+.r793-rgb>div,.r793-fields>div{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:7px;min-width:0;padding:6px;border:1px solid #2c4653;border-radius:5px}
+.r793-rgb>div{grid-template-columns:18px minmax(0,1fr)}
+.r793-rgb i,.r793-fields i{display:block;width:18px;height:18px;border-radius:3px;border:1px solid #50646e;background:repeating-linear-gradient(135deg,#101b23 0 4px,#344550 4px 5px)}
+.r793-rgb span,.r793-fields span{display:grid;gap:3px;min-width:0}
+.r793-fields strong{font-size:10px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.r793-fields [data-r793-selected="true"]{border-color:#83d2cb;background:#18353d}
+.r793-fields [data-r793-validity]:not([data-r793-validity="VALID"]) strong{color:#e2bc76}
