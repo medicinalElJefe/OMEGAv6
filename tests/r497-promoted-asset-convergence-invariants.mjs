@@ -43,4 +43,7 @@ const app=fs.readFileSync('src/App.tsx','utf8');assert.ok(app.includes('reloadLe
 
 assert.ok(proof.includes('const missing=entryRefs.filter(ref=>!rootSet.has(ref))'),'Deferred assets must not be required in root HTML');
 assert.ok(proof.includes('const queue=[...expectedAssets]'),'Every emitted executable/style chunk must still be fetched');
+// Success must preserve a natural zero exit, not force native HTTP teardown.
+assert.doesNotMatch(proof,/\bprocess\s*\.\s*exit\s*\(/,'R497 must drain native HTTP handles instead of forcing process exit');
+assert.ok(proof.includes('if(!converged)throw new Error('),'R497 must still fail on exhausted convergence attempts');
 await import('./r1072-promoted-assets-runtime.mjs');
