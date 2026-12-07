@@ -305,11 +305,24 @@ try{
   if(await sar.locator('.r280-left').isVisible()||await sar.locator('.r280-right').isVisible())throw new Error(`${label}: SAR must default field-first with inspectors yielded`);const restored=sar.getByRole('button',{name:'RESTORE INSPECTORS',exact:true});await restored.waitFor({state:'visible',timeout:10000});await restored.click();if(!(await sar.locator('.r280-left').isVisible())||!(await sar.locator('.r280-right').isVisible()))throw new Error(`${label}: SAR inspectors did not restore on request`);await sar.getByRole('button',{name:'FOCUS FIELD',exact:true}).click();if(await sar.locator('.r280-left').isVisible()||await sar.locator('.r280-right').isVisible())throw new Error(`${label}: SAR focus field did not yield inspectors`);
   const cards=page.locator('.r284-lens-card');
   if(await cards.count()!==12)throw new Error(`${label}: expected exactly 12 analytical lenses`);
+  const ids=await cards.evaluateAll(els=>els.map(el=>el.getAttribute('data-lens-id')));
+  if(JSON.stringify(ids)!==JSON.stringify(LENS_IDS))throw new Error(`${label}: lens identity/order mismatch ${JSON.stringify(ids)}`);
   const names=new Set();
   for(let i=0;i<12;i++){
-   const card=cards.nth(i);names.add((await card.locator('header b').innerText()).trim());await card.click();
+   const id=LENS_IDS[i],card=cards.nth(i),expectedName=id.replaceAll('_',' ');
+   // Mobile content-visibility:auto can skip offscreen layout. Actuate each
+   // card before inspecting its rendered label; retain strict identity proof.
+   await card.scrollIntoViewIfNeeded({timeout:10000});await card.click();
    await page.waitForFunction(index=>document.querySelectorAll('.r284-lens-card')[index]?.getAttribute('data-active')==='true',i,{timeout:10000});
    await waitSarAnalytical(page,10000);
+   await card.scrollIntoViewIfNeeded({timeout:10000});
+   await page.waitForFunction(({index,id,name})=>{
+    const el=document.querySelectorAll('.r284-lens-card')[index],title=el?.querySelector('header b');
+    return el?.getAttribute('data-lens-id')===id&&el.getAttribute('data-active')==='true'&&title?.getClientRects().length>0&&title.innerText.replace(/\s+/g,' ').trim()===name&&getComputedStyle(title).visibility==='visible';
+   },{index:i,id,name:expectedName},{timeout:10000});
+   const renderedName=(await card.locator('header b').innerText()).replace(/\s+/g,' ').trim();
+   if(renderedName!==expectedName)throw new Error(`${label}: ${id} rendered label mismatch ${JSON.stringify(renderedName)}`);
+   names.add(renderedName);
    const field=await sarAnalyticalState(sarInstrument);if(field.kind==='PENDING'||field.count<4096||field.unique<8)throw new Error(`${label}: ${LENS_IDS[i]} lacks a material derived/native analytical field ${JSON.stringify(field)}`);
    const blockers=await sarInstrument.locator('.r280-screen').locator('.r3565-lemma-badge,.r284-view-readout,.r285-field-empty,.r280-geometry-overlay,.r284-geometry-hud,.r280-range-labels,.r284-scale').evaluateAll(els=>els.filter(el=>getComputedStyle(el).display!=='none'&&getComputedStyle(el).visibility!=='hidden').length);if(blockers!==0)throw new Error(`${label}: ${LENS_IDS[i]} clean SAR view still has ${blockers} obstructing overlay(s)`);
    const statusNode=sarInstrument.locator('.r374-below-canvas-status'),geometry=await stableSarStatusGeometry(sarInstrument,LENS_IDS[i]);
@@ -366,7 +379,7 @@ try{
    }
    await contained(page,`${label} SAR lens ${i+1}`);
   }
-  if(names.size!==12)throw new Error(`${label}: duplicate lens identities`);
+  if(names.size!==12)throw new Error(`${label}: duplicate rendered lens identities ${JSON.stringify([...names])}`);
   for(const mode of ['SLC','GRD']){
    const control=sar.locator('.r285-mode button').filter({hasText:mode}).first();await control.click();
    if(await control.getAttribute('aria-pressed')!=='true')throw new Error(`${label}: ${mode} did not activate`);
