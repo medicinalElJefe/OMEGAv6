@@ -242,6 +242,8 @@ jobs:
         run: node tests/r787-anchor-disclosure-browser.mjs
       - name: Prove R795 actual instrument lens rendering before production promotion
         run: node tests/r795-mobile-lens-rendering-browser.mjs
+      - name: Prove R797 full Studio owner session and actual persistent tensor job
+        run: node tests/r797-connected-workstation-browser.mjs
       - name: Start isolated portable evidence preview
         shell: bash
         run: |
