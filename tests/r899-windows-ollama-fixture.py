@@ -12,8 +12,8 @@ PORT = 11434
 MODEL = "omega-ci-fixture:latest"
 PROMPT = "R899_EXECUTION_PROOF_PROMPT"
 RESPONSE = "R899_COMPILED_WORKER_RETURNED_ACTUAL_LOCAL_HTTP_RESPONSE"
-FIRST_CHAT = "User:\nNative conversation turn 0\nAssistant:\n"
-SECOND_CHAT = "User:\nNative conversation turn 0\nAssistant:\n" + RESPONSE + "\n\nUser:\nNative conversation turn 1\nAssistant:\n"
+FIRST_CHAT = json.dumps({"schema":"OMEGA_NATIVE_CHAT_CONTEXT_R1360","history":[],"omittedPriorTurns":0,"currentUserMessage":"Native conversation turn 0"},ensure_ascii=False,separators=(",",":"))
+SECOND_CHAT = json.dumps({"schema":"OMEGA_NATIVE_CHAT_CONTEXT_R1360","history":[{"user":"Native conversation turn 0","assistant":RESPONSE}],"omittedPriorTurns":0,"currentUserMessage":"Native conversation turn 1"},ensure_ascii=False,separators=(",",":"))
 EXACT_PROMPTS = {PROMPT, FIRST_CHAT, SECOND_CHAT}
 
 
@@ -44,6 +44,8 @@ class Fixture(BaseHTTPRequestHandler):
         if (body.get("model") != MODEL or body.get("prompt") not in EXACT_PROMPTS or
                 body.get("stream") is not False or body.get("options", {}).get("num_predict") != 32):
             return self._send(422, {"error": "fixture exact model/prompt/bounds mismatch"})
+        if body["prompt"] in (FIRST_CHAT,SECOND_CHAT) and ("Follow its language" not in body.get("system","") or body.get("keep_alive")!="10m"):
+            return self._send(422, {"error":"fixture native chat policy mismatch"})
         self._send(200, {
             "model": MODEL,
             "response": RESPONSE,
