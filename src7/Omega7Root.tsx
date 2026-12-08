@@ -40,6 +40,9 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
  const [development,setDevelopment]=useState<R468Snapshot|null>(null);
  const [recoveredOpen,setRecoveredOpen]=useState(false);
  const [libraryOpen,setLibraryOpen]=useState(false);
+ const isLocalWorkstation=typeof window!=='undefined'&&window.location.origin==='http://127.0.0.1:4177';
+ const [overviewOpen,setOverviewOpen]=useState(()=>{if(!isLocalWorkstation)return true;try{return localStorage.getItem('omega7.home.overview.r798')==='true'}catch{return false}});
+ const toggleOverview=()=>setOverviewOpen(current=>{const next=!current;try{localStorage.setItem('omega7.home.overview.r798',String(next))}catch{}return next});
  const [uxAtlasOpen,setUxAtlasOpen]=useState(false);
  const [recoveredFamily,setRecoveredFamily]=useState<VisibleFamilyR486|'ALL'>('ALL');
  const [previousSoftwareQuery,setPreviousSoftwareQuery]=useState('');
@@ -203,7 +206,9 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
 
      {state.domain==='HOME'&&<Suspense fallback={<p role='status'>Opening your projects…</p>}><ObjectiveWorkspace onNavigate={open}/></Suspense>}
      {state.domain==='HOME'&&<nav className='o7-r1018-launch-actions o7-r1019-launch-strip' data-r1017-execution-entry='SAI_LAB' aria-label='Quick launch workspace'><button type='button' onClick={()=>setLibraryOpen(true)}><b>All tools</b><span>{OMEGA7_CAPABILITIES.length}</span></button><button type='button' onClick={()=>open('SAI Lab')}><b>Open SAI Lab</b><span>Cloud execution</span></button><button type='button' onClick={()=>open('Atlas')}><b>State Atlas</b><span>Explore</span></button><button type='button' onClick={()=>open('Hybrid Link')}><b>Hybrid Link</b><span>Device</span></button><button type='button' onClick={()=>open('Evidence & Proof')}><b>Evidence</b><span>Proof</span></button></nav>}
-     {state.domain==='HOME'&&<section className='o7-home-visual o7-home-established' data-r510-visual-restoration='CURRENT_R71_CANONICAL_HOME'>
+     {state.domain==='HOME'&&<Suspense fallback={<p role='status'>Loading live operational evidence…</p>}><OperationalTruthR495 depth={state.depth} onNavigate={open}/></Suspense>}
+     {state.domain==='HOME'&&<section className='o7-r798-reference-control' aria-label='Full system overview'><div><strong>Explore the complete system</strong><small>Original visual instruments, capability geometry and recovered research remain available.</small></div><button type='button' data-r798-overview-toggle aria-expanded={overviewOpen} onClick={toggleOverview}>{overviewOpen?'Focus on work':'Show full system overview'}</button></section>}
+     {state.domain==='HOME'&&overviewOpen&&<section className='o7-home-visual o7-home-established' data-r510-visual-restoration='CURRENT_R71_CANONICAL_HOME'>
       <Suspense fallback={<div className='o7-home-stage-loading'>Materializing current OMEGA visual system…</div>}>
        <OmegaHomeR71
         embedded
@@ -213,10 +218,10 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
        />
       </Suspense>
      </section>}
-     {state.domain==='HOME'&&<R519VisualNavigation domain='HOME' onNavigate={open}/>}
+     {state.domain==='HOME'&&overviewOpen&&<R519VisualNavigation domain='HOME' onNavigate={open}/>}
 
-     {state.domain==='HOME'&&<Suspense fallback={<p role='status'>Loading live operational evidence…</p>}><OperationalTruthR495 depth={state.depth} onNavigate={open}/></Suspense>}
-     {state.domain==='HOME'&&<section className='o7-recovered' data-r486-visible-convergence='true'>
+
+     {state.domain==='HOME'&&overviewOpen&&<section className='o7-recovered' data-r486-visible-convergence='true'>
       <header><div><span>Recovered capability fabric</span><h2>Your recovered work is connected to the product</h2><p>{R486_VISIBLE_SUMMARY.total} recovered capability lineages now resolve through their current OMEGA executors. Open the function you need; lineage, gate and authority stay attached underneath.</p></div><button onClick={()=>setRecoveredOpen(x=>!x)}>{recoveredOpen?'Hide recovered capabilities':'Browse recovered capabilities'}</button></header>
       <div className='o7-recovered-summary'><article><b>{R486_VISIBLE_SUMMARY.executesNow}</b><span>execute now</span></article><article><b>{R486_VISIBLE_SUMMARY.adapters}</b><span>active adapters</span></article><article><b>{R486_VISIBLE_SUMMARY.truthGated}</b><span>truth/device gated</span></article><article><b>{R486_VISIBLE_SUMMARY.routable}/{R486_VISIBLE_SUMMARY.total}</b><span>bound to current routes</span></article></div>
       {recoveredOpen&&<>
@@ -242,7 +247,7 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
       <div>{domainRecovered.map(x=><button key={x.id} onClick={()=>launchRecovered(x)} data-state={x.state.toLowerCase()} data-r512-recovered-launch={x.id} data-r512-recovered-route={x.route}><span><b>{x.name}</b><small>{x.operation}</small></span><em>{x.state==='TRUTH_GATED'?'Evidence gate':x.state==='EXECUTES_AS_ADAPTER'?'Adapter':'Run now'}</em></button>)}</div>
      </section>}
 
-     <section className='o7-capability-section'>
+     {(state.domain!=='HOME'||overviewOpen)&&<section className='o7-capability-section'>
       <header><div><b>{state.domain==='HOME'?'Capabilities':'Available tools'}</b><span>{results.length} shown · {OMEGA7_CAPABILITIES.length} inherited from OMEGAv6</span></div>{state.domain!=='HOME'&&<button onClick={()=>dispatch({type:'COMMAND',open:true})}>Find anything</button>}</header>
       <div className='o7-capability-grid o7-capability-grid-r512'>
        {(['READY','GATED'] as const).map(section=>{const rows=results.filter(cap=>section==='READY'?cap.availability==='READY':cap.availability!=='READY');if(!rows.length)return null;return <Fragment key={section}><h3 className='o7-capability-group-title'>{section==='READY'?'Ready now':'Needs evidence / connection'} <span>{rows.length}</span></h3>{rows.map(cap=><article key={cap.id} data-health={cap.availability.toLowerCase()} data-native={isOmega7NativeRoute(cap.legacyRoute)?'true':'false'} data-capability-route={cap.legacyRoute}>
@@ -251,7 +256,7 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
         {state.depth!=='STANDARD'&&<details><summary>Technical details</summary><dl><div><dt>Route</dt><dd>{cap.legacyRoute}</dd></div><div><dt>Family</dt><dd>{cap.family}</dd></div><div><dt>Authority</dt><dd>{cap.authority}</dd></div><div><dt>Boundary</dt><dd>{cap.sourceBoundary}</dd></div><div><dt>Reality</dt><dd>{cap.reality}</dd></div></dl></details>}
        </article>)}</Fragment>})}
       </div>
-     </section>
+     </section>}
     </>}
   </main>
 
