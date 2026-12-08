@@ -94,7 +94,8 @@ try {
                 $shortcut = Join-Path $programs 'OMEGA7 Local Studio.lnk'
                 $shell = New-Object -ComObject WScript.Shell
                 $link = $shell.CreateShortcut($shortcut)
-                $link.TargetPath = Join-Path $full 'OPEN-OMEGA-INTEGRATED.cmd'
+                $connectedLauncher = Join-Path $full 'OPEN-OMEGA-CONNECTED.cmd'
+                $link.TargetPath = if (Test-Path -LiteralPath $connectedLauncher -PathType Leaf) { $connectedLauncher } else { Join-Path $full 'OPEN-OMEGA-INTEGRATED.cmd' }
                 $link.WorkingDirectory = $full
                 $link.Description = 'OMEGA7 verified local studio and bounded worker'
                 $link.Save()
