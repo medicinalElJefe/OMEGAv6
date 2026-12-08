@@ -551,13 +551,19 @@ namespace OmegaDesktop {
                                 if(performance.TryGetValue("reportedTokensPerSecond",out metric))
                                     append("Backend-reported generation: "+Convert.ToDouble(metric).ToString("0.00")+" tokens/s (not GPU proof)");
                             }
+                            object omitted;
+                            if(data.TryGetValue("omittedPriorTurns",out omitted)&&Convert.ToInt32(omitted)>0)
+                                append("Context: "+HubClient.S(data,"contextTurns")+" recent turns; "+Convert.ToInt32(omitted)+" older turns preserved in receipts but not sent to the model.");
+                            object effective;
+                            if(data.TryGetValue("effectiveGenerationBudget",out effective)&&Convert.ToInt32(effective)>512)
+                                append("Reasoning-aware generation budget: "+Convert.ToInt32(effective)+" tokens.");
                             object truncated;
                             if(data.TryGetValue("answerMayBeTruncated",out truncated)&&truncated is bool&&(bool)truncated)
                                 append("Model stopped at its token limit; answer may be incomplete.");
                         }catch(Exception ex){append("HELD / "+ex.Message+"\nInspect the exact job before retrying.");}finally{running=false;controls(true);}
                     };
                     dlg.FormClosing+=delegate(object sender,FormClosingEventArgs e){if(running)e.Cancel=true;};
-                    append("Local Ollama only. Conversation context is recovered from durable verified job receipts. Model output is advisory; it cannot dispatch actions.");
+                    append("Local Ollama only. Ask in your preferred language. Recent conversation context is recovered from durable verified job receipts; older turns remain stored. Model output is advisory; it cannot dispatch actions.");
                     dlg.ShowDialog(this);
                 }
             });

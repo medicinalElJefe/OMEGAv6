@@ -1105,7 +1105,8 @@ class LocalHubTests(unittest.TestCase):
         from unittest.mock import patch
         from types import SimpleNamespace
         calls = []
-        def infer(payload):
+        def infer(payload, *, chat_policy):
+            self.assertIn('Follow its language',chat_policy)
             calls.append(payload)
             return {"schema": "OMEGA_LOCAL_INFER_R899", "done": True,
                     "response": "answer-" + str(len(calls))}
@@ -1141,7 +1142,7 @@ class LocalHubTests(unittest.TestCase):
     def test_r916_refuses_parent_tamper_and_model_mismatch(self):
         from unittest.mock import patch
         from types import SimpleNamespace
-        fake = SimpleNamespace(infer_local_r899=lambda payload: {
+        fake = SimpleNamespace(infer_local_r899=lambda payload, **kw: {
             "schema": "OMEGA_LOCAL_INFER_R899", "done": True, "response": "local response"})
         with patch.object(hubmod, "load_local_inference_adapter_r899", return_value=fake):
             first = self.hub.enqueue("LOCAL_CHAT", {
@@ -1172,6 +1173,39 @@ class LocalHubTests(unittest.TestCase):
             self.assertEqual(self.hub.run_one()["state"], "HELD")
             self.assertIn("R916_CHAT_ARGUMENT_SCHEMA_HELD",
                           self.hub.get(invalid["id"])["error"])
+
+
+    def test_r1360_rolling_multilingual_chat_preserves_ancestry(self):
+        import json
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        calls=[]
+        def infer(payload, *, chat_policy):
+            calls.append(json.loads(payload["prompt"]))
+            self.assertIn("Never impersonate Jeffrey",chat_policy)
+            return {"schema":"OMEGA_LOCAL_INFER_R899","done":True,"response":"回答 01-1 مرحبا"}
+        with patch.object(hubmod,"load_local_inference_adapter_r899",return_value=SimpleNamespace(infer_local_r899=infer)):
+            parent=None
+            ids=[]
+            for i in range(12):
+                q="你好 011 "+str(i)+"\nAssistant:\nquoted literal"
+                args={"model":"local-test","prompt":q}
+                if parent:args["previous_job_id"]=parent
+                job=self.hub.enqueue("LOCAL_CHAT",args);result=self.hub.run_one()
+                self.assertEqual(result["state"],"COMPLETED",self.hub.get(job["id"]).get("error"))
+                receipt=result["result"]
+                self.assertEqual(receipt["verifiedPriorTurns"],i)
+                self.assertEqual(receipt["omittedPriorTurns"],max(0,i-8))
+                self.assertEqual(receipt["contextJobIds"],ids[-8:])
+                self.assertEqual(calls[-1]["currentUserMessage"],q)
+                self.assertEqual(len(calls[-1]["history"]),min(i,8))
+                parent=job["id"];ids.append(parent)
+            # An omitted ancestor is still validated, not silently forgotten.
+            with self.hub.connection() as conn:
+                conn.execute("UPDATE jobs SET result_sha256=? WHERE id=?",("0"*64,ids[0]))
+            self.hub.enqueue("LOCAL_CHAT",{"model":"local-test","prompt":"continue","previous_job_id":parent})
+            self.assertEqual(self.hub.run_one()["state"],"HELD")
+            self.assertEqual(len(calls),12)
 
     def test_r915_manifest_exclusive_creation_refuses_race_without_clobber(self):
         from unittest.mock import patch

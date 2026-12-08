@@ -198,6 +198,26 @@ class LocalInferenceTests(unittest.TestCase):
         finally:
             server.shutdown(); thread.join(timeout=3); server.server_close()
 
+    def test_native_chat_policy_and_effective_reasoning_budget(self):
+        server,thread,calls=self._mock(response={"model":"gpt-oss:20b","response":"你好 01-1","done":True,"done_reason":"stop"})
+        try:
+            endpoint=f"http://127.0.0.1:{server.server_port}/api/generate"
+            args={"model":"gpt-oss:20b","prompt":"{\"currentUserMessage\":\"你好 01-1\"}","num_predict":512}
+            reply=adapter.infer_local_r899(args,endpoint=endpoint,chat_policy="Follow the current language")
+            self.assertEqual(reply["response"],"你好 01-1")
+            self.assertEqual(reply["tokensRequested"],512)
+            self.assertEqual(reply["effectiveGenerationBudget"],1024)
+            self.assertEqual(calls[0]["body"]["system"],"Follow the current language")
+            self.assertEqual(calls[0]["body"]["think"],"low")
+            self.assertEqual(calls[0]["body"]["options"]["num_predict"],1024)
+            self.assertEqual(calls[0]["body"]["keep_alive"],"10m")
+            raw=adapter.infer_local_r899(args,endpoint=endpoint)
+            self.assertEqual(calls[1]["body"]["options"]["num_predict"],512)
+            self.assertNotIn("system",calls[1]["body"])
+            self.assertNotIn("effectiveGenerationBudget",raw)
+        finally:
+            server.shutdown();thread.join(timeout=3);server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()
