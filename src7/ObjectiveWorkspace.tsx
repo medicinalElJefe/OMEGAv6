@@ -24,6 +24,38 @@ function CreationPreview({bundleId}:{bundleId:string}){
 export default function ObjectiveWorkspace({onNavigate}:{onNavigate:(route:string)=>void}){
  const [draft,setDraft]=useState(''),[choice,setChoice]=useState(''),[project,setProject]=useState<any>(null),[directory,setDirectory]=useState<any[]>([]),[issue,setIssue]=useState(''),[busy,setBusy]=useState(false),[step,setStep]=useState(''),[token,setToken]=useState(''),[path,setPath]=useState('.'),[delay,setDelay]=useState(0);
  const lock=useRef(false),mounted=useRef(false),raw=useRef<string|null>(null),cancel=useRef<AbortController|null>(null);
+ const localStudio=typeof window!=='undefined'&&window.location.origin==='http://127.0.0.1:4177';
+ const [localSession,setLocalSession]=useState<'UNKNOWN'|'CHECKING'|'CONNECTED'|'HELD'>('UNKNOWN');
+ const sessionEpoch=useRef(0);
+ const observeLocal=async()=>{
+  const epoch=++sessionEpoch.current;
+  if(!localStudio){setLocalSession('UNKNOWN');return}
+  setLocalSession('CHECKING');
+  try{
+   const {observeOwnerLaunchR797}=await import('./workspaces/OmegaLocalHubPanelR884');
+   const observed=await observeOwnerLaunchR797();
+   if(mounted.current&&epoch===sessionEpoch.current)setLocalSession(observed?'CONNECTED':'HELD');
+  }catch{if(mounted.current&&epoch===sessionEpoch.current)setLocalSession('HELD')}
+ };
+ useEffect(()=>{
+  if(project?.kind!=='AUTOMATE'||!localStudio)return;
+  void observeLocal();
+  const focus=()=>void observeLocal();
+  window.addEventListener('focus',focus);
+  return()=>{sessionEpoch.current++;window.removeEventListener('focus',focus)};
+ },[project?.id,project?.kind,localStudio]);
+ const localAccess=async()=>{
+  const {requestHub,ownerLaunchAccessR797}=await import('./workspaces/OmegaLocalHubPanelR884');
+  // An explicitly entered manual credential is an intentional override;
+  // otherwise use the existing launch lease, never copy a token into storage.
+  const access=token.trim()?token.trim():ownerLaunchAccessR797();
+  if(!access||(token.trim()&&!/^[A-Za-z0-9_-]{32,256}$/.test(access)))throw Error('Connect the approved local workstation or enter its private token.');
+  let status;
+  try{status=await requestHub(access,'/api/hub/status')}catch(e){if(localStudio&&!token.trim())setLocalSession('HELD');throw e}
+  if(status.ok!==true||status.schema!=='OMEGA_LOCAL_EDGE_HUB_R881'||status.scope!=='LOCAL_LOOPBACK_ONLY'||status.physicalPcAccepted!==false)throw Error('Local Hub authority not established.');
+  if(localStudio&&!token.trim())setLocalSession('CONNECTED');
+  return {requestHub,access};
+ };
  const refresh=async()=>{try{const rows=await readObjectives(localStorage);if(mounted.current){setDirectory(rows.projects);if(rows.issues.length)setIssue(rows.issues.join('; '))}}catch(e){if(mounted.current)setIssue(message(e))}};
  useEffect(()=>{mounted.current=true;void refresh();const sync=()=>void refresh();window.addEventListener(OBJECTIVE_EVENT,sync);window.addEventListener('storage',sync);return()=>{mounted.current=false;window.removeEventListener(OBJECTIVE_EVENT,sync);window.removeEventListener('storage',sync)}},[]);
  const persist=async(p:any,expected:string|null=raw.current)=>{
@@ -57,16 +89,21 @@ export default function ObjectiveWorkspace({onNavigate}:{onNavigate:(route:strin
  });
  const run=()=>void act(async()=>withObjectiveExecutionLock(project.id,async()=>{
   if(!project||project.state!=='READY'||project.outputs.length)throw Error('Open a ready objective. Interrupted work is not automatically replayed.');
+  // Validation and read-only connection proof precede the durable RUNNING
+  // transition. A disconnected PC must not turn an untouched plan into an
+  // ambiguous submitted job.
+  let connection:Awaited<ReturnType<typeof localAccess>>|null=null;
+  if(project.kind==='AUTOMATE'){
+   if(!path.trim()||path.startsWith('/')||path.includes('\\')||path.includes(':')||path.split('/').includes('..'))throw Error('Use a path relative to your approved local root.');
+   connection=await localAccess();
+  }
   const active=await persist({...project,state:'RUNNING',revision:project.revision+1});
   try{
    if(active.kind==='AUTOMATE'){
-    const {requestHub}=await import('./workspaces/OmegaLocalHubPanelR884');
-    if(!/^[A-Za-z0-9_-]{32,256}$/.test(token))throw Error('Authenticate with the private loopback Hub token first.');
-    if(!path.trim()||path.startsWith('/')||path.includes('\\')||path.includes(':')||path.split('/').includes('..'))throw Error('Use a path relative to your approved local root.');
-    const status=await requestHub(token,'/api/hub/status');
-    if(status.schema!=='OMEGA_LOCAL_EDGE_HUB_R881')throw Error('Local Hub authority not established.');
+    if(!connection)throw Error('Local connection was not established.');
+    const {requestHub,access}=connection;
     const operation=/\.csv$/i.test(path)?'CSV_STATS':'HASH_TREE',args=operation==='CSV_STATS'?{source:path}:{path};
-    const response=await requestHub(token,'/api/hub/jobs','POST',{operation,args,scheduled_ms:Date.now()+delay*1000});
+    const response=await requestHub(access,'/api/hub/jobs','POST',{operation,args,scheduled_ms:Date.now()+delay*1000});
     const job=response.job as any;if(!/^[a-f0-9]{32}$/.test(job?.id)||job.operation!==operation)throw Error('Queue outcome unknown. Inspect existing Hub history before another submission.');
     await recordOutput(active,{kind:'LOCAL_JOB',jobId:job.id,operation,path,scheduledMs:job.scheduled_ms},'QUEUED');return;
    }
@@ -87,7 +124,7 @@ export default function ObjectiveWorkspace({onNavigate}:{onNavigate:(route:strin
  }));
  const inspectLocal=()=>void act(async()=>{
   const output=project?.outputs.find((x:any)=>x.kind==='LOCAL_JOB');if(!output)throw Error('No queued local job.');
-  const {requestHub}=await import('./workspaces/OmegaLocalHubPanelR884');const response=await requestHub(token,'/api/hub/jobs/'+output.jobId),job=response.job as any;
+  const {requestHub,access}=await localAccess();const response=await requestHub(access,'/api/hub/jobs/'+output.jobId),job=response.job as any;
   if(job?.id!==output.jobId||job.operation!==output.operation||(job.args?.path??job.args?.source)!==output.path)throw Error('Local job identity mismatch.');
   // The existing worker owns its SQLite receipt. Do not call a transport return
   // independent semantic or physical verification.
@@ -162,7 +199,7 @@ export default function ObjectiveWorkspace({onNavigate}:{onNavigate:(route:strin
   <label className='o7-objective-file'><FileText size={16}/> Add local source files<input type='file' accept='.txt,.csv,.json,.md,.xlsx,.docx' disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file)void act(async()=>{await persist(await addObjectiveSource(project,file))});e.target.value=''}}/></label>
   </div>}
   {project.sources.map((s:any)=><p key={s.sha256} className='o7-objective-source'>{s.name} · retained locally {s.coverage?.truncated?'· partial extraction':''} <button disabled={busy} onClick={()=>originalSource(s)}>Download original</button></p>)}
-  {project.kind==='AUTOMATE'&&['READY','QUEUED','REVIEW_REQUIRED'].includes(project.state)&&<div className='o7-objective-plan'><label>Private local Hub token<input type='password' autoComplete='off' value={token} onChange={e=>setToken(e.target.value)}/></label><small>Token stays in memory and is sent only to the authenticated loopback service.</small>{project.state==='READY'?<><label>Approved relative directory or CSV<input value={path} onChange={e=>setPath(e.target.value)}/></label><label>Delay in seconds<input type='number' min={0} max={604800} value={delay} onChange={e=>setDelay(Math.max(0,Math.min(604800,Math.floor(Number(e.target.value)||0))))}/></label></>:project.state==='QUEUED'?<button disabled={busy} onClick={inspectLocal}>Retrieve exact local return</button>:<button onClick={()=>onNavigate('Hybrid Link')}>Inspect worker history</button>}</div>}
+  {project.kind==='AUTOMATE'&&['READY','QUEUED','REVIEW_REQUIRED'].includes(project.state)&&<div className='o7-objective-plan'>{localStudio&&<div className='o7-r798-project-connection' data-r798-project-connection={localSession.toLowerCase()}><div><strong>{localSession==='CONNECTED'?'Local workstation connected':localSession==='CHECKING'?'Checking local connection…':localSession==='HELD'?'Local connection required':'Checking workstation'}</strong><small>{localSession==='CONNECTED'?'The same owner session connects your projects and local computation. No token copying.':'Reconnect through the connected Studio launcher or use the manual connection below.'}</small></div><button type='button' disabled={busy||localSession==='CHECKING'} onClick={()=>void observeLocal()}>Check connection</button></div>}{localStudio?<details><summary>Manual local authentication</summary><label>Private local Hub token<input type='password' autoComplete='off' value={token} onChange={e=>setToken(e.target.value)}/></label><small>Manual token stays in memory and is sent only to the original loopback service.</small></details>:<><label>Private local Hub token<input type='password' autoComplete='off' value={token} onChange={e=>setToken(e.target.value)}/></label><small>Token stays in memory and is sent only to the authenticated loopback service.</small></>}{project.state==='READY'?<><label>Approved relative directory or CSV<input value={path} onChange={e=>setPath(e.target.value)}/></label><label>Delay in seconds<input type='number' min={0} max={604800} value={delay} onChange={e=>setDelay(Math.max(0,Math.min(604800,Math.floor(Number(e.target.value)||0))))}/></label></>:project.state==='QUEUED'?<button disabled={busy} onClick={inspectLocal}>Retrieve exact local return</button>:<button onClick={()=>onNavigate('Hybrid Link')}>Inspect worker history</button>}</div>}
   {project.kind==='BUILD'&&<HybridRuntimeSnapshotProviderR238>{project.state==='READY'?<HybridCommandDeckR237 showOperationalWorkspace={false} onObjectiveJobQueued={buildQueued}/>:project.outputs.filter((x:any)=>x.kind==='HOST_JOB').map((x:any)=><BuildReturn key={x.jobId} output={x}/>)}</HybridRuntimeSnapshotProviderR238>}
   {project.state==='READY'&&project.kind!=='BUILD'&&<button className='o7-objective-primary' disabled={busy} onClick={run}>Execute this approach <ArrowRight size={16}/></button>}
   {project.state==='READY'&&['CREATE','INVESTIGATE','UNDERSTAND'].includes(project.kind)&&<button disabled={busy} onClick={()=>combined()}>Investigate and create in one workflow</button>}{!busy&&project.plan&&['RUNNING','REVIEW_REQUIRED'].includes(project.state)&&<button onClick={()=>combined(true)}>Resume unfinished workflow</button>}{!busy&&!project.plan&&['RUNNING','REVIEW_REQUIRED','HELD'].includes(project.state)&&['CREATE','INVESTIGATE','UNDERSTAND'].includes(project.kind)&&!project.outputs.some((x:any)=>x.kind==='CREATION')&&<button onClick={recoverSingle}>Recover committed composition</button>}{busy&&cancel.current&&<button onClick={()=>cancel.current?.abort()}>Cancel remaining work</button>}{project.plan&&<div className='o7-objective-plan'><h3>Project workflow</h3>{project.plan.steps.map((s:any)=><p key={s.id}>{s.id==='INVESTIGATE'?'Source investigation':'Production composition'} · {s.state.toLowerCase()}</p>)}</div>}{step&&<p role='status'>{step}…</p>}{project.error&&<p role='alert'>{project.error}</p>}
