@@ -1176,6 +1176,7 @@ class LocalHubTests(unittest.TestCase):
 
 
     def test_r1360_rolling_multilingual_chat_preserves_ancestry(self):
+        import json
         from unittest.mock import patch
         from types import SimpleNamespace
         calls=[]
@@ -1191,7 +1192,7 @@ class LocalHubTests(unittest.TestCase):
                 args={"model":"local-test","prompt":q}
                 if parent:args["previous_job_id"]=parent
                 job=self.hub.enqueue("LOCAL_CHAT",args);result=self.hub.run_one()
-                self.assertEqual(result["state"],"COMPLETED")
+                self.assertEqual(result["state"],"COMPLETED",self.hub.get(job["id"]).get("error"))
                 receipt=result["result"]
                 self.assertEqual(receipt["verifiedPriorTurns"],i)
                 self.assertEqual(receipt["omittedPriorTurns"],max(0,i-8))
