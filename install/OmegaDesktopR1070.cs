@@ -516,32 +516,69 @@ namespace OmegaDesktop {
                     var model=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Top};model.Items.AddRange(available);model.SelectedIndex=0;
                     var transcript=new RichTextBox{Dock=DockStyle.Fill,ReadOnly=true,BackColor=background,ForeColor=ink,Font=new Font("Segoe UI",12)};
                     var prompt=new TextBox{Multiline=true,Dock=DockStyle.Fill,MaxLength=4096,ScrollBars=ScrollBars.Vertical,BackColor=background,ForeColor=ink};
-                    var footer=new FlowLayoutPanel{Dock=DockStyle.Fill};var send=new Button{Text="Send to local model",AutoSize=true};var fresh=new Button{Text="New conversation",AutoSize=true};var recover=new Button{Text="Resume exact job",AutoSize=true};var lookup=new TextBox{Width=265,MaxLength=32};footer.Controls.AddRange(new Control[]{send,fresh,recover,lookup});
-                    var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=4,Padding=new Padding(16)};layout.RowStyles.Add(new RowStyle(SizeType.Absolute,40));layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,100));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,48));layout.Controls.Add(model,0,0);layout.Controls.Add(transcript,0,1);layout.Controls.Add(prompt,0,2);layout.Controls.Add(footer,0,3);dlg.Controls.Add(layout);
-                    string previous=null;bool running=false;
+                    var footer=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=true,AutoScroll=true};var send=new Button{Text="Send (Ctrl+Enter)",AutoSize=true};var fresh=new Button{Text="New conversation",AutoSize=true};var recover=new Button{Text="Resume exact job",AutoSize=true};var lookup=new TextBox{Width=265,MaxLength=32,AccessibleName="Exact conversation job ID"};var copy=new Button{Text="Copy last answer",AutoSize=true};var chatStatus=new Label{Dock=DockStyle.Fill,AutoEllipsis=true,Text="Ready · local model only"};var progress=new ProgressBar{Dock=DockStyle.Fill,Style=ProgressBarStyle.Marquee,MarqueeAnimationSpeed=0,Visible=false};footer.Controls.AddRange(new Control[]{send,fresh,recover,lookup,copy});
+                    var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=6,Padding=new Padding(16)};layout.RowStyles.Add(new RowStyle(SizeType.Absolute,40));layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,100));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,76));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,24));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,8));layout.Controls.Add(model,0,0);layout.Controls.Add(transcript,0,1);layout.Controls.Add(prompt,0,2);layout.Controls.Add(footer,0,3);layout.Controls.Add(chatStatus,0,4);layout.Controls.Add(progress,0,5);dlg.Controls.Add(layout);
+                    string previous=null,pendingId=null,lastAnswer=null;bool running=false,submissionUncertain=false;
+                    model.AccessibleName="Installed local AI model";prompt.AccessibleName="Your message";transcript.AccessibleName="Conversation transcript";
+                    dlg.MinimumSize=new Size(760,540);
                     Action<string> append=text=>{transcript.AppendText(text+"\n\n");transcript.SelectionStart=transcript.TextLength;transcript.ScrollToCaret();};
-                    Action<bool> controls=enabled=>{send.Enabled=fresh.Enabled=recover.Enabled=model.Enabled=enabled;};
-                    fresh.Click+=delegate{previous=null;transcript.Clear();lookup.Clear();};
-                    model.SelectedIndexChanged+=delegate{previous=null;transcript.Clear();lookup.Clear();};
+                    Action<bool> controls=enabled=>{bool availableToSend=enabled&&pendingId==null&&!submissionUncertain;send.Enabled=availableToSend;fresh.Enabled=model.Enabled=availableToSend;recover.Enabled=enabled;lookup.ReadOnly=!enabled||pendingId!=null;copy.Enabled=enabled&&!String.IsNullOrEmpty(lastAnswer);progress.Visible=!enabled;progress.MarqueeAnimationSpeed=enabled?0:30;};
+                    Action reset=()=>{previous=null;lastAnswer=null;transcript.Clear();lookup.Clear();chatStatus.Text="Ready · new conversation";controls(true);};
+                    fresh.Click+=delegate{reset();prompt.Focus();};
+                    model.SelectedIndexChanged+=delegate{if(!running)reset();};
+                    copy.Click+=delegate{if(!String.IsNullOrEmpty(lastAnswer)){try{Clipboard.SetText(lastAnswer);chatStatus.Text="Last answer copied";}catch(Exception ex){chatStatus.Text="Copy held: "+ex.Message;}}};
+                    prompt.KeyDown+=delegate(object sender,KeyEventArgs e){if(e.Control&&e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;e.Handled=true;if(send.Enabled)send.PerformClick();}};
                     recover.Click+=async delegate{
                         if(running)return;running=true;controls(false);
+                        string requested=pendingId??lookup.Text.Trim();
                         try{
-                            var job=await Task.Run(()=>hub.Detail(lookup.Text.Trim()));var data=HubClient.Obj(job["result"]);
-                            if(HubClient.S(job,"state")!="COMPLETED"||HubClient.S(job,"operation")!="LOCAL_CHAT"||HubClient.S(data,"schema")!="OMEGA_LOCAL_CHAT_R916"||!HubClient.Hex(HubClient.S(job,"result_sha256"),64))throw new InvalidOperationException("Completed local conversation receipt required.");
+                            chatStatus.Text="Checking exact conversation receipt…";
+                            var job=await Task.Run(()=>hub.Detail(requested));
+                            if(HubClient.S(job,"operation")!="LOCAL_CHAT")throw new InvalidOperationException("Local conversation job required.");
+                            string state=HubClient.S(job,"state");
+                            if(state=="QUEUED"||state=="RUNNING"){
+                                pendingId=requested;lookup.Text=requested;chatStatus.Text=state+" · same job, no new submission";
+                                job=await WaitJob(requested);state=HubClient.S(job,"state");
+                            }
+                            if(state=="HELD"||state=="FAILED"||state=="CANCELLED"){
+                                pendingId=null;submissionUncertain=false;
+                                append("Job "+requested+" / "+state+" / "+HubClient.S(job,"error"));
+                                chatStatus.Text="Terminal job inspected · edit draft or continue from the last completed turn";
+                                return;
+                            }
+                            var data=HubClient.Obj(job["result"]);
+                            if(state!="COMPLETED"||HubClient.S(data,"schema")!="OMEGA_LOCAL_CHAT_R916"||!HubClient.Hex(HubClient.S(job,"result_sha256"),64))throw new InvalidOperationException("Completed local conversation receipt required.");
                             string actual=HubClient.S(data,"model");if(Array.IndexOf(available,actual)<0)throw new InvalidOperationException("Original conversation model is not installed.");
-                            model.SelectedItem=actual;previous=HubClient.S(job,"id");lookup.Text=previous;transcript.Clear();append("Recovered previous turn / "+previous+"\nUser: "+HubClient.S(HubClient.Obj(job["args"]),"prompt")+"\nSAI: "+HubClient.S(data,"response")+"\nReceipt "+HubClient.S(job,"result_sha256"));
-                        }catch(Exception ex){append("HELD / "+ex.Message);}finally{running=false;controls(true);}
+                            // Fetch actual historical receipts, not reconstructed text.
+                            var chain=await Task.Run(()=>{
+                                var result=new List<Dictionary<string,object>>();var seen=new HashSet<string>();var currentJob=job;
+                                while(currentJob!=null&&result.Count<9){
+                                    string id=HubClient.S(currentJob,"id");
+                                    if(!seen.Add(id)||HubClient.S(currentJob,"operation")!="LOCAL_CHAT"||HubClient.S(currentJob,"state")!="COMPLETED"||!HubClient.Hex(HubClient.S(currentJob,"result_sha256"),64))throw new InvalidOperationException("Conversation lineage held.");
+                                    var r=HubClient.Obj(currentJob["result"]);var args=HubClient.Obj(currentJob["args"]);
+                                    if(HubClient.S(r,"schema")!="OMEGA_LOCAL_CHAT_R916"||HubClient.S(r,"model")!=actual||HubClient.S(r,"previousJobId")!=HubClient.S(args,"previous_job_id"))throw new InvalidOperationException("Conversation lineage mismatch.");
+                                    result.Add(currentJob);string parent=HubClient.S(r,"previousJobId");
+                                    if(parent.Length==0||result.Count>=9)break;
+                                    currentJob=hub.Detail(parent);
+                                }
+                                result.Reverse();return result;
+                            });
+                            model.SelectedItem=actual;previous=requested;pendingId=null;submissionUncertain=false;lookup.Text=previous;transcript.Clear();
+                            if(HubClient.S(HubClient.Obj(chain[0]["result"]),"previousJobId")!="")append("Showing the latest nine completed turns; earlier receipts are retained.");
+                            foreach(var turn in chain)append("You\n"+HubClient.S(HubClient.Obj(turn["args"]),"prompt")+"\n\nOMEGA\n"+HubClient.S(HubClient.Obj(turn["result"]),"response"));
+                            lastAnswer=HubClient.S(data,"response");chatStatus.Text="Recovered "+chain.Count+" completed turns · "+previous;
+                        }catch(Exception ex){append("HELD / "+ex.Message);chatStatus.Text="Recovery held · inspect the same job; no automatic retry";}finally{running=false;controls(true);}
                     };
                     send.Click+=async delegate{
-                        if(running||String.IsNullOrWhiteSpace(prompt.Text))return;running=true;controls(false);
+                        if(running||pendingId!=null||submissionUncertain||String.IsNullOrWhiteSpace(prompt.Text))return;running=true;controls(false);
                         string question=prompt.Text,selectedModel=Convert.ToString(model.SelectedItem);
                         var args=new Dictionary<string,object>{{"model",selectedModel},{"prompt",question},{"num_predict",512}};if(previous!=null)args["previous_job_id"]=previous;
-                        append("You\n"+question);prompt.Clear();
+                        append("You\n"+question);prompt.Clear();chatStatus.Text="Submitting local message…";submissionUncertain=true;
                         try{
-                            var id=await Task.Run(()=>hub.Submit("LOCAL_CHAT",hub.Encode(args)));lookup.Text=id;
+                            var id=await Task.Run(()=>hub.Submit("LOCAL_CHAT",hub.Encode(args)));pendingId=id;submissionUncertain=false;lookup.Text=id;chatStatus.Text="Generating · "+id;
                             var job=await WaitJob(id);var data=HubClient.Obj(job["result"]);
                             if(HubClient.S(data,"schema")!="OMEGA_LOCAL_CHAT_R916"||HubClient.S(data,"model")!=selectedModel||!HubClient.Hex(HubClient.S(job,"result_sha256"),64))throw new InvalidOperationException("Unexpected conversation receipt.");
-                            previous=id;append("SAI / "+selectedModel+"\n"+HubClient.S(data,"response")+"\nReceipt "+HubClient.S(job,"result_sha256"));
+                            previous=id;lastAnswer=HubClient.S(data,"response");pendingId=null;append("OMEGA / "+selectedModel+"\n"+lastAnswer+"\nReceipt "+HubClient.S(job,"result_sha256"));chatStatus.Text="Completed · "+id;
                             object performanceValue;
                             if(data.TryGetValue("performance",out performanceValue)&&performanceValue is Dictionary<string,object>){
                                 var performance=(Dictionary<string,object>)performanceValue;
@@ -560,9 +597,10 @@ namespace OmegaDesktop {
                             object truncated;
                             if(data.TryGetValue("answerMayBeTruncated",out truncated)&&truncated is bool&&(bool)truncated)
                                 append("Model stopped at its token limit; answer may be incomplete.");
-                        }catch(Exception ex){append("HELD / "+ex.Message+"\nInspect the exact job before retrying.");}finally{running=false;controls(true);}
+                        }catch(Exception ex){append("HELD / "+ex.Message+"\nInspect the exact job before retrying.");if(String.IsNullOrEmpty(prompt.Text))prompt.Text=question;chatStatus.Text=submissionUncertain?"Submission uncertain · locate exact job in History before continuing":"Delivery unresolved · use Resume exact job";}finally{running=false;controls(true);prompt.Focus();}
                     };
-                    dlg.FormClosing+=delegate(object sender,FormClosingEventArgs e){if(running)e.Cancel=true;};
+                    dlg.FormClosing+=delegate(object sender,FormClosingEventArgs e){if(running){e.Cancel=true;return;}if((pendingId!=null||submissionUncertain)&&MessageBox.Show(dlg,"A job may still be running. Its receipt remains in History. Close without resubmitting?","Unresolved local job",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)e.Cancel=true;};
+                    controls(true);
                     append("Local Ollama only. Ask in your preferred language. Recent conversation context is recovered from durable verified job receipts; older turns remain stored. Model output is advisory; it cannot dispatch actions.");
                     dlg.ShowDialog(this);
                 }
