@@ -10,7 +10,7 @@ const R245_REFRESH_GETS=new Set([
 const pathOf=url=>{try{return new URL(url).pathname}catch{return url}};
 
 async function openSystemAtlas(page,name){
- const expand=page.locator('button[aria-label="Expand OMEGA navigator"]');
+ const expand=page.locator('button[aria-label="Expand Gateway navigator"]');
  if(await expand.count()&&await expand.first().isVisible())await expand.first().click();
  await page.waitForFunction(()=>document.documentElement.dataset.omegaNavExpanded==='true',{timeout:10000}).catch(()=>{});
  const opened=await page.evaluate(()=>{

@@ -12,7 +12,7 @@ async function routeDiagnostics(page){
 }
 
 async function openRoute(page,route){
- const expand=page.locator('button[aria-label="Expand OMEGA navigator"]');
+ const expand=page.locator('button[aria-label="Expand Gateway navigator"]');
  if(await expand.count())await expand.first().click();
  await page.waitForFunction(()=>document.documentElement.dataset.omegaNavExpanded==='true',{timeout:10000});
  const found=await page.evaluate(route=>{

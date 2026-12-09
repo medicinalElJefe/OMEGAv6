@@ -14,7 +14,7 @@ const profiles=[
 
 async function openNavigator(page){
  if(await page.evaluate(()=>document.documentElement.dataset.omegaNavExpanded==='true'))return;
- const b=page.locator('button[aria-label="Expand OMEGA navigator"]').first();
+ const b=page.locator('button[aria-label="Expand Gateway navigator"]').first();
  await b.click({timeout:10000,noWaitAfter:true});
  await page.waitForFunction(()=>document.documentElement.dataset.omegaNavExpanded==='true',{timeout:10000});
 }
@@ -48,7 +48,7 @@ try{
    const errors=[]; page.on('pageerror',e=>errors.push(String(e)));
    await page.goto(`${base}/?omega6=1&r286-bounded=${Date.now()}-${profile}`,{waitUntil:'domcontentloaded',timeout:45000});
    await page.waitForFunction(()=>Boolean(
-     document.querySelector('button[aria-label="Expand OMEGA navigator"]') ||
+     document.querySelector('button[aria-label="Expand Gateway navigator"]') ||
      document.querySelector('.r89-flat-route')
    ),{timeout:30000});
    for(const route of routes){

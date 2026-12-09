@@ -50,7 +50,7 @@ for(const token of [
  "compileNavigationLemmaR242({routes:routeRecords,query,workspaceFilter,currentRoute:currentPanel})",
  "const lemmaRows=useMemo(()=>navigationLemma.routes.map",
  "lemmaRows.filter(route=>masterMenu==='ALL'||omegaMasterMenuForRouteR289(route)?.id===masterMenu)",
- "aria-label='Recovered OMEGA master menus'",
+ "aria-label='Recovered Gateway master menus'",
  "aria-label='Application workspace submenu'",
  "className={'r89-flat-route r104-route '",
  "onClick={()=>go(route)}",

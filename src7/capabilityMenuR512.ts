@@ -10,7 +10,7 @@ export const R512_DOMAIN_MENU:readonly {
  purpose:string;
  primaryRoutes:readonly string[];
 }[]=[
- {id:'HOME',label:'Home',shortLabel:'Home',purpose:'Start, search, resume and see the current OMEGA field.',primaryRoutes:['Command Center','Workspace','System Atlas']},
+ {id:'HOME',label:'Home',shortLabel:'Home',purpose:'Start, search, resume and see the current Gateway field.',primaryRoutes:['Command Center','Workspace','System Atlas']},
  {id:'WORK',label:'Work',shortLabel:'Work',purpose:'Projects, memory, workspace and ongoing work.',primaryRoutes:['Projects','Workspace','Memory']},
  {id:'EXPLORE',label:'Explore & Analyze',shortLabel:'Explore',purpose:'Earth, matter, traversal, atlas, forecast and analysis.',primaryRoutes:['Earth Now','Matter Traversal','Atlas','Forecast','Relativity','Traversal']},
  {id:'CREATE',label:'Create & Visualize',shortLabel:'Create',purpose:'Visual instruments, rendering, assets and creative output.',primaryRoutes:['Visual Instrument','Create','Render Queue','Assets']},

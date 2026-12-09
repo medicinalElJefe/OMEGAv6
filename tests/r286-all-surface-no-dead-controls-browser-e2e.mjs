@@ -29,7 +29,7 @@ async function twoFrames(page){
 
 async function openNavigator(page){
   if(await page.evaluate(()=>document.documentElement.dataset.omegaNavExpanded==='true'))return;
-  const expand=page.locator('button[aria-label="Expand OMEGA navigator"]').first();
+  const expand=page.locator('button[aria-label="Expand Gateway navigator"]').first();
   if(!await expand.count())throw new Error('R286/R313 global navigator expand control missing');
   const beforeUrl=page.url();
   await expand.scrollIntoViewIfNeeded();

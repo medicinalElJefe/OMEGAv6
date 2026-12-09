@@ -20,7 +20,7 @@ let detailsExercised=0,ariaExercised=0;
 
 async function openNavigator(page){
   if(await page.evaluate(()=>document.documentElement.dataset.omegaNavExpanded==='true'))return;
-  const trigger=page.locator('button[aria-label="Expand OMEGA navigator"]');
+  const trigger=page.locator('button[aria-label="Expand Gateway navigator"]');
   if(!await trigger.count())throw new Error('R313 global navigator trigger missing');
   await trigger.first().click({timeout:10000});
   await page.waitForFunction(()=>document.documentElement.dataset.omegaNavExpanded==='true',{timeout:10000});

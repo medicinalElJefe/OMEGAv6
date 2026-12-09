@@ -13,7 +13,7 @@ async function openNavigator(page){
   return nodes.filter(node=>node.getAttribute('data-navigation-owner')===owner&&node.classList.contains('expanded')).length;
  });
  if(ownedOpen===1)return;
- const expand=page.locator('.r411-navigation-shell[data-navigation-owner] button[aria-label="Expand OMEGA navigator"]:visible');
+ const expand=page.locator('.r411-navigation-shell[data-navigation-owner] button[aria-label="Expand Gateway navigator"]:visible');
  await expand.first().waitFor({state:'visible',timeout:15000});
  await expand.first().click();
  await page.waitForFunction(()=>{
@@ -60,7 +60,7 @@ async function prove(viewportName,contextOptions){
 
   const shell=page.locator('#omega-global-navigator');
   if(await shell.getAttribute('data-master-menu-presentation-revision')==='')throw new Error(`${viewportName}: live navigator missing R289 presentation revision`);
-  const master=page.getByRole('navigation',{name:'Recovered OMEGA master menus'});
+  const master=page.getByRole('navigation',{name:'Recovered Gateway master menus'});
   const workspace=page.getByRole('navigation',{name:'Application workspace submenu'});
   const workspaceButtons=workspace.locator('button');
   if(await workspaceButtons.count()!==7)throw new Error(`${viewportName}: existing ALL + six workspace controls were not preserved`);
@@ -145,7 +145,7 @@ async function prove(viewportName,contextOptions){
   if(await remountedTech.count()!==1)throw new Error(`${viewportName}: remounted navigator lost its unique Technical opt-in`);
   if(await remountedTech.getAttribute('aria-pressed')!=='false')throw new Error(`${viewportName}: newly mounted navigator did not return to clean Simple state`);
   await remountedTech.click();
-  const remountedMaster=page.getByRole('navigation',{name:'Recovered OMEGA master menus'});
+  const remountedMaster=page.getByRole('navigation',{name:'Recovered Gateway master menus'});
   await remountedMaster.waitFor({state:'visible',timeout:10000});
   const overflow=await page.evaluate(()=>Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth);
   if(overflow>10)throw new Error(`${viewportName}: live master-menu presentation causes ${overflow}px document overflow`);

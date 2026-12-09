@@ -32,7 +32,7 @@ const assertClosingTruth=async reason=>{
  if(!(await nav.evaluate(el=>el.inert)))throw new Error(`R239 ${reason} did not make navigator inert immediately`);
  await nav.waitFor({state:'hidden'});
 };
-const openAllTools=async()=>{if(await nav.getAttribute('aria-hidden')==='true')await page.getByLabel('Browse all registered OMEGA tools').click();await nav.waitFor({state:'visible'});const all=nav.getByRole('button',{name:/^ALL\s+44$/});if(await all.count())await all.click()};
+const openAllTools=async()=>{if(await nav.getAttribute('aria-hidden')==='true')await page.getByLabel('Browse all registered Gateway tools').click();await nav.waitFor({state:'visible'});const all=nav.getByRole('button',{name:/^ALL\s+44$/});if(await all.count())await all.click()};
 const activateRailRoute=async(label,name)=>{
  const before=await page.evaluate(()=>{const root=document.documentElement;return{epoch:root.dataset.omegaRouteEpoch||'0',panel:document.querySelector('.omega-workstation-v2')?.getAttribute('data-panel')||null}});
  await page.getByLabel(label).click();
@@ -57,7 +57,7 @@ if(await exploreFilter.count()!==1)throw new Error('R239 contextual Explore work
 const expectedExploreCount=Number((await exploreFilter.innerText()).match(/\d+/)?.[0]||0);
 const contextualRouteCount=await nav.locator('.r89-flat-route').count();
 if(expectedExploreCount<1||contextualRouteCount!==expectedExploreCount)throw new Error(`R239 contextual Explore browser count mismatch: filter=${expectedExploreCount} rendered=${contextualRouteCount}`);
-for(const label of ['Open Command Center','Open Hybrid Link','Open Earth Now','Open Evidence and Proof','Browse all registered OMEGA tools','Browse full software and capability map'])if(!(await page.getByLabel(label).count()))throw new Error(`R239 permanent rail missing ${label}`);
+for(const label of ['Open Command Center','Open Hybrid Link','Open Earth Now','Open Evidence and Proof','Browse all registered Gateway tools','Browse full software and capability map'])if(!(await page.getByLabel(label).count()))throw new Error(`R239 permanent rail missing ${label}`);
 if(await page.getByLabel('Open Woven Continuity traversal instrument').count())throw new Error('R239 permanent rail still contains specialized Weave shortcut');
 if(await page.getByLabel('Open Matter Traversal').count())throw new Error('R239 permanent rail still contains specialized Matter shortcut');
 
@@ -73,7 +73,7 @@ for(const workspace of ['Command','Explore','Intelligence','Evidence','Build','S
 await nav.getByRole('button',{name:/^ALL\s+44$/}).click();
 const globalText=await nav.innerText();
 for(const token of ['All tools','Command','Explore','Intelligence','Evidence','Build','System','PRIMARY','SUPPORT','EXPERT'])if(!globalText.includes(token))throw new Error(`R239 global navigator missing ${token}`);
-const search=nav.getByLabel('Search all registered OMEGA applications');
+const search=nav.getByLabel('Search all registered Gateway applications');
 await search.fill('Hybrid');
 if(await nav.locator('.r89-flat-route').count()<1)throw new Error('R239 complete-registry search cannot find Hybrid');
 await search.fill('');
@@ -146,7 +146,7 @@ if(!(await nav.getByText('System map',{exact:true}).count()))throw new Error('R2
 await page.keyboard.press('Escape');
 await assertClosingTruth('System map Escape');
 
-const homeButton=page.getByLabel('Go to OMEGA home');
+const homeButton=page.getByLabel('Go to A Gateway to Horizons home');
 if(await homeButton.count()!==1)throw new Error('R239 persistent Home action disappeared after route sweep');
 await homeButton.click();
 await page.locator('.r132-primary-strip').waitFor({state:'visible'});
@@ -165,7 +165,7 @@ if(await widen.count()!==1)throw new Error('R239 rail-width control missing');
 await widen.click();
 if(await page.getByLabel('Narrow side toolbar').getAttribute('aria-pressed')!=='true')throw new Error('R239 rail-width control did not enter wide state');
 await page.getByLabel('Narrow side toolbar').click();
-await page.getByLabel('Browse all registered OMEGA tools').click();
+await page.getByLabel('Browse all registered Gateway tools').click();
 await nav.waitFor({state:'visible'});
 await page.locator('.r96-now').click();
 await assertClosingTruth('outside click');
@@ -173,7 +173,7 @@ await assertClosingTruth('outside click');
 await page.setViewportSize({width:390,height:844});
 // R411 mobile contract: redundant rail shortcuts intentionally disappear. The one
 // visible MENU trigger must still open the complete canonical All Tools registry.
-const mobileMenu=page.getByLabel('Expand OMEGA navigator');
+const mobileMenu=page.getByLabel('Expand Gateway navigator');
 if(await mobileMenu.count()!==1||!(await mobileMenu.isVisible()))throw new Error('R411 mobile canonical MENU trigger is not uniquely visible');
 await mobileMenu.click();
 await nav.waitFor({state:'visible'});

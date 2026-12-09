@@ -100,7 +100,7 @@ async function waitForStableControl(page,id){
 
 async function openNavigator(page){
  if(await page.evaluate(()=>document.documentElement.dataset.omegaNavExpanded==='true'))return;
- const b=page.locator('button[aria-label="Expand OMEGA navigator"]');
+ const b=page.locator('button[aria-label="Expand Gateway navigator"]');
  if(!await b.count())throw new Error('R313 navigator expand button missing');
  await b.first().click();
  await page.waitForFunction(()=>document.documentElement.dataset.omegaNavExpanded==='true');

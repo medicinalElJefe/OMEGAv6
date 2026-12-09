@@ -4,7 +4,7 @@ const base=(process.env.OMEGA_E2E_URL||'http://127.0.0.1:4173').replace(/\/$/,''
 const viewports=[['desktop',{width:1440,height:960}],['mobile',{width:390,height:844}]];
 
 async function openDeepVisual(page,name){
- const expand=page.locator('button[aria-label="Expand OMEGA navigator"]');
+ const expand=page.locator('button[aria-label="Expand Gateway navigator"]');
  if(await expand.count()&&await expand.first().isVisible())await expand.first().click();
  await page.waitForFunction(()=>document.documentElement.dataset.omegaNavExpanded==='true',{timeout:10000}).catch(()=>{});
  const opened=await page.evaluate(()=>{const buttons=[...document.querySelectorAll('.r89-flat-route')];const button=buttons.find(x=>x.querySelector('b')?.textContent?.trim()==='Visual Instrument');if(!button)return false;button.click();return true});

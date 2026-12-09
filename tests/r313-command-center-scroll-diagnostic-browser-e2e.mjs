@@ -22,9 +22,9 @@ try{
 
   // Enter the workstation through the canonical navigator from whatever initial
   // surface the product mounts. Do not assume the workstation exists on Home.
-  await page.waitForSelector('.r94-side-navigator,button[aria-label="Expand OMEGA navigator"],.r89-flat-route',{timeout:30000});
+  await page.waitForSelector('.r94-side-navigator,button[aria-label="Expand Gateway navigator"],.r89-flat-route',{timeout:30000});
   if(!(await page.evaluate(()=>document.documentElement.dataset.omegaNavExpanded==='true'))){
-    const expand=page.locator('button[aria-label="Expand OMEGA navigator"]');
+    const expand=page.locator('button[aria-label="Expand Gateway navigator"]');
     if(await expand.count()){
       await expand.first().click({timeout:10000});
       await page.waitForFunction(()=>document.documentElement.dataset.omegaNavExpanded==='true',{timeout:10000});

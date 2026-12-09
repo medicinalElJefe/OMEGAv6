@@ -40,7 +40,7 @@ must(nav.includes("import './omegaSideNavigatorR100.css'"),'professional rail sk
 must(nav.includes('r100-professional-nav')&&nav.includes('r100-omega-mark'),'professional instrument rail identity missing');
 for(const token of ["go('Command Center')","go('Hybrid Link')","go('Earth Now')","go('Evidence & Proof')"])must(nav.includes(token),'universal rail quick action missing '+token);
 for(const route of ['Extreme Traversal','Matter Traversal'])must(surfaces.includes(route),`specialized R100 route must remain in the canonical 44-route universe: ${route}`);
-must(nav.includes("aria-label='Browse all registered OMEGA tools'")&&nav.includes('compileNavigationLemmaR242({routes:routeRecords,query,workspaceFilter,currentRoute:currentPanel})')&&nav.includes('rows.map(route=>'),'all 44 destinations, including specialized traversal instruments, must remain reachable through R242-conserved All Tools');
+must(nav.includes("aria-label='Browse all registered Gateway tools'")&&nav.includes('compileNavigationLemmaR242({routes:routeRecords,query,workspaceFilter,currentRoute:currentPanel})')&&nav.includes('rows.map(route=>'),'all 44 destinations, including specialized traversal instruments, must remain reachable through R242-conserved All Tools');
 for(const law of ['WORKSPACE_PARTITION_MUST_CONSERVE_THE_COMPLETE_ROUTE_SET','QUERY_TRANSFORM_MAY_REORDER_PRESENTATION_BUT_MAY_NOT_RENAME_OR_DUPLICATE_ROUTES'])must(navLemma.includes(law),'R242 All Tools conservation law missing '+law);
 must(nav.includes("dataset.omegaNavExpanded=expanded?'true':'false'"),'layout reservation state must remain intact');
 must(!nav.includes('r88-navigator-backdrop'),'professional rail may not regress to modal overlay navigation');
