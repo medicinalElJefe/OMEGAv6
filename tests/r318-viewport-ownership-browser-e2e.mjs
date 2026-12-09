@@ -32,7 +32,7 @@ try{
   if(name==='desktop'&&collapsedShell.left<railRect.right-2)fail(name,'canonical shell overlaps persistent navigation rail',{collapsedShell,railRect});
   if(name==='mobile'&&(railRect.left>2||railRect.right<viewport.width-2||railRect.bottom<viewport.height-2||railRect.height<54))fail(name,'R411 mobile command dock does not own the viewport bottom edge',{collapsedShell,railRect,viewport});
   if(collapsedShell.right>viewport.width+2)fail(name,'canonical shell escapes viewport',{collapsedShell,viewport});
-  const trigger=page.locator('button[aria-label="Expand OMEGA navigator"]');
+  const trigger=page.locator('button[aria-label="Expand Gateway navigator"]');
   if(await trigger.count()!==1)fail(name,'global navigator trigger missing',{count:await trigger.count()});
   await trigger.click({timeout:10000});
   await page.waitForFunction(()=>document.documentElement.dataset.omegaNavExpanded==='true',{timeout:10000});

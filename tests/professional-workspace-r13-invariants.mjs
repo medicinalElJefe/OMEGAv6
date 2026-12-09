@@ -21,7 +21,7 @@ assert(registry.includes('INVENTORY_TELEMETRY_NOT_ARCHITECTURE'),'route count mu
 assert(nav.includes("const[expanded,setExpanded]=useState(false)")&&nav.includes('setExpanded(true)'),'application browser must be collapsible while leaving a slim persistent toolbar visible');
 assert(nav.includes("placeholder='Search tools, surfaces, or workflows'")&&nav.includes('rows.map(route=>'),'professional navigator must provide global complete-registry search');
 assert(nav.includes("className={'r94-side-toolbar '")&&nav.includes("className='r94-nav-rail'")&&nav.includes('r94-rail-current'),'historical route reachability must remain governed by one persistent rail with visible active-route continuity');
-assert(nav.includes('OMEGA V6 · NAVIGATION')&&nav.includes('All tools')&&nav.includes('System map'),'navigation must expose readable product/all-tools/system-map labels');
+assert(nav.includes('A GATEWAY TO HORIZONS · NAVIGATION')&&nav.includes('All tools')&&nav.includes('System map'),'navigation must expose readable product/all-tools/system-map labels');
 assert(nav.includes('R239_USER_NAV_REVISION')&&nav.includes('showTechnical')&&navCss239.includes('.r239-route-group'),'R239 user hierarchy and opt-in technical detail must remain mounted');
 assert(!nav.includes('r88-navigator-backdrop')&&navCss.includes('.r94-side-toolbar{')&&navCss.includes('.r94-nav-panel.r88-navigator{'),'application browser must remain anchored to the persistent edge toolbar rather than introducing a detached modal owner');
 assert(navCss.includes('@media(max-width:900px)')&&polish.includes('@media(max-width:900px)'),'navigator and active applications must have mobile-specific containment');
