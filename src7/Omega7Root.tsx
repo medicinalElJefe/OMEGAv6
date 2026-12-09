@@ -163,7 +163,6 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
    <button className='o7-brand' aria-label='A Gateway to Horizons — Home' title='A Gateway to Horizons — Home' onClick={()=>switchDomain('HOME')}><img src='/gateway-horizons-mark.svg' width={28} height={28} alt=''/><b>A Gateway to Horizons</b><span aria-hidden='true'>7</span></button>
    <button className='o7-search-trigger' onClick={()=>{dispatch({type:'COMMAND',open:true});queueMicrotask(()=>inputRef.current?.focus())}}>Search or ask Gateway <kbd>Ctrl K</kbd></button>
    <div className='o7-top-actions'>
-    <a className='o7-music-archive' href='./horizon-sound-archive.html' target='_blank' rel='noopener noreferrer' aria-label='Open Horizon Sound Archive'>Music archive</a>
     <button type='button' className='o7-r520-toggle' data-r520-full-library='open' aria-label='All A Gateway to Horizons functions' onClick={()=>setLibraryOpen(true)}><span aria-hidden='true'>◈</span><strong>All Functions</strong></button>
     <select aria-label='Interface depth' value={state.depth} onChange={e=>dispatch({type:'DEPTH',depth:e.target.value as any})}>
      <option value='STANDARD'>Standard</option><option value='ADVANCED'>Advanced</option><option value='CANON'>Canon</option>
@@ -205,6 +204,7 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
       </div>
      </section>}
 
+     {(state.domain==='HOME'||state.domain==='CREATE')&&<section className='o7-intro o7-music-archive-entry' aria-label='Music and creative archive'><p>CREATIVE LIBRARY</p><h2>Horizon Sound Archive</h2><span>Explore Jeffrey Dewey’s recordings, releases and private workstation inventory.</span><p><a className='o7-music-archive' href='./horizon-sound-archive.html' target='_blank' rel='noopener noreferrer' aria-label='Open Horizon Sound Archive'>Open Music Archive ↗</a></p></section>}
      {state.domain==='HOME'&&<Suspense fallback={<p role='status'>Opening your projects…</p>}><ObjectiveWorkspace onNavigate={open}/></Suspense>}
      {state.domain==='HOME'&&<nav className='o7-r1018-launch-actions o7-r1019-launch-strip' data-r1017-execution-entry='SAI_LAB' aria-label='Quick launch workspace'><button type='button' onClick={()=>setLibraryOpen(true)}><b>All tools</b><span>{OMEGA7_CAPABILITIES.length}</span></button><button type='button' onClick={()=>open('SAI Lab')}><b>Open SAI Lab</b><span>Cloud execution</span></button><button type='button' onClick={()=>open('Atlas')}><b>State Atlas</b><span>Explore</span></button><button type='button' onClick={()=>open('Hybrid Link')}><b>Hybrid Link</b><span>Device</span></button><button type='button' onClick={()=>open('Evidence & Proof')}><b>Evidence</b><span>Proof</span></button></nav>}
      {state.domain==='HOME'&&<Suspense fallback={<p role='status'>Loading live operational evidence…</p>}><OperationalTruthR495 depth={state.depth} onNavigate={open}/></Suspense>}
