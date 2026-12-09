@@ -21,3 +21,7 @@ assert.ok(read('src7/Omega7Root.tsx').includes('omega7route'));
 assert.ok(read('src/allModesAuthority.ts').includes('sourceModeEvaluations:179'));
 assert.ok(read('src/allModesAuthority.ts').includes('canonAuthorities:62'));
 console.log('Gateway menu identity, compatibility keys and scoped research display: PASS');
+
+assert.ok(read('src/OmegaLauncher.tsx').includes("writePreference('omega.v6.panel',name);setOpen(false);onNavigate(name)"));
+assert.ok(read('src/OmegaLauncher.tsx').includes("dataset.omegaNavPresent!=='true'"));
+assert.ok(read('src/OmegaLauncher.tsx').includes('LAUNCHER_SURFACES.some(r=>r.name===v)'));
