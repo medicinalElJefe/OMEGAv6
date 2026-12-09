@@ -1,7 +1,7 @@
 import {chromium} from 'playwright';
 const base=(process.env.OMEGA_E2E_URL||'http://127.0.0.1:4173').replace(/\/$/,'');
 async function openRoute(page,name){
- const trigger=page.locator('button[aria-label="Expand OMEGA navigator"]');if(await trigger.count())await trigger.first().click();
+ const trigger=page.locator('button[aria-label="Expand Gateway navigator"]');if(await trigger.count())await trigger.first().click();
  await page.waitForFunction(()=>document.documentElement.dataset.omegaNavExpanded==='true',{timeout:10000});
  const route=page.locator('.r89-flat-route').filter({has:page.locator('b',{hasText:name})});await route.first().click();
  await page.waitForFunction(n=>document.querySelector('.omega-workstation-v2')?.getAttribute('data-panel')===n,name,{timeout:15000});

@@ -25,7 +25,7 @@ async function routeDiagnostics(page){
 
 async function openRoute(page,route,viewportName){
  console.log(`R118 E2E ${viewportName} → ${route}`);
- const expand=page.locator('button[aria-label="Expand OMEGA navigator"]');
+ const expand=page.locator('button[aria-label="Expand Gateway navigator"]');
  if(await expand.count())await expand.first().click();
  try{await page.waitForFunction(()=>document.documentElement.dataset.omegaNavExpanded==='true',{timeout:10000})}
  catch{throw new Error(`${viewportName} ${route}: navigator failed to expand · ${JSON.stringify(await routeDiagnostics(page))}`)}

@@ -5,7 +5,7 @@ const viewports=[['desktop',{width:1440,height:960}],['mobile',{width:390,height
 const visualRoutes=['Relativity','Data Motion','Field','Visual Instrument','Convergence','Matter Traversal','Atlas','Reality Lab'];
 
 async function openRoute(page,route){
- const expand=page.locator('button[aria-label="Expand OMEGA navigator"]');
+ const expand=page.locator('button[aria-label="Expand Gateway navigator"]');
  if(await expand.count()&&await expand.first().isVisible())await expand.first().click();
  await page.waitForFunction(()=>document.documentElement.dataset.omegaNavExpanded==='true',{timeout:10000}).catch(()=>{});
  const ok=await page.evaluate(route=>{

@@ -1,6 +1,6 @@
 import {chromium} from 'playwright';
 const base=(process.env.OMEGA_E2E_URL||'http://127.0.0.1:4173').replace(/\/$/,'');
-async function openRoute(page,name){const trigger=page.locator('button[aria-label="Expand OMEGA navigator"]');if(await trigger.count())await trigger.first().click();await page.waitForFunction(()=>document.documentElement.dataset.omegaNavExpanded==='true',{timeout:10000});const route=page.locator('.r89-flat-route').filter({has:page.locator('b',{hasText:name})});await route.first().click();await page.waitForFunction(n=>document.querySelector('.omega-workstation-v2')?.getAttribute('data-panel')===n,name,{timeout:15000});}
+async function openRoute(page,name){const trigger=page.locator('button[aria-label="Expand Gateway navigator"]');if(await trigger.count())await trigger.first().click();await page.waitForFunction(()=>document.documentElement.dataset.omegaNavExpanded==='true',{timeout:10000});const route=page.locator('.r89-flat-route').filter({has:page.locator('b',{hasText:name})});await route.first().click();await page.waitForFunction(n=>document.querySelector('.omega-workstation-v2')?.getAttribute('data-panel')===n,name,{timeout:15000});}
 
 const hazards=['HB-001','HB-002','HB-003','HB-004','HB-005','HB-006','HB-007','HB-008'].map((id,i)=>({id,hazard:`fixture hazard ${id}`,foreseeableSequence:'test sequence',harm:'test harm',severity:i===0?5:4,probability:1,controls:['fixture control'],verification:['fixture verification'],residualSeverity:i===0?5:4,residualProbability:1,residualAcceptable:true,status:'CONTROLLED'}));
 const profile={
