@@ -163,6 +163,7 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
    <button className='o7-brand' aria-label='A Gateway to Horizons — Home' title='A Gateway to Horizons — Home' onClick={()=>switchDomain('HOME')}><img src='/gateway-horizons-mark.svg' width={28} height={28} alt=''/><b>A Gateway to Horizons</b><span aria-hidden='true'>7</span></button>
    <button className='o7-search-trigger' onClick={()=>{dispatch({type:'COMMAND',open:true});queueMicrotask(()=>inputRef.current?.focus())}}>Search or ask Gateway <kbd>Ctrl K</kbd></button>
    <div className='o7-top-actions'>
+    <a className='o7-v6' href='./horizon-sound-archive.html' target='_blank' rel='noopener noreferrer' aria-label='Open Horizon Sound Archive'>Music archive</a>
     <button type='button' className='o7-r520-toggle' data-r520-full-library='open' aria-label='All A Gateway to Horizons functions' onClick={()=>setLibraryOpen(true)}><span aria-hidden='true'>◈</span><strong>All Functions</strong></button>
     <select aria-label='Interface depth' value={state.depth} onChange={e=>dispatch({type:'DEPTH',depth:e.target.value as any})}>
      <option value='STANDARD'>Standard</option><option value='ADVANCED'>Advanced</option><option value='CANON'>Canon</option>
