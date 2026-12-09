@@ -158,7 +158,7 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
  return <div className='o7-app' data-omega7='true' data-r1019-shell='WORKSTATION' data-depth={state.depth.toLowerCase()}>
   <header className='o7-topbar'>
    <button className='o7-brand' aria-label='A Gateway to Horizons — Home' title='A Gateway to Horizons — Home' onClick={()=>switchDomain('HOME')}><img src='/gateway-horizons-mark.svg' width={28} height={28} alt=''/><b>A Gateway to Horizons</b><span aria-hidden='true'>7</span></button>
-   <button className='o7-search-trigger' onClick={()=>{dispatch({type:'COMMAND',open:true});queueMicrotask(()=>inputRef.current?.focus())}}>Search or ask OMEGA <kbd>Ctrl K</kbd></button>
+   <button className='o7-search-trigger' onClick={()=>{dispatch({type:'COMMAND',open:true});queueMicrotask(()=>inputRef.current?.focus())}}>Search or ask Gateway <kbd>Ctrl K</kbd></button>
    <div className='o7-top-actions'>
     <button type='button' className='o7-r520-toggle' data-r520-full-library='open' aria-label='All A Gateway to Horizons functions' onClick={()=>setLibraryOpen(true)}><span aria-hidden='true'>◈</span><strong>All Functions</strong></button>
     <select aria-label='Interface depth' value={state.depth} onChange={e=>dispatch({type:'DEPTH',depth:e.target.value as any})}>
@@ -167,7 +167,7 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
     <button className='o7-health-button' data-state={failed?'failed':held?'degraded':'ready'} onClick={()=>dispatch({type:'STATUS',open:!state.statusOpen})}>
      {failed?'Needs attention':held?'Partially available':'System ready'}
     </button>
-    <button className='o7-v6' onClick={onExitToV6}>OMEGA6</button>
+    <button className='o7-v6' onClick={onExitToV6}>Classic workspace</button>
    </div>
   </header>
 
@@ -191,7 +191,7 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
     </section>:
     <>
      {state.domain!=='HOME'&&<section className='o7-intro o7-intro-r512 o7-intro-r519'>
-      <p>OMEGA7 · {domainMenu.label}</p>
+      <p>GATEWAY · {domainMenu.label}</p>
       <h1>{domainMenu.label}</h1>
       <span>{domainMenu.purpose}</span>
       <R519VisualNavigation domain={state.domain} onNavigate={open}/>
@@ -204,7 +204,7 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
      {state.domain==='HOME'&&<Suspense fallback={<p role='status'>Opening your projects…</p>}><ObjectiveWorkspace onNavigate={open}/></Suspense>}
      {state.domain==='HOME'&&<nav className='o7-r1018-launch-actions o7-r1019-launch-strip' data-r1017-execution-entry='SAI_LAB' aria-label='Quick launch workspace'><button type='button' onClick={()=>setLibraryOpen(true)}><b>All tools</b><span>{OMEGA7_CAPABILITIES.length}</span></button><button type='button' onClick={()=>open('SAI Lab')}><b>Open SAI Lab</b><span>Cloud execution</span></button><button type='button' onClick={()=>open('Atlas')}><b>State Atlas</b><span>Explore</span></button><button type='button' onClick={()=>open('Hybrid Link')}><b>Hybrid Link</b><span>Device</span></button><button type='button' onClick={()=>open('Evidence & Proof')}><b>Evidence</b><span>Proof</span></button></nav>}
      {state.domain==='HOME'&&<section className='o7-home-visual o7-home-established' data-r510-visual-restoration='CURRENT_R71_CANONICAL_HOME'>
-      <Suspense fallback={<div className='o7-home-stage-loading'>Materializing current OMEGA visual system…</div>}>
+      <Suspense fallback={<div className='o7-home-stage-loading'>Loading current Gateway visual system…</div>}>
        <OmegaHomeR71
         embedded
         onEnter={open}
@@ -255,7 +255,7 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
     </>}
   </main>
 
-  {libraryOpen&&<Suspense fallback={<div className='o7-r520-backdrop'><section className='o7-native-loading' role='status'>Loading complete OMEGA function library…</section></div>}><R520CapabilityLibrary onClose={()=>setLibraryOpen(false)} onRoute={open} onRecovered={launchRecovered} onHistorical={launchRecoveredSystem}/></Suspense>}
+  {libraryOpen&&<Suspense fallback={<div className='o7-r520-backdrop'><section className='o7-native-loading' role='status'>Loading complete Gateway function library…</section></div>}><R520CapabilityLibrary onClose={()=>setLibraryOpen(false)} onRoute={open} onRecovered={launchRecovered} onHistorical={launchRecoveredSystem}/></Suspense>}
   {state.statusOpen&&<section className='o7-status' role='dialog' aria-label='System status'>
    <header><div><b>System status</b><span>{ready} ready · {held} limited · {failed} failed</span></div><button onClick={()=>dispatch({type:'STATUS',open:false})}>Close</button></header>
    <div>{healthRows.map(([key,value])=><article key={key} data-health={String(value).toLowerCase()}><span>{key.replaceAll(/([A-Z])/g,' $1')}</span><b>{value}</b></article>)}</div>
@@ -278,5 +278,5 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
 }
 
 export default function Omega7Root(props:Props){
- return <Omega7Boundary label='OMEGA7 shell'><Omega7AppStateProvider><Omega7Shell {...props}/></Omega7AppStateProvider></Omega7Boundary>;
+ return <Omega7Boundary label='Gateway workstation'><Omega7AppStateProvider><Omega7Shell {...props}/></Omega7AppStateProvider></Omega7Boundary>;
 }
