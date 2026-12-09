@@ -16,6 +16,18 @@ function BuildReturn({output}:{output:any}){
  const proofs=Array.isArray(job?.returnPacket?.stepProofs)?job.returnPacket.stepProofs:[];
  return <div className='o7-objective-output'><h3>Software execution</h3><p>{job?.status||'Return not currently available'} · {output.action}</p><small>{output.jobId}</small>{proofs.map((p:any,i:number)=><p key={i}>{p.op}: {p.ok===true?'Returned successfully':String(p.error||'Not successful')}</p>)}<button onClick={()=>void refresh()}>Refresh exact host return</button>{job&&<button onClick={()=>downloads('omega-host-return.json',new Blob([JSON.stringify(job,null,2)],{type:'application/json'}))}>Download host receipt</button>}<small>Host return is not installation or Canon acceptance.</small></div>;
 }
+function LocalReturnView({output}:{output:any}){
+ const result=output.result;
+ const csv=output.operation==='CSV_STATS'&&Number.isSafeInteger(result?.dataRows)&&result.dataRows>=0&&Array.isArray(result.columns)&&result.columns.every((x:unknown)=>typeof x==='string');
+ const inventory=output.operation==='HASH_TREE'&&Number.isSafeInteger(result?.count)&&result.count>=0&&Array.isArray(result.files)&&result.count===result.files.length;
+ return <div className='o7-objective-output' data-r798-local-return={output.returnedState||'QUEUED'}>
+  <h3>{output.operation==='CSV_STATS'?'Local CSV inspection':'Local file inventory'}</h3><p>{output.returnedState||'Queued'} · {output.path}</p>
+  {csv&&<div className='o7-r798-return-metrics'><div><strong>{result.dataRows.toLocaleString()}</strong><small>Data rows</small></div><div><strong>{result.columns.length.toLocaleString()}</strong><small>Columns</small></div><div><strong>{result.columns.slice(0,16).join(' · ')||'No headers'}</strong><small>{result.columns.length>16?'First 16 column names':'Column names'}</small></div></div>}
+  {inventory&&<div className='o7-r798-return-metrics'><div><strong>{result.count.toLocaleString()}</strong><small>Files inventoried</small></div><div><strong>SHA-256</strong><small>Per-file byte receipts retained</small></div></div>}
+  {result&&<><p><small>Actual local worker return: {String(result.state||'RETURNED').replaceAll('_',' ').toLowerCase()}. File inspection does not establish semantic validation.</small></p><details><summary>Inspect original return data</summary><pre className='o7-r798-return-json'>{JSON.stringify(result,null,2)}</pre></details><button onClick={()=>downloads('omega-local-return.json',new Blob([JSON.stringify(output,null,2)],{type:'application/json'}))}><Download size={15}/> Download local return</button></>}
+  <small>Job {output.jobId}</small>{output.resultSha256&&<small>Result SHA-256: {output.resultSha256}</small>}{output.error&&<p role='alert'>{output.error}</p>}
+ </div>
+}
 function CreationPreview({bundleId}:{bundleId:string}){
  const [preview,setPreview]=useState<{svg:string;audio:string}|null>(null),[error,setError]=useState('');
  useEffect(()=>{let active=true;const urls:string[]=[];setPreview(null);setError('');void import('../src/creationBundleStoreR1049.mjs').then(m=>m.readCreationBundleR1049(bundleId)).then(row=>{if(!active)return;const svg=URL.createObjectURL(new Blob([row.files['composition.svg']],{type:'image/svg+xml'})),audio=URL.createObjectURL(new Blob([row.files['sonification.wav']],{type:'audio/wav'}));urls.push(svg,audio);setPreview({svg,audio})}).catch(e=>{if(active)setError(message(e))});return()=>{active=false;urls.forEach(URL.revokeObjectURL)}},[bundleId]);
@@ -24,6 +36,38 @@ function CreationPreview({bundleId}:{bundleId:string}){
 export default function ObjectiveWorkspace({onNavigate}:{onNavigate:(route:string)=>void}){
  const [draft,setDraft]=useState(''),[choice,setChoice]=useState(''),[project,setProject]=useState<any>(null),[directory,setDirectory]=useState<any[]>([]),[issue,setIssue]=useState(''),[busy,setBusy]=useState(false),[step,setStep]=useState(''),[token,setToken]=useState(''),[path,setPath]=useState('.'),[delay,setDelay]=useState(0);
  const lock=useRef(false),mounted=useRef(false),raw=useRef<string|null>(null),cancel=useRef<AbortController|null>(null);
+ const localStudio=typeof window!=='undefined'&&window.location.origin==='http://127.0.0.1:4177';
+ const [localSession,setLocalSession]=useState<'UNKNOWN'|'CHECKING'|'CONNECTED'|'HELD'>('UNKNOWN');
+ const sessionEpoch=useRef(0);
+ const observeLocal=async()=>{
+  const epoch=++sessionEpoch.current;
+  if(!localStudio){setLocalSession('UNKNOWN');return}
+  setLocalSession('CHECKING');
+  try{
+   const {observeOwnerLaunchR797}=await import('./workspaces/OmegaLocalHubPanelR884');
+   const observed=await observeOwnerLaunchR797();
+   if(mounted.current&&epoch===sessionEpoch.current)setLocalSession(observed?'CONNECTED':'HELD');
+  }catch{if(mounted.current&&epoch===sessionEpoch.current)setLocalSession('HELD')}
+ };
+ useEffect(()=>{
+  if(project?.kind!=='AUTOMATE'||!localStudio)return;
+  void observeLocal();
+  const focus=()=>void observeLocal();
+  window.addEventListener('focus',focus);
+  return()=>{sessionEpoch.current++;window.removeEventListener('focus',focus)};
+ },[project?.id,project?.kind,localStudio]);
+ const localAccess=async()=>{
+  const {requestHub,ownerLaunchAccessR797}=await import('./workspaces/OmegaLocalHubPanelR884');
+  // An explicitly entered manual credential is an intentional override;
+  // otherwise use the existing launch lease, never copy a token into storage.
+  const access=token.trim()?token.trim():ownerLaunchAccessR797();
+  if(!access||(token.trim()&&!/^[A-Za-z0-9_-]{32,256}$/.test(access)))throw Error('Connect the approved local workstation or enter its private token.');
+  let status;
+  try{status=await requestHub(access,'/api/hub/status')}catch(e){if(localStudio&&!token.trim())setLocalSession('HELD');throw e}
+  if(status.ok!==true||status.schema!=='OMEGA_LOCAL_EDGE_HUB_R881'||status.scope!=='LOCAL_LOOPBACK_ONLY'||status.physicalPcAccepted!==false)throw Error('Local Hub authority not established.');
+  if(localStudio&&!token.trim())setLocalSession('CONNECTED');
+  return {requestHub,access};
+ };
  const refresh=async()=>{try{const rows=await readObjectives(localStorage);if(mounted.current){setDirectory(rows.projects);if(rows.issues.length)setIssue(rows.issues.join('; '))}}catch(e){if(mounted.current)setIssue(message(e))}};
  useEffect(()=>{mounted.current=true;void refresh();const sync=()=>void refresh();window.addEventListener(OBJECTIVE_EVENT,sync);window.addEventListener('storage',sync);return()=>{mounted.current=false;window.removeEventListener(OBJECTIVE_EVENT,sync);window.removeEventListener('storage',sync)}},[]);
  const persist=async(p:any,expected:string|null=raw.current)=>{
@@ -55,20 +99,48 @@ export default function ObjectiveWorkspace({onNavigate}:{onNavigate:(route:strin
    }));
   }finally{cancel.current=null}
  });
+ const readLocalReturn=async(p:any,output:any,connection:Awaited<ReturnType<typeof localAccess>>,terminalOnly=false)=>{
+  const response=await connection.requestHub(connection.access,'/api/hub/jobs/'+output.jobId),job=response.job as any;
+  if(job?.id!==output.jobId||job.operation!==output.operation||(job.args?.path??job.args?.source)!==output.path)throw Error('Local job identity mismatch.');
+  const terminal=['COMPLETED','FAILED','HELD','CANCELLED'].includes(job.state);
+  if(terminalOnly&&!terminal)return false;
+  const result={...output,returnedState:job.state,resultSha256:job.result_sha256??null,result:job.result??null,error:job.error??null};
+  if(JSON.stringify(result).length>150000)throw Error('Return exceeds project bound; inspect exact worker history.');
+  await persist({...p,revision:p.revision+1,state:job.state==='COMPLETED'?'RETURNED':['FAILED','HELD','CANCELLED'].includes(job.state)?'HELD':'QUEUED',outputs:p.outputs.map((x:any)=>x===output?result:x)});
+  return terminal;
+ };
  const run=()=>void act(async()=>withObjectiveExecutionLock(project.id,async()=>{
   if(!project||project.state!=='READY'||project.outputs.length)throw Error('Open a ready objective. Interrupted work is not automatically replayed.');
+  // Validation and read-only connection proof precede the durable RUNNING
+  // transition. A disconnected PC must not turn an untouched plan into an
+  // ambiguous submitted job.
+  let connection:Awaited<ReturnType<typeof localAccess>>|null=null;
+  if(project.kind==='AUTOMATE'){
+   if(!path.trim()||path.startsWith('/')||path.includes('\\')||path.includes(':')||path.split('/').includes('..'))throw Error('Use a path relative to your approved local root.');
+   connection=await localAccess();
+  }
   const active=await persist({...project,state:'RUNNING',revision:project.revision+1});
   try{
    if(active.kind==='AUTOMATE'){
-    const {requestHub}=await import('./workspaces/OmegaLocalHubPanelR884');
-    if(!/^[A-Za-z0-9_-]{32,256}$/.test(token))throw Error('Authenticate with the private loopback Hub token first.');
-    if(!path.trim()||path.startsWith('/')||path.includes('\\')||path.includes(':')||path.split('/').includes('..'))throw Error('Use a path relative to your approved local root.');
-    const status=await requestHub(token,'/api/hub/status');
-    if(status.schema!=='OMEGA_LOCAL_EDGE_HUB_R881')throw Error('Local Hub authority not established.');
+    if(!connection)throw Error('Local connection was not established.');
+    const {requestHub,access}=connection;
     const operation=/\.csv$/i.test(path)?'CSV_STATS':'HASH_TREE',args=operation==='CSV_STATS'?{source:path}:{path};
-    const response=await requestHub(token,'/api/hub/jobs','POST',{operation,args,scheduled_ms:Date.now()+delay*1000});
+    const response=await requestHub(access,'/api/hub/jobs','POST',{operation,args,scheduled_ms:Date.now()+delay*1000});
     const job=response.job as any;if(!/^[a-f0-9]{32}$/.test(job?.id)||job.operation!==operation)throw Error('Queue outcome unknown. Inspect existing Hub history before another submission.');
-    await recordOutput(active,{kind:'LOCAL_JOB',jobId:job.id,operation,path,scheduledMs:job.scheduled_ms},'QUEUED');return;
+    const queued=await recordOutput(active,{kind:'LOCAL_JOB',jobId:job.id,operation,path,scheduledMs:job.scheduled_ms},'QUEUED');
+    // A successful queue has already been durably recorded. Only read this
+    // exact job ID; never requeue after a timeout or drop an accepted receipt.
+    if(localStudio&&delay===0){
+     try{
+      setStep('Reading the accepted local job');
+      const output=queued.outputs[queued.outputs.length-1];
+      for(let attempt=0;attempt<8&&mounted.current;attempt++){
+       if(await readLocalReturn(queued,output,connection,true))break;
+       await new Promise(resolve=>setTimeout(resolve,500));
+      }
+     }catch(e){if(mounted.current)setIssue('Job retained. Retrieve its exact return when available: '+message(e))}
+    }
+    return;
    }
    setStep('Loading the established source corpus');
    const {initCorpusPack,corpusState}=await import('../src/corpusRuntime');await initCorpusPack();const record=corpusState(active.address);
@@ -87,13 +159,8 @@ export default function ObjectiveWorkspace({onNavigate}:{onNavigate:(route:strin
  }));
  const inspectLocal=()=>void act(async()=>{
   const output=project?.outputs.find((x:any)=>x.kind==='LOCAL_JOB');if(!output)throw Error('No queued local job.');
-  const {requestHub}=await import('./workspaces/OmegaLocalHubPanelR884');const response=await requestHub(token,'/api/hub/jobs/'+output.jobId),job=response.job as any;
-  if(job?.id!==output.jobId||job.operation!==output.operation||(job.args?.path??job.args?.source)!==output.path)throw Error('Local job identity mismatch.');
-  // The existing worker owns its SQLite receipt. Do not call a transport return
-  // independent semantic or physical verification.
-  const result={...output,returnedState:job.state,resultSha256:job.result_sha256??null,result:job.result??null,error:job.error??null};
-  if(JSON.stringify(result).length>150000)throw Error('Return exceeds project bound; inspect exact worker history.');
-  await persist({...project,revision:project.revision+1,state:job.state==='COMPLETED'?'RETURNED':['FAILED','HELD','CANCELLED'].includes(job.state)?'HELD':'QUEUED',outputs:project.outputs.map((x:any)=>x===output?result:x)});
+  // The existing worker owns its SQLite receipt. Do not call a transport return independent semantic or physical verification.
+  await readLocalReturn(project,output,await localAccess());
  });
  const buildQueued=async(job:any)=>{
   if(!project||project.kind!=='BUILD'||project.state!=='READY'||project.outputs.length)throw Error('Project changed; retain returned job identity in Hybrid Link.');
@@ -162,11 +229,11 @@ export default function ObjectiveWorkspace({onNavigate}:{onNavigate:(route:strin
   <label className='o7-objective-file'><FileText size={16}/> Add local source files<input type='file' accept='.txt,.csv,.json,.md,.xlsx,.docx' disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file)void act(async()=>{await persist(await addObjectiveSource(project,file))});e.target.value=''}}/></label>
   </div>}
   {project.sources.map((s:any)=><p key={s.sha256} className='o7-objective-source'>{s.name} · retained locally {s.coverage?.truncated?'· partial extraction':''} <button disabled={busy} onClick={()=>originalSource(s)}>Download original</button></p>)}
-  {project.kind==='AUTOMATE'&&['READY','QUEUED','REVIEW_REQUIRED'].includes(project.state)&&<div className='o7-objective-plan'><label>Private local Hub token<input type='password' autoComplete='off' value={token} onChange={e=>setToken(e.target.value)}/></label><small>Token stays in memory and is sent only to the authenticated loopback service.</small>{project.state==='READY'?<><label>Approved relative directory or CSV<input value={path} onChange={e=>setPath(e.target.value)}/></label><label>Delay in seconds<input type='number' min={0} max={604800} value={delay} onChange={e=>setDelay(Math.max(0,Math.min(604800,Math.floor(Number(e.target.value)||0))))}/></label></>:project.state==='QUEUED'?<button disabled={busy} onClick={inspectLocal}>Retrieve exact local return</button>:<button onClick={()=>onNavigate('Hybrid Link')}>Inspect worker history</button>}</div>}
+  {project.kind==='AUTOMATE'&&['READY','QUEUED','REVIEW_REQUIRED'].includes(project.state)&&<div className='o7-objective-plan'>{localStudio&&<div className='o7-r798-project-connection' data-r798-project-connection={localSession.toLowerCase()}><div><strong>{localSession==='CONNECTED'?'Local workstation connected':localSession==='CHECKING'?'Checking local connection…':localSession==='HELD'?'Local connection required':'Checking workstation'}</strong><small>{localSession==='CONNECTED'?'The same owner session connects your projects and local computation. No token copying.':'Reconnect through the connected Studio launcher or use the manual connection below.'}</small></div><button type='button' disabled={busy||localSession==='CHECKING'} onClick={()=>void observeLocal()}>Check connection</button></div>}{localStudio?<details><summary>Manual local authentication</summary><label>Private local Hub token<input type='password' autoComplete='off' value={token} onChange={e=>setToken(e.target.value)}/></label><small>Manual token stays in memory and is sent only to the original loopback service.</small></details>:<><label>Private local Hub token<input type='password' autoComplete='off' value={token} onChange={e=>setToken(e.target.value)}/></label><small>Token stays in memory and is sent only to the authenticated loopback service.</small></>}{project.state==='READY'?<><label>Approved relative directory or CSV<input value={path} onChange={e=>setPath(e.target.value)}/></label><label>Delay in seconds<input type='number' min={0} max={604800} value={delay} onChange={e=>setDelay(Math.max(0,Math.min(604800,Math.floor(Number(e.target.value)||0))))}/></label></>:project.state==='QUEUED'?<button disabled={busy} onClick={inspectLocal}>Retrieve exact local return</button>:<button onClick={()=>onNavigate('Hybrid Link')}>Inspect worker history</button>}</div>}
   {project.kind==='BUILD'&&<HybridRuntimeSnapshotProviderR238>{project.state==='READY'?<HybridCommandDeckR237 showOperationalWorkspace={false} onObjectiveJobQueued={buildQueued}/>:project.outputs.filter((x:any)=>x.kind==='HOST_JOB').map((x:any)=><BuildReturn key={x.jobId} output={x}/>)}</HybridRuntimeSnapshotProviderR238>}
   {project.state==='READY'&&project.kind!=='BUILD'&&<button className='o7-objective-primary' disabled={busy} onClick={run}>Execute this approach <ArrowRight size={16}/></button>}
   {project.state==='READY'&&['CREATE','INVESTIGATE','UNDERSTAND'].includes(project.kind)&&<button disabled={busy} onClick={()=>combined()}>Investigate and create in one workflow</button>}{!busy&&project.plan&&['RUNNING','REVIEW_REQUIRED'].includes(project.state)&&<button onClick={()=>combined(true)}>Resume unfinished workflow</button>}{!busy&&!project.plan&&['RUNNING','REVIEW_REQUIRED','HELD'].includes(project.state)&&['CREATE','INVESTIGATE','UNDERSTAND'].includes(project.kind)&&!project.outputs.some((x:any)=>x.kind==='CREATION')&&<button onClick={recoverSingle}>Recover committed composition</button>}{busy&&cancel.current&&<button onClick={()=>cancel.current?.abort()}>Cancel remaining work</button>}{project.plan&&<div className='o7-objective-plan'><h3>Project workflow</h3>{project.plan.steps.map((s:any)=><p key={s.id}>{s.id==='INVESTIGATE'?'Source investigation':'Production composition'} · {s.state.toLowerCase()}</p>)}</div>}{step&&<p role='status'>{step}…</p>}{project.error&&<p role='alert'>{project.error}</p>}
-  {project.outputs.map((x:any,i:number)=>x.kind==='CREATION'?<div key={i} className='o7-objective-output'><h3>Composition produced</h3><CreationPreview bundleId={x.bundleId}/><p>{x.artifactCount} verified artifacts: SVG, coordinate data, editable project and related audio.</p><button disabled={busy} onClick={()=>creationDownload(x.bundleId)}><Download size={15}/> Download production bundle</button><button disabled={busy} onClick={()=>creationOpen(x.bundleId)}>Open editable composition</button><small>{x.sourceUse}</small></div>:x.kind==='REPORT'?<div key={i} className='o7-objective-output'><h3>Source investigation returned</h3><p>Mode 188: {x.report.mode188.decision} · {x.report.sourceContracts.length} source contracts · {x.report.modeFusion.channels.length} total mode and lens readings.</p><p>Canonical traversal: {x.report.traversal.path.length} states. Source agreement: {(x.report.modeFusion.consensus.agreement*100).toFixed(1)}% (internal coherence, not independent evidence).</p>{x.report.inputs.map((f:any)=><details key={f.sha256}><summary>{f.name} · {f.matchingLineCount} literal matches</summary>{f.excerpts.map((e:any,i:number)=><p key={i}>{e.location||'Line '+e.line}: {e.text}</p>)}{f.coverage&&<p>{f.coverage.truncated?'Partial extraction. ':''}{f.coverage.formulaAuthority||f.coverage.scope}</p>}{f.tables?.map((t:any)=><div key={t.name}><h4>{t.name} — {t.dataRows} data rows analyzed</h4><div style={{overflowX:'auto'}}><table><thead><tr><th>Column</th><th>Numeric</th><th>Blank</th><th>Mean</th><th>Minimum</th><th>Maximum</th></tr></thead><tbody>{t.columns.map((c:any)=><tr key={c.column}><td>{c.label||'Column '+c.column}</td><td>{c.numericCount}</td><td>{c.blankCount}</td><td>{c.mean??'—'}</td><td>{c.min??'—'}</td><td>{c.max??'—'}</td></tr>)}</tbody></table></div></div>)}</details>)}<button onClick={()=>downloads('omega-source-investigation.json',new Blob([JSON.stringify(x.report,null,2)],{type:'application/json'}))}>Download source investigation</button><button onClick={()=>onNavigate('Atlas')}>Explore the Atlas</button>{x.report.inputs.some((f:any)=>f.tables?.length>0)&&<><button disabled={busy} onClick={()=>exportStatistics(x.report)}>Download analysis workbook</button>{x.report.inputs.some((f:any)=>f.tables?.some((t:any)=>t.columns.some((c:any)=>c.numericCount>0&&!c.numericalOverflow&&Number.isFinite(c.mean))))&&<button disabled={busy} onClick={()=>void act(async()=>{downloads('omega-source-measurements.svg',new Blob([sourceStatisticsSvg(x.report)],{type:'image/svg+xml'}))})}>Download source measurement visualization</button>}</>}{project.state==='RETURNED'&&!project.outputs.some((v:any)=>v.kind==='CREATION')&&<button disabled={busy} onClick={createInProject}>Create composition in this project</button>}<button disabled={busy||project.state!=='RETURNED'} onClick={derive}>Continue as a separate design</button>{project.state==='RETURNED'&&!project.outputs.some((v:any)=>v.kind==='SAI_RUN')&&<button disabled={busy} onClick={authorizeSai}>Ask SAI to synthesize this objective</button>}<small>{x.report.limitations.join(' ')}</small></div>:x.kind==='SAI_RUN'?<div key={i} className='o7-objective-output'><h3>Source-bound SAI synthesis</h3><p>{x.result?String(x.result.payload?.text||'No text returned. Inspect the saved result.'):x.state==='AUTHORIZED'?'Source authorization retained. Execute to obtain a synthesis.':'Inspect the exact durable run before continuing.'}</p>{x.state==='AUTHORIZED'&&<button disabled={busy} onClick={()=>runSai(x,true)}>Execute authorized synthesis</button>}<button disabled={busy} onClick={()=>runSai(x,false)}>Inspect saved result</button>{x.result&&<button onClick={()=>downloads('omega-sai-synthesis.json',new Blob([JSON.stringify(x.result,null,2)],{type:'application/json'}))}>Download verified execution return</button>}<small>Model synthesis over packaged source, not independent empirical truth. Imported files were not sent.</small></div>:x.kind==='LOCAL_JOB'?<div key={i} className='o7-objective-output'><h3>{x.operation==='CSV_STATS'?'Local CSV inspection':'Local file inventory'}</h3><p>{x.returnedState||'Queued'} · {x.path}</p><small>{x.jobId}</small>{x.result&&<button onClick={()=>downloads('omega-local-return.json',new Blob([JSON.stringify(x,null,2)],{type:'application/json'}))}>Download local return</button>}{x.error&&<p>{x.error}</p>}</div>:null)}
+  {project.outputs.map((x:any,i:number)=>x.kind==='CREATION'?<div key={i} className='o7-objective-output'><h3>Composition produced</h3><CreationPreview bundleId={x.bundleId}/><p>{x.artifactCount} verified artifacts: SVG, coordinate data, editable project and related audio.</p><button disabled={busy} onClick={()=>creationDownload(x.bundleId)}><Download size={15}/> Download production bundle</button><button disabled={busy} onClick={()=>creationOpen(x.bundleId)}>Open editable composition</button><small>{x.sourceUse}</small></div>:x.kind==='REPORT'?<div key={i} className='o7-objective-output'><h3>Source investigation returned</h3><p>Mode 188: {x.report.mode188.decision} · {x.report.sourceContracts.length} source contracts · {x.report.modeFusion.channels.length} total mode and lens readings.</p><p>Canonical traversal: {x.report.traversal.path.length} states. Source agreement: {(x.report.modeFusion.consensus.agreement*100).toFixed(1)}% (internal coherence, not independent evidence).</p>{x.report.inputs.map((f:any)=><details key={f.sha256}><summary>{f.name} · {f.matchingLineCount} literal matches</summary>{f.excerpts.map((e:any,i:number)=><p key={i}>{e.location||'Line '+e.line}: {e.text}</p>)}{f.coverage&&<p>{f.coverage.truncated?'Partial extraction. ':''}{f.coverage.formulaAuthority||f.coverage.scope}</p>}{f.tables?.map((t:any)=><div key={t.name}><h4>{t.name} — {t.dataRows} data rows analyzed</h4><div style={{overflowX:'auto'}}><table><thead><tr><th>Column</th><th>Numeric</th><th>Blank</th><th>Mean</th><th>Minimum</th><th>Maximum</th></tr></thead><tbody>{t.columns.map((c:any)=><tr key={c.column}><td>{c.label||'Column '+c.column}</td><td>{c.numericCount}</td><td>{c.blankCount}</td><td>{c.mean??'—'}</td><td>{c.min??'—'}</td><td>{c.max??'—'}</td></tr>)}</tbody></table></div></div>)}</details>)}<button onClick={()=>downloads('omega-source-investigation.json',new Blob([JSON.stringify(x.report,null,2)],{type:'application/json'}))}>Download source investigation</button><button onClick={()=>onNavigate('Atlas')}>Explore the Atlas</button>{x.report.inputs.some((f:any)=>f.tables?.length>0)&&<><button disabled={busy} onClick={()=>exportStatistics(x.report)}>Download analysis workbook</button>{x.report.inputs.some((f:any)=>f.tables?.some((t:any)=>t.columns.some((c:any)=>c.numericCount>0&&!c.numericalOverflow&&Number.isFinite(c.mean))))&&<button disabled={busy} onClick={()=>void act(async()=>{downloads('omega-source-measurements.svg',new Blob([sourceStatisticsSvg(x.report)],{type:'image/svg+xml'}))})}>Download source measurement visualization</button>}</>}{project.state==='RETURNED'&&!project.outputs.some((v:any)=>v.kind==='CREATION')&&<button disabled={busy} onClick={createInProject}>Create composition in this project</button>}<button disabled={busy||project.state!=='RETURNED'} onClick={derive}>Continue as a separate design</button>{project.state==='RETURNED'&&!project.outputs.some((v:any)=>v.kind==='SAI_RUN')&&<button disabled={busy} onClick={authorizeSai}>Ask SAI to synthesize this objective</button>}<small>{x.report.limitations.join(' ')}</small></div>:x.kind==='SAI_RUN'?<div key={i} className='o7-objective-output'><h3>Source-bound SAI synthesis</h3><p>{x.result?String(x.result.payload?.text||'No text returned. Inspect the saved result.'):x.state==='AUTHORIZED'?'Source authorization retained. Execute to obtain a synthesis.':'Inspect the exact durable run before continuing.'}</p>{x.state==='AUTHORIZED'&&<button disabled={busy} onClick={()=>runSai(x,true)}>Execute authorized synthesis</button>}<button disabled={busy} onClick={()=>runSai(x,false)}>Inspect saved result</button>{x.result&&<button onClick={()=>downloads('omega-sai-synthesis.json',new Blob([JSON.stringify(x.result,null,2)],{type:'application/json'}))}>Download verified execution return</button>}<small>Model synthesis over packaged source, not independent empirical truth. Imported files were not sent.</small></div>:x.kind==='LOCAL_JOB'?<LocalReturnView key={i} output={x}/>:null)}
   <button disabled={busy} onClick={()=>downloads('omega-project-'+project.id+'.json',new Blob([raw.current||''],{type:'application/json'}))}>Export project record</button>
   </>}
   {issue&&<p role='alert' className='o7-objective-error'>{issue}</p>}

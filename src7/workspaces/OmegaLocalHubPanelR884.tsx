@@ -7,6 +7,10 @@ type Json=Record<string,unknown>;
 const BASE='http://127.0.0.1:8765';
 const OWNER_LEASE='@R797_OWNER_LAUNCH';
 const localLeaseOrigin=()=>typeof window!=='undefined'&&window.location.origin==='http://127.0.0.1:4177';
+// Shared by the original project workflow; the marker is not a credential.
+export function ownerLaunchAccessR797(){return localLeaseOrigin()?OWNER_LEASE:null;}
+export async function observeOwnerLaunchR797(){const access=ownerLaunchAccessR797();if(!access)return false;const status=await requestHub(access,'/api/hub/status');return status.ok===true&&status.schema==='OMEGA_LOCAL_EDGE_HUB_R881'&&status.scope==='LOCAL_LOOPBACK_ONLY'&&status.physicalPcAccepted===false;}
+
 function hubFetchR797(access:string,path:string,options:RequestInit){
  if(!path.startsWith('/api/hub/'))throw Error('Local Hub route held.');
  if(access===OWNER_LEASE){

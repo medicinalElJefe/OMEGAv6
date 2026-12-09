@@ -15,6 +15,7 @@ from omega_connected_studio_r797 import Gateway, local_request
 
 with tempfile.TemporaryDirectory(prefix="omega-r797-") as name:
     root=Path(name).resolve()
+    (root/'project-input.csv').write_text('name,value\nalpha,12\nbeta,24\ngamma,36\n',encoding='utf-8')
     hub=subprocess.Popen([sys.executable,"-B",str(repo/"tools/omega_local_hub_r881.py"),"--root",str(root),"--port","8765"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     try:
         for _ in range(100):
