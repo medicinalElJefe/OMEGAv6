@@ -22,6 +22,35 @@ try{
  await page.locator('.o7-app').waitFor({state:'visible',timeout:30000});
  assert.equal(new URL(page.url()).searchParams.has('key'),false,'Activation capability must be removed from address bar');
  await page.locator('[data-r797-local-status="authenticated"]').waitFor({state:'visible',timeout:30000});
+ // Focused workstation must keep the full original overview discoverable.
+ const overview=page.locator('[data-r798-overview-toggle]');
+ assert.equal(await overview.getAttribute('aria-expanded'),'false');
+ assert.equal(await page.locator('[data-r510-visual-restoration]').count(),0);
+ await overview.click();
+ await page.locator('[data-r510-visual-restoration]').waitFor({state:'visible',timeout:15000});
+ await overview.click();
+ assert.equal(await page.locator('[data-r510-visual-restoration]').count(),0);
+ // Actual project workflow, not just a job-control screen.
+ const objective=page.locator('.o7-objective');
+ await objective.getByLabel('Project objective',{exact:true}).fill('Inspect the approved local CSV');
+ await objective.getByLabel('Objective approach',{exact:true}).selectOption('AUTOMATE');
+ await objective.getByRole('button',{name:'Start project',exact:true}).click();
+ await objective.locator('[data-r798-project-connection="connected"]').waitFor({state:'visible',timeout:15000});
+ await objective.getByLabel('Approved relative directory or CSV',{exact:true}).fill('project-input.csv');
+ const projectQueue=page.waitForResponse(r=>r.url().endsWith('/_omega/hub/api/hub/jobs')&&r.request().method()==='POST');
+ await objective.getByRole('button',{name:'Execute this approach',exact:true}).click();
+ const projectAccepted=await projectQueue;assert.equal(projectAccepted.status(),202);
+ const projectJob=(await projectAccepted.json()).job;assert.equal(projectJob.operation,'CSV_STATS');
+ await objective.locator('[data-r798-local-return="COMPLETED"]').waitFor({state:'visible',timeout:30000});
+ const metrics=objective.locator('.o7-r798-return-metrics');
+ assert.match(await metrics.innerText(),/3\s+Data rows/);assert.match(await metrics.innerText(),/2\s+Columns/);
+ assert.match(await metrics.innerText(),/name · value/);
+ const savedJob=await page.evaluate(async id=>(await (await fetch('/_omega/hub/api/hub/jobs/'+id)).json()).job,projectJob.id);
+ assert.equal(savedJob.state,'COMPLETED');assert.equal(savedJob.result.dataRows,3);
+ await objective.getByRole('button',{name:'All projects',exact:true}).click();
+ await objective.getByRole('button',{name:/Inspect the approved local CSV/}).click();
+ await objective.locator('[data-r798-local-return="COMPLETED"]').waitFor({state:'visible'});
+ console.log('R798 REAL PROJECT PASS · focused Home · one CSV job · returned metrics · retained project reopened without copied token');
  await page.getByRole('button',{name:'Open local computer workspace',exact:true}).click();
  const panel=page.locator('[data-r884-local-hub]');
  await panel.waitFor({state:'visible',timeout:30000});
@@ -58,6 +87,21 @@ try{
  await panel.getByRole('button',{name:'Clear credentials',exact:true}).click();
  await panel.locator('[data-r884-loopback-state="UNCONNECTED"]').waitFor({state:'visible'});
  assert.equal(await page.evaluate(async()=> (await fetch('/_omega/hub/api/hub/status')).status),401);
+ await page.locator('.o7-brand').click();
+ await objective.getByLabel('Project objective',{exact:true}).fill('Check disconnected project preflight');
+ await objective.getByLabel('Objective approach',{exact:true}).selectOption('AUTOMATE');
+ await objective.getByRole('button',{name:'Start project',exact:true}).click();
+ await objective.locator('[data-r798-project-connection="held"]').waitFor({state:'visible',timeout:15000});
+ let forbiddenQueue=0;
+ page.on('request',r=>{if(r.url().endsWith('/_omega/hub/api/hub/jobs')&&r.method()==='POST')forbiddenQueue++});
+ await objective.getByRole('button',{name:'Execute this approach',exact:true}).click();
+ await objective.locator('.o7-objective-error').waitFor({state:'visible',timeout:15000});
+ assert.equal(forbiddenQueue,0);
+ await objective.getByRole('button',{name:'Execute this approach',exact:true}).waitFor({state:'visible'});
+ assert.match(await objective.locator('.o7-objective-projecthead').innerText(),/Ready to review/);
+ assert.deepEqual(errors,[]);
+ console.log('R798 DISCONNECTED PROJECT PASS · no queue submission · ready plan retained');
+
  await context.close();
  console.log('R797 REAL CONNECTED UI PASS · Home first-hand Hub status · no copied token · one explicit persistent R902 computation · exact conservation · lease revoked · no cloud or device promotion');
 }finally{
