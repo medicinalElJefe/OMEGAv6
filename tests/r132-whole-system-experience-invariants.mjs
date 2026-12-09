@@ -22,7 +22,7 @@ must(home.includes('OMEGA_FIELD_PROJECTIONS_R82.map')&&home.includes('projection
 must(nav.includes('organizationForRouteR132')&&nav.includes('organizedRoutesR132(filtered)'),'navigator must order the complete registry by presentation priority');
 must(nav.includes("placeholder='Search tools, surfaces, or workflows'")&&nav.includes('OMEGA_ALL_ROUTES_R82.indexOf(route)+1'),'search and canonical inventory identity must survive organization');
 must(nav.includes("data-tier={org.tier}")&&nav.includes('r239-route-group')&&nav.includes('TIER_COPY'),'route rows must visibly group PRIMARY, SUPPORT and EXPERT instead of remaining an undifferentiated flat list');
-must(nav.includes('R239_USER_NAV_REVISION')&&nav.includes("aria-label='Open Hybrid Link'")&&nav.includes("aria-label='Open Earth Now'")&&nav.includes("aria-label='Browse all registered OMEGA tools'"),'persistent rail must prioritize universal operator destinations');
+must(nav.includes('R239_USER_NAV_REVISION')&&nav.includes("aria-label='Open Hybrid Link'")&&nav.includes("aria-label='Open Earth Now'")&&nav.includes("aria-label='Browse all registered Gateway tools'"),'persistent rail must prioritize universal operator destinations');
 must(nav.includes('showTechnical')&&nav.includes("aria-pressed={showTechnical}")&&nav.includes("showTechnical?`${chain.executionDomain}/${chain.state}"),'execution metadata must be opt-in instead of dominating ordinary navigation');
 must(!nav.includes('.slice('),'navigator may not bury registered applications through arbitrary result slicing');
 

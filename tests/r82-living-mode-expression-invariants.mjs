@@ -25,7 +25,7 @@ must(
  nav.includes('ref={searchRef}')&&
  nav.includes('value={query}')&&
  nav.includes("onChange={e=>{setQuery(e.target.value);setNavigationScar('')}}")&&
- nav.includes("'Search all registered OMEGA applications'")&&
+ nav.includes("'Search all registered Gateway applications'")&&
  nav.includes('compileNavigationLemmaR242({routes:routeRecords,query,workspaceFilter,currentRoute:currentPanel})')&&
  nav.includes('navigationLemma.routes.map')&&
  nav.includes('rows.map(route=>')&&
@@ -49,7 +49,7 @@ must(
  'deep historical route reachability must remain explicit in the persistent rail/browser with visible current-route identity'
 );
 must(nav.includes('rows.map(route=>')&&!nav.includes('rows.slice(')&&nav.includes("setWorkspaceFilter('ALL')"),'all filtered registered routes must remain structurally renderable with an explicit ALL view; navigation polish may not bury the deep route universe behind slicing');
-must(nav.includes("aria-label='Browse all registered OMEGA tools'")&&nav.includes("aria-label={activeWorkspace?`${activeWorkspace.label} OMEGA applications`:'All registered OMEGA applications'}"),'complete application reachability must remain exposed to assistive/browser navigation');
+must(nav.includes("aria-label='Browse all registered Gateway tools'")&&nav.includes("aria-label={activeWorkspace?`${activeWorkspace.label} Gateway applications`:'All registered Gateway applications'}"),'complete application reachability must remain exposed to assistive/browser navigation');
 
 for(const family of ['COHERENCE','FORECAST','PRUNE','RELATIVITY','FLOW','MEMORY','PROOF','TOPOLOGY','COMPRESSION','TRAVERSAL','RECURSION','GOVERNANCE','SCALE','LIGHT','GENERIC'])must(modeRuntime.includes(`'${family}'`),`mode expression family missing ${family}`);
 must(modeRuntime.includes("metadataOnly?'Visual expression is derived only from catalog metadata."),'registry-only mode visuals must remain explicitly non-executed');
@@ -58,7 +58,7 @@ for(const sig of ["case'FORECAST'","case'PRUNE'","case'RELATIVITY'","case'FLOW'"
 
 must(modes.includes('<ModeTruthTraceR93')&&modes.includes('Inspect catalog mode'),'Modes application must show actual evaluated traces and still allow catalog inspection');
 must(!modes.includes('<ModeExpressionCanvasR82'),'Modes production surface must not mount semantic/procedural mode artwork as truth');
-must(modes.includes("aria-label='Select any OMEGA mode'")&&modes.includes('(catalog.results as any[]).map'),'all 179 catalog modes must be directly selectable beside the visual expression instead of buried below');
+must(modes.includes("aria-label='Select any Gateway mode'")&&modes.includes('(catalog.results as any[]).map'),'all 179 catalog modes must be directly selectable beside the visual expression instead of buried below');
 must(modes.includes('Inspect gated mode'),'gated modes must remain inspectable without fabricated numeric traces');
 must(modes.includes('Trace actual mode output'),'executed modes must bind selection to actual evaluated trace output');
 must(modes.includes("localStorage.setItem('omega.r82.selectedModeId'"),'selected mode must persist across OMEGA applications');
