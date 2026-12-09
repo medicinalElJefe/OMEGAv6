@@ -157,10 +157,10 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
 
  return <div className='o7-app' data-omega7='true' data-r1019-shell='WORKSTATION' data-depth={state.depth.toLowerCase()}>
   <header className='o7-topbar'>
-   <button className='o7-brand' onClick={()=>switchDomain('HOME')}><b>OMEGA</b><span>7</span></button>
+   <button className='o7-brand' aria-label='A Gateway to Horizons — Home' title='A Gateway to Horizons — Home' onClick={()=>switchDomain('HOME')}><img src='/gateway-horizons-mark.svg' width={28} height={28} alt=''/><b>A Gateway to Horizons</b><span aria-hidden='true'>7</span></button>
    <button className='o7-search-trigger' onClick={()=>{dispatch({type:'COMMAND',open:true});queueMicrotask(()=>inputRef.current?.focus())}}>Search or ask OMEGA <kbd>Ctrl K</kbd></button>
    <div className='o7-top-actions'>
-    <button type='button' className='o7-r520-toggle' data-r520-full-library='open' aria-label='All OMEGA functions' onClick={()=>setLibraryOpen(true)}><span aria-hidden='true'>◈</span><strong>All Functions</strong></button>
+    <button type='button' className='o7-r520-toggle' data-r520-full-library='open' aria-label='All A Gateway to Horizons functions' onClick={()=>setLibraryOpen(true)}><span aria-hidden='true'>◈</span><strong>All Functions</strong></button>
     <select aria-label='Interface depth' value={state.depth} onChange={e=>dispatch({type:'DEPTH',depth:e.target.value as any})}>
      <option value='STANDARD'>Standard</option><option value='ADVANCED'>Advanced</option><option value='CANON'>Canon</option>
     </select>
@@ -171,8 +171,8 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
    </div>
   </header>
 
-  <aside className='o7-nav o7-nav-r512 o7-nav-r519' aria-label='OMEGA7 capability-first navigation' data-navigation-revision='R512' data-design-revision='R519' data-canonical-domain-count={OMEGA7_DOMAINS.length}>
-   <div className='o7-r519-nav-identity' aria-hidden='true'><span>Ω</span><div><strong>THE OMEGA FIELD</strong><small>EXPLORE · CREATE · PROVE</small></div></div>
+  <aside className='o7-nav o7-nav-r512 o7-nav-r519' aria-label='A Gateway to Horizons 7 capability-first navigation' data-navigation-revision='R512' data-design-revision='R519' data-canonical-domain-count={OMEGA7_DOMAINS.length}>
+   <div className='o7-r519-nav-identity' aria-hidden='true'><span><img src='/gateway-horizons-mark.svg' width={26} height={26} alt=''/></span><div><strong>A GATEWAY TO HORIZONS</strong><small>EXPLORE · CREATE · PROVE</small></div></div>
    {R512_DOMAIN_MENU.map(menu=>{const Icon=R519_NAV_ICONS[menu.id];return <button key={menu.id} type='button' className={state.domain===menu.id?'active':''} onClick={()=>switchDomain(menu.id)} title={menu.purpose} aria-label={DOMAIN_LABEL[menu.id]}><span className='o7-r519-nav-icon'><Icon size={20} strokeWidth={1.55} aria-hidden='true'/></span><span className='o7-r519-nav-text'><strong>{menu.shortLabel}</strong><small>{menu.id==='HOME'?'Field overview':menu.id==='EXPLORE'?'Atlas · traversal · Earth':menu.id==='CREATE'?'Render · compose · visualize':menu.id==='SYSTEM'?'Proof · Canon · recovery':menu.id==='DEVELOP'?'Intelligence · build · repair':'Projects · memory · spaces'}</small></span><span className='o7-r519-nav-count'>{menu.id==='HOME'?OMEGA7_CAPABILITIES.length:menuSectionsR512(menu.id).ready.length}</span></button>})}
    <div className='o7-r519-nav-foot'><span>CANONICAL ACCESS</span><strong>{OMEGA7_CAPABILITIES.length} inherited routes</strong><small>Tools remain beneath their live source authority.</small></div>
   </aside>
@@ -217,7 +217,7 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
 
      {state.domain==='HOME'&&<Suspense fallback={<p role='status'>Loading live operational evidence…</p>}><OperationalTruthR495 depth={state.depth} onNavigate={open}/></Suspense>}
      {state.domain==='HOME'&&<section className='o7-recovered' data-r486-visible-convergence='true'>
-      <header><div><span>Recovered capability fabric</span><h2>Your recovered work is connected to the product</h2><p>{R486_VISIBLE_SUMMARY.total} recovered capability lineages now resolve through their current OMEGA executors. Open the function you need; lineage, gate and authority stay attached underneath.</p></div><button onClick={()=>setRecoveredOpen(x=>!x)}>{recoveredOpen?'Hide recovered capabilities':'Browse recovered capabilities'}</button></header>
+      <header><div><span>Recovered capability fabric</span><h2>Your recovered work is connected to the product</h2><p>{R486_VISIBLE_SUMMARY.total} recovered capability lineages now resolve through their current platform executors. Open the function you need; lineage, gate and authority stay attached underneath.</p></div><button onClick={()=>setRecoveredOpen(x=>!x)}>{recoveredOpen?'Hide recovered capabilities':'Browse recovered capabilities'}</button></header>
       <div className='o7-recovered-summary'><article><b>{R486_VISIBLE_SUMMARY.executesNow}</b><span>execute now</span></article><article><b>{R486_VISIBLE_SUMMARY.adapters}</b><span>active adapters</span></article><article><b>{R486_VISIBLE_SUMMARY.truthGated}</b><span>truth/device gated</span></article><article><b>{R486_VISIBLE_SUMMARY.routable}/{R486_VISIBLE_SUMMARY.total}</b><span>bound to current routes</span></article></div>
       {recoveredOpen&&<>
        <section className='o7-previous-software-search' aria-label='Previous software search'>
@@ -246,7 +246,7 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
       <header><div><b>{state.domain==='HOME'?'Capabilities':'Available tools'}</b><span>{results.length} shown · {OMEGA7_CAPABILITIES.length} inherited from OMEGAv6</span></div>{state.domain!=='HOME'&&<button onClick={()=>dispatch({type:'COMMAND',open:true})}>Find anything</button>}</header>
       <div className='o7-capability-grid o7-capability-grid-r512'>
        {(['READY','GATED'] as const).map(section=>{const rows=results.filter(cap=>section==='READY'?cap.availability==='READY':cap.availability!=='READY');if(!rows.length)return null;return <Fragment key={section}><h3 className='o7-capability-group-title'>{section==='READY'?'Ready now':'Needs evidence / connection'} <span>{rows.length}</span></h3>{rows.map(cap=><article key={cap.id} data-health={cap.availability.toLowerCase()} data-native={isOmega7NativeRoute(cap.legacyRoute)?'true':'false'} data-capability-route={cap.legacyRoute}>
-        <div><small>{cap.domain}{isOmega7NativeRoute(cap.legacyRoute)?' · OMEGA7 NATIVE':''}</small><b>{cap.label}</b><p>{cap.description}</p></div>
+        <div><small>{cap.domain}{isOmega7NativeRoute(cap.legacyRoute)?' · NATIVE · VERSION 7':''}</small><b>{cap.label}</b><p>{cap.description}</p></div>
         <footer><span>{cap.availability==='READY'?'Ready':cap.availability==='HELD'?'Requires evidence or connection':cap.availability}</span><button onClick={()=>open(cap.legacyRoute)}>{cap.primaryAction}</button></footer>
         {state.depth!=='STANDARD'&&<details><summary>Technical details</summary><dl><div><dt>Route</dt><dd>{cap.legacyRoute}</dd></div><div><dt>Family</dt><dd>{cap.family}</dd></div><div><dt>Authority</dt><dd>{cap.authority}</dd></div><div><dt>Boundary</dt><dd>{cap.sourceBoundary}</dd></div><div><dt>Reality</dt><dd>{cap.reality}</dd></div></dl></details>}
        </article>)}</Fragment>})}
@@ -264,7 +264,7 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
   </section>}
 
   {state.commandOpen&&<div className='o7-command-backdrop' onMouseDown={e=>{if(e.currentTarget===e.target)dispatch({type:'COMMAND',open:false})}}>
-   <section className='o7-command' role='dialog' aria-modal='true' aria-label='Search OMEGA'>
+   <section className='o7-command' role='dialog' aria-modal='true' aria-label='Search A Gateway to Horizons'>
     <input ref={inputRef} value={state.query} onChange={e=>dispatch({type:'QUERY',query:e.target.value})} placeholder='Search capabilities or type what you want to do…'/>
     <div>
      {(state.query?searchOmega7Capabilities(state.query):OMEGA7_CAPABILITIES.slice(0,12)).slice(0,16).map(cap=><button key={cap.id} data-command-route={cap.legacyRoute} onClick={()=>open(cap.legacyRoute)}><span><b>{cap.label}</b><small>{cap.description}</small></span><em>{cap.availability}</em></button>)}

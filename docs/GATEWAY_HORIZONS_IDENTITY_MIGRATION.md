@@ -1,0 +1,3 @@
+# A Gateway to Horizons — identity migration
+
+Owner directive, 2026-12-08: the exact product and ecosystem name is **A Gateway to Horizons**. The personal AI and chat companion is **Gateway**. This supersedes DreamWeaver and Dream Woven working names. Use the full product name in user-facing identity; Gateway is the assistant, not a claim of independent authority. Preserve legacy OMEGA route IDs, repository paths, protocol schemas, storage keys, signed records, source ancestry and authenticated device identities until separately tested migrations exist. Keep commercial clearance pending. Require exact-head CI and independently verified physical activation; do not bypass the release controller. No claims that trademark registration or device activation have occurred.
