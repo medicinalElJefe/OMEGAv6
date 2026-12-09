@@ -259,3 +259,8 @@ assert.ok(workflow.includes('export-native-geometry-r1073.mjs')&&workflow.includ
 
 for(const marker of ['OperationInputs.Describe','OperationInputs.Parse','Local intelligence','--model-self-test','LOCAL_CHAT','previous_job_id','scheduled_ms','event_name','Find installed models'])assert.ok(nativeDesktopR1070.includes(marker),'R1074 governed native operation workflow missing '+marker);
 assert.ok(server.includes('ExclusiveAddressUse')&&readFileSync('install/Start-OMEGA-Integrated.ps1','utf8').includes('-Port 4177'),'Stable integrated origin required');
+
+// R1361: desktop chat must retain its existing governed job path and guard uncertain submissions.
+const chatR1361=nativeDesktopR1070.slice(nativeDesktopR1070.indexOf('private async Task Intelligence(){'),nativeDesktopR1070.indexOf('private async Task Advanced(){'));
+for(const marker of ['Send (Ctrl+Enter)','Copy last answer','Conversation transcript','pendingId==null&&!submissionUncertain','Job does not match the uncertain submission','currentJob=hub.Detail(parent)','result.Reverse()','if(prompt.Text==uncertainPrompt)prompt.Clear()','if(String.IsNullOrEmpty(prompt.Text))prompt.Text=question','no automatic retry','hub.Submit("LOCAL_CHAT"'])assert.ok(chatR1361.includes(marker),'R1361 chat recovery contract missing '+marker);
+assert.equal((chatR1361.match(/hub\.Submit\("LOCAL_CHAT"/g)||[]).length,1,'Only explicit Send submits a chat job');

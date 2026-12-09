@@ -86,7 +86,7 @@ def list_local_models_r899(*, endpoint: str = "http://127.0.0.1:11434/api/tags")
             "nativePcAccepted": False, "gpuProven": False}
 
 
-def infer_local_r899(args: dict, *, endpoint: str = LOCAL_MODEL_ENDPOINT_R899) -> dict:
+def infer_local_r899(args: dict, *, endpoint: str = LOCAL_MODEL_ENDPOINT_R899, chat_policy: str | None = None) -> dict:
     if not isinstance(args, dict):
         raise ValueError("LOCAL_INFER_ARGS_REQUIRED")
     # endpoint is an internal unit-test seam, never an operator argument.
@@ -102,12 +102,25 @@ def infer_local_r899(args: dict, *, endpoint: str = LOCAL_MODEL_ENDPOINT_R899) -
         raise ValueError("LOCAL_INFER_TOKEN_BOUND_HELD")
     if "endpoint" in args or "url" in args or "host" in args or "options" in args:
         raise ValueError("LOCAL_INFER_OPERATOR_ENDPOINT_OR_OPTIONS_HELD")
-    payload = json.dumps({
+    # Internal native-chat policy only, never accepted from operator args.
+    if chat_policy is not None and (not isinstance(chat_policy, str) or not 1 <= len(chat_policy) <= 4096):
+        raise ValueError("LOCAL_CHAT_POLICY_HELD")
+    request_data = {
         "model": model,
         "prompt": prompt,
         "stream": False,
         "options": {"num_predict": tokens, "temperature": 0}
-    }, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    }
+    effective_tokens = tokens
+    if chat_policy is not None:
+        request_data["system"] = chat_policy
+        request_data["keep_alive"] = "10m"
+        if model.split(":")[0].lower() == "gpt-oss":
+            # Reasoning tokens share the generation budget; avoid a thinking-only return.
+            effective_tokens = max(tokens, 1024)
+            request_data["think"] = "low"
+            request_data["options"]["num_predict"] = effective_tokens
+    payload = json.dumps(request_data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     req = urllib.request.Request(
         endpoint, data=payload, method="POST",
         headers={"Content-Type": "application/json", "Accept": "application/json"}
@@ -151,6 +164,7 @@ def infer_local_r899(args: dict, *, endpoint: str = LOCAL_MODEL_ENDPOINT_R899) -
         "state": "LOCAL_MODEL_RETURNED",
         "backend": "OLLAMA_LOOPBACK_ONLY",
         "tokensRequested": tokens,
+        **({"effectiveGenerationBudget": effective_tokens} if chat_policy is not None else {}),
         "done": True,
         "performance": _performance_r899(data, time.perf_counter_ns() - started),
         "answerMayBeTruncated": data.get("done_reason") == "length",

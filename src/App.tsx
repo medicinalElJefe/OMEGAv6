@@ -49,7 +49,7 @@ function App(){
  };
  const openLegacyFromOmega7=(name:string)=>{safeStore('omega7.lastRoute',name);setOmega7(false);navigate(name)};
  const exitOmega7=()=>{safeStore('omega7.enabled','false');window.history.replaceState({omega7Route:null},'', '?omega6=1');setOmega7(false);setHome(true)};
- const fallback=<div className='r319-bounded-loading' role='status' aria-live='polite' aria-busy='true'><span>{home?'Starting OMEGA…':'Opening workspace…'}</span></div>;
+ const fallback=<div className='r319-bounded-loading' role='status' aria-live='polite' aria-busy='true'><span>{home?'Starting A Gateway to Horizons…':'Opening workspace…'}</span></div>;
 
  if(omega7)return <Omega7Root onOpenLegacyRoute={openLegacyFromOmega7} onExitToV6={exitOmega7}/>;
 
