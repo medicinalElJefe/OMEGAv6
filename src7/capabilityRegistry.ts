@@ -73,7 +73,7 @@ const DOMAIN_BY_ROUTE:Record<OmegaRouteName,Omega7Domain>={
 };
 
 const LABEL_OVERRIDES:Partial<Record<OmegaRouteName,string>>={
- 'Command Center':'Ask OMEGA',
+ 'Command Center':'Ask Gateway',
  'Hybrid Link':'Computer & Device Link',
  'Immersive Traversal':'Immersive Explorer',
  'Matter Traversal':'Matter Explorer',
