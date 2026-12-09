@@ -4,9 +4,9 @@ export type OmegaNavGroup='STUDIO'|'OPERATIONS'|'WORK'|'INTELLIGENCE'|'GOVERNANC
 export type OmegaNavItem={id:string;group:OmegaNavGroup;name:string;hint:string;effect:'READ'|'COMPUTE'|'GOVERN'|'BUILD'|'EXTERNAL_GATE';authority:'CANONICAL'|'DERIVED'|'EVIDENCE_GATED'|'HOST_GATED'|'GOVERNANCE'};
 
 export const OMEGA_NAVIGATION=[
-{id:'01',group:'STUDIO',name:'Command Center',hint:'Ask OMEGA, route intent, inspect the current packet and continue governed work.',effect:'COMPUTE',authority:'CANONICAL'},
+{id:'01',group:'STUDIO',name:'Command Center',hint:'Ask Gateway, route intent, inspect the current packet and continue governed work.',effect:'COMPUTE',authority:'CANONICAL'},
 {id:'02',group:'STUDIO',name:'Hybrid Link',hint:'Prepare and inspect proof-gated PC/device missions without faking native execution.',effect:'EXTERNAL_GATE',authority:'HOST_GATED'},
-{id:'03',group:'STUDIO',name:'Workspace',hint:'General sovereign workspace for active OMEGA work and source-bound context.',effect:'READ',authority:'CANONICAL'},
+{id:'03',group:'STUDIO',name:'Workspace',hint:'General sovereign workspace for active Gateway work and source-bound context.',effect:'READ',authority:'CANONICAL'},
 {id:'04',group:'STUDIO',name:'Cockpit',hint:'Operational overview of runtime state, continuity, readiness and active authority.',effect:'READ',authority:'CANONICAL'},
 {id:'05',group:'STUDIO',name:'Immersive Traversal',hint:'Continuous embodied traversal of admitted state-space motion.',effect:'COMPUTE',authority:'DERIVED'},
 {id:'06',group:'STUDIO',name:'Matter Traversal',hint:'Matter, Water conductance, scar carry, motion and scale-context traversal.',effect:'COMPUTE',authority:'DERIVED'},
@@ -26,7 +26,7 @@ export const OMEGA_NAVIGATION=[
 {id:'20',group:'OPERATIONS',name:'Convergence',hint:'Basin, contradiction, continuity and convergence analysis.',effect:'COMPUTE',authority:'DERIVED'},
 {id:'21',group:'OPERATIONS',name:'Quality Compiler',hint:'B020 semantic quality gates, repair checks and regression truth tests.',effect:'GOVERN',authority:'GOVERNANCE'},
 {id:'22',group:'OPERATIONS',name:'Build Out',hint:'Restore, inherit, reconcile, build and surpass while preserving rollback evidence.',effect:'BUILD',authority:'GOVERNANCE'},
-{id:'23',group:'WORK',name:'Projects',hint:'Organize active projects against the same OMEGA runtime authority.',effect:'READ',authority:'CANONICAL'},
+{id:'23',group:'WORK',name:'Projects',hint:'Organize active projects against the same Gateway runtime authority.',effect:'READ',authority:'CANONICAL'},
 {id:'24',group:'WORK',name:'Render Queue',hint:'Manage declared render work and evidence-linked output tasks.',effect:'BUILD',authority:'GOVERNANCE'},
 {id:'25',group:'WORK',name:'Assets',hint:'Inspect runtime assets, donor material and bounded available resources.',effect:'READ',authority:'CANONICAL'},
 {id:'26',group:'INTELLIGENCE',name:'Modes',hint:'Inspect Mode188 and the full executed mode registry without disabling computation.',effect:'COMPUTE',authority:'CANONICAL'},
