@@ -43,6 +43,32 @@ jobs:
         run: node tests/r784-science-address-sync-invariants.mjs
       - name: R1072 real HTTP asset proof and natural process shutdown
         run: node tests/r1072-promoted-assets-runtime.mjs
+      - name: R2309 music archive contract with 10000 synthetic audio candidates
+        run: node tests/horizon-sound-archive-r2309.mjs
+      - name: R2309 Windows read-only audio inventory and source-preservation fixture
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'horizon-fixture'
+          $sub = Join-Path $root 'Nested'
+          New-Item -ItemType Directory -Path $sub -Force | Out-Null
+          $audio = Join-Path $sub 'Original.WAV'
+          [IO.File]::WriteAllBytes($audio, [byte[]](1,2,3,4))
+          Set-Content -LiteralPath (Join-Path $root 'draft.mp3') -Value 'fixture'
+          Set-Content -LiteralPath (Join-Path $root 'unrelated.txt') -Value 'ignored'
+          $before = (Get-FileHash -LiteralPath $audio).Hash
+          $out = Join-Path $env:RUNNER_TEMP 'horizon-inventory.json'
+          & ./scripts/horizon-music-inventory.ps1 -Root $root -Output $out
+          $data = Get-Content -LiteralPath $out -Raw | ConvertFrom-Json
+          if ($data.schema -ne 'HORIZON_LOCAL_AUDIO_INVENTORY_V1' -or $data.count -ne 2 -or -not $data.complete) { throw 'Incorrect inventory result' }
+          if ($data.tracks.extension -notcontains '.wav') { throw 'Missing nested uppercase audio' }
+          if ((Get-FileHash -LiteralPath $audio).Hash -ne $before) { throw 'Source changed' }
+          $receiptHash = (Get-FileHash -LiteralPath $out).Hash
+          $blocked = $false
+          try { & ./scripts/horizon-music-inventory.ps1 -Root $root -Output $out } catch { $blocked = $true }
+          if (-not $blocked -or (Get-FileHash -LiteralPath $out).Hash -ne $receiptHash) { throw 'Existing receipt not protected' }
+          Write-Host 'R2309 Windows synthetic inventory PASS; no owner PC scanned.'
 
   verify:
     runs-on: ubuntu-latest
