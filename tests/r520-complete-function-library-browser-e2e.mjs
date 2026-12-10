@@ -31,7 +31,33 @@ async function assertHeaderHitboxes(page,label){
  });
  if(result.missing||!result.brandHit||!result.libraryHit||!result.rollbackHit||!result.separated||!result.inViewport||(label.startsWith('mobile')&&!result.touchSafe))
   throw new Error(label+': OMEGA home/function/rollback header touch geometry regression: '+JSON.stringify(result));
- await page.locator('.o7-brand').click({timeout:5000});
+ // The brand uses SPA state and history, not a document-load contract.
+ // Allow a bounded navigation settle, then require the actual Home surface.
+ // A successful click alone cannot pass this proof.
+ // Preserve native input: capture actual dispatched events without
+ // synthesizing clicks or overriding the application navigation handler.
+ const trace=[];
+ const observe=event=>trace.push({kind:event.type,url:event.url});
+ page.on('framenavigated',observe);
+ await page.evaluate(()=>{
+  window.__r520HomeInput=[];
+  for(const kind of ['pointerdown','pointerup','click'])document.addEventListener(kind,event=>{
+   if(window.__r520HomeInput.length>=12)return;
+   const target=event.target instanceof Element?event.target.closest('button'):null;
+   window.__r520HomeInput.push({kind,brand:target?.classList.contains('o7-brand')===true,trusted:event.isTrusted,
+    route:document.querySelector('.o7-main')?.getAttribute('data-native-route')??null,
+    search:location.search});
+  },{capture:true,once:true});
+ });
+ try{
+  await page.locator('.o7-brand').click({timeout:15000});
+  await page.locator('.o7-main[data-native-route=""]').waitFor({state:'visible',timeout:15000});
+  await page.getByRole('navigation',{name:'Quick launch workspace',exact:true}).waitFor({state:'visible',timeout:15000});
+  if(new URL(page.url()).searchParams.has('omega7route'))throw new Error(label+': home route history was not cleared');
+ }catch(error){
+  const observed=await page.evaluate(()=>({input:window.__r520HomeInput??[],url:location.href,route:document.querySelector('.o7-main')?.getAttribute('data-native-route')??null,brand:document.querySelector('.o7-brand')?.outerHTML.slice(0,400),home:!!document.querySelector('[aria-label="Quick launch workspace"]'),failure:document.querySelector('.o7-native-failure')?.textContent?.slice(0,200)})).catch(()=>({unavailable:true}));
+  throw new Error(label+': Home transition held '+JSON.stringify({observed,navigation:trace.map(x=>({url:typeof x.url==='function'?x.url():x.url})).slice(-4)})+' '+String(error));
+ }finally{page.off('framenavigated',observe)}
  return result;
 }
 async function check(browser,label,viewport){

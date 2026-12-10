@@ -245,7 +245,9 @@ jobs:
   r684-portable-browser-smoke:
     if: github.event_name == 'pull_request'
     needs: verify
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    # Keep the pinned Playwright browser/dependency platform explicit; Ubuntu
+    # 26.04 removed font packages required by the current proof harness.
     # R1091: the 12-minute budget cancelled Chromium system dependency downloads
     # before browser assertions ran. Preserve the pinned harness and full gate.
     timeout-minutes: 30
@@ -294,7 +296,9 @@ jobs:
   omega7-user-parity:
     if: github.event_name == 'pull_request'
     needs: verify
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    # Keep the pinned Playwright browser/dependency platform explicit; Ubuntu
+    # 26.04 removed font packages required by the current proof harness.
     # The 25-minute budget cancelled exact-head #40411937799 after R705 passed,
     # during R520, leaving later browser gates unexecuted. Keep the full gate.
     timeout-minutes: 45
