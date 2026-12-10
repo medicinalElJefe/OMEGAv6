@@ -166,7 +166,9 @@ class MixedGroupFactorizationTests(unittest.TestCase):
         with patch.object(r902,"_mixed_factorized_r902",wraps=r902._mixed_factorized_r902) as mixed:
             self.assertEqual(r902._compute_sparse_r902(args),expected)
             mixed.assert_called_once()
-            self.assertIsNotNone(mixed.return_value)
+        with patch.object(r902,"MAX_NONZERO",cap), patch.object(r902,"_sequential_r902",wraps=r902._sequential_r902) as coupled:
+            self.assertEqual(r902._compute_sparse_r902(args),expected)
+            self.assertEqual(coupled.call_args.kwargs["capacity"],cap-45)
         with patch.object(r902,"MAX_NONZERO",cap-1):
             for fast in (True,False):
                 with self.assertRaisesRegex(ValueError,"R902_SPARSE_ACTIVE_LIMIT_HELD"):
