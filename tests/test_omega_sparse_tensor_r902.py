@@ -89,4 +89,46 @@ class SparseTensorR902Tests(unittest.TestCase):
                 r902.sparse_tensor_run_r902(args)
 
 
+class ExactCPUFactorizationTests(unittest.TestCase):
+    def test_complete_receipts_and_rows_match_all_axes_and_steps(self):
+        import random
+        rng=random.Random(20736)
+        for ca in range(4):
+            for la in range(4):
+                cb,lb=12**ca,12**la
+                for n in range(9):
+                    seeds=[]
+                    groups=set()
+                    while len(seeds)<12:
+                        c,l=rng.randrange(20736),rng.randrange(20736)
+                        group=(c-(c//cb%12)*cb,l-(l//lb%12)*lb)
+                        if group in groups:continue
+                        groups.add(group)
+                        seeds.append({"cell":c,"lane":l,"mass":4**n*rng.randint(1,99)})
+                    args={"steps":n,"cell_axis":ca,"lane_axis":la,"seeds":seeds}
+                    with self.subTest(ca=ca,la=la,steps=n):
+                        self.assertEqual(r902._compute_sparse_r902(args),
+                                         r902._compute_sparse_r902(args,use_factorized=False))
+
+    def test_overlapping_groups_fall_back_and_duplicate_seeds_aggregate(self):
+        from unittest.mock import patch
+        args={"steps":8,"cell_axis":0,"lane_axis":1,"seeds":[
+            {"cell":11,"lane":143,"mass":4**8},
+            {"cell":0,"lane":11,"mass":2*4**8},
+            {"cell":11,"lane":143,"mass":3*4**8}]}
+        with patch.object(r902,"_disjoint_factorized_r902",wraps=r902._disjoint_factorized_r902) as path:
+            self.assertEqual(r902._compute_sparse_r902(args),r902._compute_sparse_r902(args,use_factorized=False))
+            path.assert_called_once()
+        self.assertIsNone(r902._disjoint_factorized_r902({(11,143):4**8,(0,11):4**8},8,0,1,2*4**8))
+
+    def test_shortcut_preserves_capacity_gate_and_wraps(self):
+        from unittest.mock import patch
+        args={"steps":8,"cell_axis":3,"lane_axis":3,"seeds":[{"cell":20735,"lane":20735,"mass":4**8}]}
+        with patch.object(r902,"MAX_NONZERO",44):
+            for fast in (True,False):
+                with self.assertRaisesRegex(ValueError,"R902_SPARSE_ACTIVE_LIMIT_HELD"):
+                    r902._compute_sparse_r902(args,use_factorized=fast)
+        with patch.object(r902,"MAX_NONZERO",45):
+            self.assertEqual(r902._compute_sparse_r902(args),r902._compute_sparse_r902(args,use_factorized=False))
+
 if __name__=="__main__":unittest.main()
