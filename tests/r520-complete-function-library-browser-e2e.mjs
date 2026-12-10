@@ -31,7 +31,13 @@ async function assertHeaderHitboxes(page,label){
  });
  if(result.missing||!result.brandHit||!result.libraryHit||!result.rollbackHit||!result.separated||!result.inViewport||(label.startsWith('mobile')&&!result.touchSafe))
   throw new Error(label+': OMEGA home/function/rollback header touch geometry regression: '+JSON.stringify(result));
- await page.locator('.o7-brand').click({timeout:5000});
+ // The brand uses SPA state and history, not a document-load contract.
+ // Allow a bounded navigation settle, then require the actual Home surface.
+ // A successful click alone cannot pass this proof.
+ await page.locator('.o7-brand').click({timeout:15000});
+ await page.locator('.o7-main[data-native-route=""]').waitFor({state:'visible',timeout:15000});
+ await page.getByRole('navigation',{name:'Quick launch workspace',exact:true}).waitFor({state:'visible',timeout:15000});
+ if(new URL(page.url()).searchParams.has('omega7route'))throw new Error(label+': home route history was not cleared');
  return result;
 }
 async function check(browser,label,viewport){
