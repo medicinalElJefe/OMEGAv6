@@ -131,4 +131,53 @@ class ExactCPUFactorizationTests(unittest.TestCase):
         with patch.object(r902,"MAX_NONZERO",45):
             self.assertEqual(r902._compute_sparse_r902(args),r902._compute_sparse_r902(args,use_factorized=False))
 
+
+
+class MixedGroupFactorizationTests(unittest.TestCase):
+    def test_mixed_exact_all_axis_pairs_and_steps(self):
+        import random
+        rng=random.Random(20736)
+        for ca in range(4):
+            for la in range(4):
+                for n in range(3,9):
+                    c,l=rng.randrange(20736),rng.randrange(20736)
+                    cb,lb=12**ca,12**la
+                    g=(c-(c//cb%12)*cb,l-(l//lb%12)*lb)
+                    seeds=[{"cell":c,"lane":l,"mass":4**n},
+                           {"cell":r902.shift_axis(c,ca),"lane":r902.shift_axis(l,la,-1),"mass":3*4**n}]
+                    seen={g}
+                    while len(seeds)<20:
+                        u,v=rng.randrange(20736),rng.randrange(20736)
+                        group=(u-(u//cb%12)*cb,v-(v//lb%12)*lb)
+                        if group in seen:continue
+                        seen.add(group)
+                        seeds.append({"cell":u,"lane":v,"mass":rng.randint(1,20)*4**n})
+                    args={"seeds":seeds,"steps":n,"cell_axis":ca,"lane_axis":la}
+                    with self.subTest(ca=ca,la=la,steps=n):
+                        self.assertEqual(r902._compute_sparse_r902(args),r902._compute_sparse_r902(args,use_factorized=False))
+
+    def test_mixed_path_and_combined_capacity(self):
+        from unittest.mock import patch
+        args={"seeds":[{"cell":11,"lane":11,"mass":4**8},
+                      {"cell":0,"lane":143,"mass":2*4**8},
+                      {"cell":24,"lane":12,"mass":3*4**8}],"steps":8}
+        expected=r902._compute_sparse_r902(args,use_factorized=False)
+        cap=expected[0]["activeComponents"]
+        with patch.object(r902,"_mixed_factorized_r902",wraps=r902._mixed_factorized_r902) as mixed:
+            self.assertEqual(r902._compute_sparse_r902(args),expected)
+            mixed.assert_called_once()
+            self.assertIsNotNone(mixed.return_value)
+        with patch.object(r902,"MAX_NONZERO",cap-1):
+            for fast in (True,False):
+                with self.assertRaisesRegex(ValueError,"R902_SPARSE_ACTIVE_LIMIT_HELD"):
+                    r902._compute_sparse_r902(args,use_factorized=fast)
+        with patch.object(r902,"MAX_NONZERO",cap):
+            self.assertEqual(r902._compute_sparse_r902(args),expected)
+
+    def test_fully_coupled_fallback_is_unchanged(self):
+        initial={(c,l):4**8 for c in range(12) for l in range(0,144,12) if (c+l)%3==0}
+        self.assertIsNone(r902._mixed_factorized_r902(initial,8,0,1,sum(initial.values())))
+        args={"seeds":[{"cell":c,"lane":l,"mass":m} for (c,l),m in initial.items()],"steps":8}
+        self.assertEqual(r902._compute_sparse_r902(args),r902._compute_sparse_r902(args,use_factorized=False))
+
 if __name__=="__main__":unittest.main()
