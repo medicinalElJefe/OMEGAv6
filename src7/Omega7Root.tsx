@@ -1,4 +1,4 @@
-import {Fragment,lazy,Suspense,useEffect,useMemo,useRef,useState} from 'react';
+import {Fragment,lazy,Suspense,useEffect,useMemo,useRef,useState,startTransition} from 'react';
 import {House,BriefcaseBusiness,Orbit,Palette,Code2,ShieldCheck} from 'lucide-react';
 import {OMEGA7_CAPABILITIES,OMEGA7_DOMAINS,omega7CapabilitiesForDomain,searchOmega7Capabilities,type Omega7Domain} from './capabilityRegistry';
 import {Omega7AppStateProvider,useOmega7AppState} from './appState';
@@ -44,6 +44,20 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
  const isLocalWorkstation=typeof window!=='undefined'&&window.location.origin==='http://127.0.0.1:4177';
  const [overviewOpen,setOverviewOpen]=useState(()=>{if(!isLocalWorkstation)return true;try{return localStorage.getItem('omega7.home.overview.r798')==='true'}catch{return false}});
  const toggleOverview=()=>setOverviewOpen(current=>{const next=!current;try{localStorage.setItem('omega7.home.overview.r798',String(next))}catch{}return next});
+ // R520: keep the interactive Home shell on the urgent route commit.
+ // A warm visual overview may perform expensive synchronous corpus work.
+ // Mount it after the shell has had two paint opportunities, without changing
+ // the saved/default overview choice or replacing any historical instrument.
+ const homeActive=state.domain==='HOME'&&state.selectedRoute===null;
+ const [homeVisualReady,setHomeVisualReady]=useState(false);
+ useEffect(()=>{
+  if(!homeActive){setHomeVisualReady(false);return}
+  let live=true,first=0,second=0,settle=0,fallback=0;
+  const admit=()=>{if(!live)return;live=false;window.clearTimeout(settle);window.clearTimeout(fallback);window.cancelAnimationFrame(first);window.cancelAnimationFrame(second);startTransition(()=>setHomeVisualReady(true))};
+  first=window.requestAnimationFrame(()=>{second=window.requestAnimationFrame(()=>{settle=window.setTimeout(admit,160)})});
+  fallback=window.setTimeout(admit,1000);
+  return()=>{live=false;window.clearTimeout(settle);window.clearTimeout(fallback);window.cancelAnimationFrame(first);window.cancelAnimationFrame(second)};
+ },[homeActive]);
  const [uxAtlasOpen,setUxAtlasOpen]=useState(false);
  const [accessFilter,setAccessFilter]=useState<'ALL'|'READY'|'GATED'>('ALL');
  const [recoveredFamily,setRecoveredFamily]=useState<VisibleFamilyR486|'ALL'>('ALL');
@@ -214,20 +228,20 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
      {state.domain==='HOME'&&<nav className='o7-r1018-launch-actions o7-r1019-launch-strip' data-r1017-execution-entry='SAI_LAB' aria-label='Quick launch workspace'><button type='button' onClick={()=>setLibraryOpen(true)}><b>All tools</b><span>{OMEGA7_CAPABILITIES.length}</span></button><button type='button' onClick={()=>open('SAI Lab')}><b>Open SAI Lab</b><span>Cloud execution</span></button><button type='button' onClick={()=>open('Atlas')}><b>State Atlas</b><span>Explore</span></button><button type='button' onClick={()=>open('Hybrid Link')}><b>Hybrid Link</b><span>Device</span></button><button type='button' onClick={()=>open('Evidence & Proof')}><b>Evidence</b><span>Proof</span></button></nav>}
      {state.domain==='HOME'&&<Suspense fallback={<p role='status'>Loading live operational evidence…</p>}><OperationalTruthR495 depth={state.depth} onNavigate={open}/></Suspense>}
      {state.domain==='HOME'&&<section className='o7-r798-reference-control' aria-label='Full system overview'><div><strong>Explore the complete system</strong><small>Original visual instruments, capability geometry and recovered research remain available.</small></div><button type='button' data-r798-overview-toggle aria-expanded={overviewOpen} onClick={toggleOverview}>{overviewOpen?'Focus on work':'Show full system overview'}</button></section>}
-     {state.domain==='HOME'&&overviewOpen&&<section className='o7-home-visual o7-home-established' data-r510-visual-restoration='CURRENT_R71_CANONICAL_HOME'>
-      <Suspense fallback={<div className='o7-home-stage-loading'>Loading current Gateway visual system…</div>}>
+     {state.domain==='HOME'&&overviewOpen&&<section aria-busy={!homeVisualReady} className='o7-home-visual o7-home-established' data-r510-visual-restoration='CURRENT_R71_CANONICAL_HOME'>
+      {homeVisualReady?<Suspense fallback={<div className='o7-home-stage-loading'>Loading current Gateway visual system…</div>}>
        <OmegaHomeR71
         embedded
         onEnter={open}
         onOpenAllTools={()=>{dispatch({type:'COMMAND',open:true});queueMicrotask(()=>inputRef.current?.focus())}}
         onOpenSystemMap={()=>open('System Atlas')}
        />
-      </Suspense>
+      </Suspense>:<div className='o7-home-stage-loading' role='status'>Opening full visual overview…</div>}
      </section>}
-     {state.domain==='HOME'&&overviewOpen&&<R519VisualNavigation domain='HOME' onNavigate={open}/>}
+     {state.domain==='HOME'&&overviewOpen&&homeVisualReady&&<R519VisualNavigation domain='HOME' onNavigate={open}/>}
 
 
-     {state.domain==='HOME'&&overviewOpen&&<section className='o7-recovered' data-r486-visible-convergence='true'>
+     {state.domain==='HOME'&&overviewOpen&&homeVisualReady&&<section className='o7-recovered' data-r486-visible-convergence='true'>
       <header><div><span>Recovered capability fabric</span><h2>Your recovered work is connected to the product</h2><p>{R486_VISIBLE_SUMMARY.total} recovered capability lineages now resolve through their current platform executors. Open the function you need; lineage, gate and authority stay attached underneath.</p></div><button onClick={()=>setRecoveredOpen(x=>!x)}>{recoveredOpen?'Hide recovered capabilities':'Browse recovered capabilities'}</button></header>
       <div className='o7-recovered-summary'><article><b>{R486_VISIBLE_SUMMARY.executesNow}</b><span>execute now</span></article><article><b>{R486_VISIBLE_SUMMARY.adapters}</b><span>active adapters</span></article><article><b>{R486_VISIBLE_SUMMARY.truthGated}</b><span>truth/device gated</span></article><article><b>{R486_VISIBLE_SUMMARY.routable}/{R486_VISIBLE_SUMMARY.total}</b><span>bound to current routes</span></article></div>
       {recoveredOpen&&<>
@@ -253,7 +267,7 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
       <div>{domainRecovered.map(x=><button key={x.id} onClick={()=>launchRecovered(x)} data-state={x.state.toLowerCase()} data-r512-recovered-launch={x.id} data-r512-recovered-route={x.route}><span><b>{x.name}</b><small>{x.operation}</small></span><em>{x.state==='TRUTH_GATED'?'Evidence gate':x.state==='EXECUTES_AS_ADAPTER'?'Adapter':'Run now'}</em></button>)}</div>
      </section>}
 
-     {(state.domain!=='HOME'||overviewOpen)&&<section className='o7-capability-section'>
+     {(state.domain!=='HOME'||(overviewOpen&&homeVisualReady))&&<section className='o7-capability-section'>
       <header><div><b>{state.domain==='HOME'?'Capabilities':'Available tools'}</b><span>{workSections.reduce((n,s)=>n+s.count,0)} shown · {OMEGA7_CAPABILITIES.length} inherited from OMEGAv6</span></div>{state.domain!=='HOME'&&<button onClick={()=>dispatch({type:'COMMAND',open:true})}>Find anything</button>}</header>
       <div role='group' className='o7-purpose-filter' aria-label='Capability availability filter'>{([{id:'ALL',label:'All instruments'},{id:'READY',label:'Ready now'},{id:'GATED',label:'Needs evidence / connection'}] as const).map(x=><button type='button' key={x.id} aria-pressed={accessFilter===x.id} onClick={()=>setAccessFilter(x.id)}>{x.label} · {results.filter(c=>x.id==='ALL'||(x.id==='READY'?c.availability==='READY':c.availability!=='READY')).length}</button>)}</div>
       {!workSections.length&&<p role='status'>No instruments match this filter. Choose All instruments to restore the list.</p>}
