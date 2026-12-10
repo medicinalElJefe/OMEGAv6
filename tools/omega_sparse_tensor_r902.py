@@ -35,7 +35,46 @@ def shift_axis(index: int, digit: int, delta: int = 1) -> int:
     return index + (((value + delta) % AXIS) - value) * base
 
 
-def _compute_sparse_r902(args: dict, *, max_seeds: int = MAX_SEEDS):
+def _disjoint_factorized_r902(initial, steps, cell_axis, lane_axis, initial_sum):
+    """Exact CPU shortcut for distinct invariant coordinate groups.
+
+    For steps < 12 each seed reaches unique offsets (i,j), i+j<=steps.
+    The two digit rotations commute and stationary transitions have weight 2.
+    Positive masses and disjoint invariant groups imply exact intermediate
+    support counts; original validated divisibility gives integer mass.
+    Return None for cases outside the proved shortcut scope.
+    """
+    if not 3 <= steps < AXIS:
+        return None
+    cb,lb=AXIS**cell_axis,AXIS**lane_axis
+    groups={(c-(c//cb%AXIS)*cb,l-(l//lb%AXIS)*lb) for c,l in initial}
+    if len(groups)!=len(initial):
+        return None
+    count=(steps+1)*(steps+2)//2
+    if len(initial)*count>MAX_NONZERO:
+        raise ValueError("R902_SPARSE_ACTIVE_LIMIT_HELD")
+    kernel=[(i,j,math.comb(steps,i)*math.comb(steps-i,j)*2**(steps-i-j))
+            for i in range(steps+1) for j in range(steps-i+1)]
+    denominator=4**steps
+    if sum(w for _,_,w in kernel)!=denominator:
+        raise ValueError("R902_CONSERVATION_FAILED")
+    state={}
+    for (cell,lane),mass in initial.items():
+        if mass%denominator:
+            raise ValueError("R902_NONINTEGRAL_INTERMEDIATE_HELD")
+        scale=mass//denominator
+        cells=[shift_axis(cell,cell_axis,i) for i in range(steps+1)]
+        lanes=[shift_axis(lane,lane_axis,j) for j in range(steps+1)]
+        for i,j,w in kernel:
+            state[cells[i],lanes[j]]=scale*w
+    if len(state)!=len(initial)*count or sum(state.values())!=initial_sum:
+        raise ValueError("R902_CONSERVATION_FAILED")
+    audit=[{"step":k,"activeComponents":len(initial)*(k+1)*(k+2)//2,
+            "totalMass":initial_sum} for k in range(1,steps+1)]
+    return state,audit
+
+
+def _compute_sparse_r902(args: dict, *, max_seeds: int = MAX_SEEDS, use_factorized: bool = True):
     if not isinstance(args, dict) or set(args) - {"seeds", "steps", "cell_axis", "lane_axis"}:
         raise ValueError("R902_ARGUMENT_SCHEMA_HELD")
     steps = args.get("steps", 1)
@@ -67,30 +106,34 @@ def _compute_sparse_r902(args: dict, *, max_seeds: int = MAX_SEEDS):
             raise ValueError("R902_SPARSE_ACTIVE_LIMIT_HELD")
         initial[key] = initial.get(key, 0) + mass
 
-    state = initial
-    audit = []
-    for step in range(steps):
-        if len(state) > MAX_NONZERO:
-            raise ValueError("R902_SPARSE_ACTIVE_LIMIT_HELD")
-        next_state = {}
-        for (cell, lane), mass in state.items():
-            if mass % 4:
-                raise ValueError("R902_NONINTEGRAL_INTERMEDIATE_HELD")
-            destinations = (
-                ((cell, lane), mass // 2),
-                ((shift_axis(cell, cell_axis), lane), mass // 4),
-                ((cell, shift_axis(lane, lane_axis)), mass // 4),
-            )
-            for key, delta in destinations:
-                if key not in next_state and len(next_state) >= MAX_NONZERO:
-                    raise ValueError("R902_SPARSE_ACTIVE_LIMIT_HELD")
-                next_state[key] = next_state.get(key, 0) + delta
-        if len(next_state) > MAX_NONZERO:
-            raise ValueError("R902_SPARSE_ACTIVE_LIMIT_HELD")
-        if sum(next_state.values()) != initial_sum:
-            raise ValueError("R902_CONSERVATION_FAILED")
-        state = next_state
-        audit.append({"step":step + 1,"activeComponents":len(state),"totalMass":initial_sum})
+    shortcut = _disjoint_factorized_r902(initial,steps,cell_axis,lane_axis,initial_sum) if use_factorized else None
+    if shortcut is not None:
+        state,audit=shortcut
+    else:
+        state = initial
+        audit = []
+        for step in range(steps):
+            if len(state) > MAX_NONZERO:
+                raise ValueError("R902_SPARSE_ACTIVE_LIMIT_HELD")
+            next_state = {}
+            for (cell, lane), mass in state.items():
+                if mass % 4:
+                    raise ValueError("R902_NONINTEGRAL_INTERMEDIATE_HELD")
+                destinations = (
+                    ((cell, lane), mass // 2),
+                    ((shift_axis(cell, cell_axis), lane), mass // 4),
+                    ((cell, shift_axis(lane, lane_axis)), mass // 4),
+                )
+                for key, delta in destinations:
+                    if key not in next_state and len(next_state) >= MAX_NONZERO:
+                        raise ValueError("R902_SPARSE_ACTIVE_LIMIT_HELD")
+                    next_state[key] = next_state.get(key, 0) + delta
+            if len(next_state) > MAX_NONZERO:
+                raise ValueError("R902_SPARSE_ACTIVE_LIMIT_HELD")
+            if sum(next_state.values()) != initial_sum:
+                raise ValueError("R902_CONSERVATION_FAILED")
+            state = next_state
+            audit.append({"step":step + 1,"activeComponents":len(state),"totalMass":initial_sum})
 
     # A full deterministic digest commits to EVERY non-zero entry, not a
     # preview, and uses a canonical delimiter-safe serialization.
