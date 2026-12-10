@@ -74,12 +74,13 @@ def _disjoint_factorized_r902(initial, steps, cell_axis, lane_axis, initial_sum)
     return state,audit
 
 
-def _sequential_r902(initial,steps,cell_axis,lane_axis,initial_sum):
+def _sequential_r902(initial,steps,cell_axis,lane_axis,initial_sum, *, capacity=None):
     """Original stepwise transition, shared by fallback and coupled subsets."""
+    capacity=MAX_NONZERO if capacity is None else capacity
     state = initial
     audit = []
     for step in range(steps):
-        if len(state) > MAX_NONZERO:
+        if len(state) > capacity:
             raise ValueError("R902_SPARSE_ACTIVE_LIMIT_HELD")
         next_state = {}
         for (cell, lane), mass in state.items():
@@ -91,10 +92,10 @@ def _sequential_r902(initial,steps,cell_axis,lane_axis,initial_sum):
                 ((cell, shift_axis(lane, lane_axis)), mass // 4),
             )
             for key, delta in destinations:
-                if key not in next_state and len(next_state) >= MAX_NONZERO:
+                if key not in next_state and len(next_state) >= capacity:
                     raise ValueError("R902_SPARSE_ACTIVE_LIMIT_HELD")
                 next_state[key] = next_state.get(key, 0) + delta
-        if len(next_state) > MAX_NONZERO:
+        if len(next_state) > capacity:
             raise ValueError("R902_SPARSE_ACTIVE_LIMIT_HELD")
         if sum(next_state.values()) != initial_sum:
             raise ValueError("R902_CONSERVATION_FAILED")
@@ -133,7 +134,10 @@ def _mixed_factorized_r902(initial,steps,cell_axis,lane_axis,initial_sum):
     # Refuse before allocating a combined over-cap dictionary.
     if len(fast)+len(coupled)>MAX_NONZERO:
         raise ValueError("R902_SPARSE_ACTIVE_LIMIT_HELD")
-    slow,slow_audit=_sequential_r902(coupled,steps,cell_axis,lane_axis,coupled_mass)
+    # Stationary positive support never shrinks; reserve the independent
+    # final support up front. Every coupled step fits the remaining budget
+    # whenever the combined final state fits, preserving reference refusal.
+    slow,slow_audit=_sequential_r902(coupled,steps,cell_axis,lane_axis,coupled_mass,capacity=MAX_NONZERO-len(fast))
     if len(fast)+len(slow)>MAX_NONZERO:
         raise ValueError("R902_SPARSE_ACTIVE_LIMIT_HELD")
     if not fast.keys().isdisjoint(slow):
