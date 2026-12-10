@@ -1,6 +1,6 @@
 import {useMemo,useState} from 'react';
 import {Cloud,Database,ExternalLink,Gauge,Layers3,MonitorUp,Route,Search,ShieldCheck,Waypoints} from 'lucide-react';
-import {ALL_MODES_BOUNDARY} from './allModesAuthority';
+import {ALL_MODES_BOUNDARY,GATEWAY_RESEARCH_CONTINUITY_R2026121002} from './allModesAuthority';
 import {FEDERATION_NODE_ORDER_R102,FEDERATION_NODES_R102,type FederationNodeKey} from './federation/federationExperienceR102';
 import {R119_RENDER_RESOLUTION_AUTHORITY} from './renderResolutionR119';
 import {SOURCE_CORPUS_AUTHORITIES_R107,ULTIMATE_DEVELOPMENT_FABRIC_R107,sourceCorpusCorrelationAuditR107} from './sourceCorpusCorrelationR107';
@@ -38,6 +38,7 @@ export default function UltraSystemFabricR119({onNavigate}:Props){
   </header>
 
   <section className='r119-system-browser' aria-label='Gateway scoped research evidence'><header><ShieldCheck/><div><b>A Gateway to Horizons · Gateway research continuity</b><small>Cross-scale checkpoint: 120 exact small references, 20,736 original witness coordinates, 144 retained endpoints resolved at width two on the supplied symbolic grammar. R248 STAY. Applies as a read-only evidence reference across the inventory; no system, source mode, canon authority or runtime capability is promoted by catalog membership. Exact-head tests, current live proof and native activation remain separate gates.</small></div></header></section>
+  <section className='r119-system-browser' aria-label='Gateway source-relative research continuity'><header><ShieldCheck/><div><b>{GATEWAY_RESEARCH_CONTINUITY_R2026121002.revision} · {GATEWAY_RESEARCH_CONTINUITY_R2026121002.platform}</b><small>{GATEWAY_RESEARCH_CONTINUITY_R2026121002.summary} {GATEWAY_RESEARCH_CONTINUITY_R2026121002.scope} {GATEWAY_RESEARCH_CONTINUITY_R2026121002.boundary}</small></div></header></section>
   <div className='r119-ultra-kpis'>
    <article><b>{MASTER_SYSTEMS_R83.length}</b><span>reviewed systems</span><small>{dispositions.KEEP||0} keep · {dispositions.MERGE||0} merge · {dispositions.DONOR||0} donor</small></article>
    <article><b>{FAMILIES.length}</b><span>software families</span><small>{MASTER_MENUS.length} master menus · {EXPRESSION_PLANES.length} expression planes</small></article>
