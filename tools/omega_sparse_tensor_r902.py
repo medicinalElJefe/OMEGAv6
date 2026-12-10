@@ -74,6 +74,78 @@ def _disjoint_factorized_r902(initial, steps, cell_axis, lane_axis, initial_sum)
     return state,audit
 
 
+def _sequential_r902(initial,steps,cell_axis,lane_axis,initial_sum):
+    """Original stepwise transition, shared by fallback and coupled subsets."""
+    state = initial
+    audit = []
+    for step in range(steps):
+        if len(state) > MAX_NONZERO:
+            raise ValueError("R902_SPARSE_ACTIVE_LIMIT_HELD")
+        next_state = {}
+        for (cell, lane), mass in state.items():
+            if mass % 4:
+                raise ValueError("R902_NONINTEGRAL_INTERMEDIATE_HELD")
+            destinations = (
+                ((cell, lane), mass // 2),
+                ((shift_axis(cell, cell_axis), lane), mass // 4),
+                ((cell, shift_axis(lane, lane_axis)), mass // 4),
+            )
+            for key, delta in destinations:
+                if key not in next_state and len(next_state) >= MAX_NONZERO:
+                    raise ValueError("R902_SPARSE_ACTIVE_LIMIT_HELD")
+                next_state[key] = next_state.get(key, 0) + delta
+        if len(next_state) > MAX_NONZERO:
+            raise ValueError("R902_SPARSE_ACTIVE_LIMIT_HELD")
+        if sum(next_state.values()) != initial_sum:
+            raise ValueError("R902_CONSERVATION_FAILED")
+        state = next_state
+        audit.append({"step":step + 1,"activeComponents":len(state),"totalMass":initial_sum})
+
+    return state,audit
+
+
+def _mixed_factorized_r902(initial,steps,cell_axis,lane_axis,initial_sum):
+    """Factor independent groups without treating overlapping seeds as independent.
+
+    The unrotated six base-12 digits label disjoint invariant supports.
+    Separate singleton groups from coupled groups; the latter use the exact
+    original transition. Add support counts because the two sets cannot
+    intersect. All masses are positive and stationary support is monotone,
+    so checking the combined final count preserves every intermediate cap.
+    """
+    if not 3 <= steps < AXIS:
+        return None
+    cb,lb=AXIS**cell_axis,AXIS**lane_axis
+    groups={}
+    for key,mass in initial.items():
+        c,l=key
+        group=(c-(c//cb%AXIS)*cb,l-(l//lb%AXIS)*lb)
+        groups.setdefault(group,[]).append((key,mass))
+    independent={}
+    coupled={}
+    for members in groups.values():
+        (independent if len(members)==1 else coupled).update(members)
+    if not independent or not coupled:
+        return None
+    independent_mass=sum(independent.values())
+    coupled_mass=initial_sum-independent_mass
+    fast,fast_audit=_disjoint_factorized_r902(independent,steps,cell_axis,lane_axis,independent_mass)
+    # Refuse before allocating a combined over-cap dictionary.
+    if len(fast)+len(coupled)>MAX_NONZERO:
+        raise ValueError("R902_SPARSE_ACTIVE_LIMIT_HELD")
+    slow,slow_audit=_sequential_r902(coupled,steps,cell_axis,lane_axis,coupled_mass)
+    if len(fast)+len(slow)>MAX_NONZERO:
+        raise ValueError("R902_SPARSE_ACTIVE_LIMIT_HELD")
+    if not fast.keys().isdisjoint(slow):
+        raise ValueError("R902_CONSERVATION_FAILED")
+    fast.update(slow)
+    audit=[{"step":k,"activeComponents":a["activeComponents"]+b["activeComponents"],"totalMass":a["totalMass"]+b["totalMass"]}
+           for k,(a,b) in enumerate(zip(fast_audit,slow_audit),1)]
+    if sum(fast.values())!=initial_sum or any(a["totalMass"]!=initial_sum for a in audit):
+        raise ValueError("R902_CONSERVATION_FAILED")
+    return fast,audit
+
+
 def _compute_sparse_r902(args: dict, *, max_seeds: int = MAX_SEEDS, use_factorized: bool = True):
     if not isinstance(args, dict) or set(args) - {"seeds", "steps", "cell_axis", "lane_axis"}:
         raise ValueError("R902_ARGUMENT_SCHEMA_HELD")
@@ -107,33 +179,12 @@ def _compute_sparse_r902(args: dict, *, max_seeds: int = MAX_SEEDS, use_factoriz
         initial[key] = initial.get(key, 0) + mass
 
     shortcut = _disjoint_factorized_r902(initial,steps,cell_axis,lane_axis,initial_sum) if use_factorized else None
+    if shortcut is None and use_factorized:
+        shortcut=_mixed_factorized_r902(initial,steps,cell_axis,lane_axis,initial_sum)
     if shortcut is not None:
         state,audit=shortcut
     else:
-        state = initial
-        audit = []
-        for step in range(steps):
-            if len(state) > MAX_NONZERO:
-                raise ValueError("R902_SPARSE_ACTIVE_LIMIT_HELD")
-            next_state = {}
-            for (cell, lane), mass in state.items():
-                if mass % 4:
-                    raise ValueError("R902_NONINTEGRAL_INTERMEDIATE_HELD")
-                destinations = (
-                    ((cell, lane), mass // 2),
-                    ((shift_axis(cell, cell_axis), lane), mass // 4),
-                    ((cell, shift_axis(lane, lane_axis)), mass // 4),
-                )
-                for key, delta in destinations:
-                    if key not in next_state and len(next_state) >= MAX_NONZERO:
-                        raise ValueError("R902_SPARSE_ACTIVE_LIMIT_HELD")
-                    next_state[key] = next_state.get(key, 0) + delta
-            if len(next_state) > MAX_NONZERO:
-                raise ValueError("R902_SPARSE_ACTIVE_LIMIT_HELD")
-            if sum(next_state.values()) != initial_sum:
-                raise ValueError("R902_CONSERVATION_FAILED")
-            state = next_state
-            audit.append({"step":step + 1,"activeComponents":len(state),"totalMass":initial_sum})
+        state,audit=_sequential_r902(initial,steps,cell_axis,lane_axis,initial_sum)
 
     # A full deterministic digest commits to EVERY non-zero entry, not a
     # preview, and uses a canonical delimiter-safe serialization.
