@@ -1,4 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
+import {spiralWeave,spiralWeaveSvg} from '../../src/gatewaySourceSpiralWeave.mjs';
+import './gatewaySourceStudio.css';
 import {ATLAS_FIELD_CHANNELS_R734} from '../../src/atlasFieldRasterR734.mjs';
 import {renderAtlasFieldRasterR734} from '../../src/atlasFieldRasterR734.mjs';
 import {computeSourceFieldLensR770,DEFAULT_SOURCE_LENS_R770,SOURCE_LENS_STORAGE_KEY_R770,serializeSourceLensSettingsR770,parseSourceLensSettingsR770} from '../../src/sourceFieldLensR770.mjs';
@@ -26,6 +28,14 @@ export default function SourceTessellationR769({field,raster,address,onAddress}:
   (singleChannelOverride?renderAtlasFieldRasterR734(field,singleChannelOverride):raster),
   [field,raster,lens,singleChannelOverride]);
  const tile=useMemo(()=>buildSourceTessellationR769(field,displayRaster,address,tileSize),[field,displayRaster,address,tileSize]);
+ const [medium,setMedium]=useState<'mesh'|'ink'>('mesh');
+ const [turns,setTurns]=useState(5),[density,setDensity]=useState(72),[inkWidth,setInkWidth]=useState(.025);
+ const weave=useMemo(()=>medium==='ink'?spiralWeave(tile,{turns,density,inkWidth}):null,[medium,tile,turns,density,inkWidth]);
+ const exportInk=()=>{
+  if(!weave)return;
+  const url=URL.createObjectURL(new Blob([spiralWeaveSvg(weave)],{type:'image/svg+xml'}));
+  const a=document.createElement('a');a.href=url;a.download='gateway-source-ink-'+address+'.svg';a.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+ };
  const selected=tile.cells.find((c:any)=>c.address===address);
  // One selected source address drives all relational views; no second simulated state.
  const relation=useMemo(()=>{
@@ -218,8 +228,8 @@ export default function SourceTessellationR769({field,raster,address,onAddress}:
   }catch(error){if(importGate.current.isCurrent(request))setSceneProof('REFUSED · '+(error instanceof Error?error.message:String(error)))}
   finally{if(importGate.current.isCurrent(request))setSceneBusy(false)}
  };
- return <section data-r769-tessellation='source-field' aria-label='Source field multiscale tessellation' style={{margin:'12px 0',padding:10,border:'1px solid #617987',borderRadius:8,maxWidth:580}}>
-  <h4>R769 · Source-field multiscale tessellation</h4>
+ return <section data-r769-tessellation='source-field' aria-label='Source field multiscale tessellation' className='gateway-source-studio'>
+  <header className='gateway-source-title'><span>CREATION / SOURCE FIELD</span><h4>Relational ink laboratory</h4></header>
   <p>Zoom into the computed 144 × 144 address field. Each address becomes two source-colored triangles; their contrast follows the actual metric difference to its declared successor. Optional lines connect only successors inside the visible tile.</p>
   <div style={{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center'}}>
    <label>Field lens <select data-r770-mode value={lens.mode} onChange={e=>setLens({...lens,mode:e.target.value as LensSettings['mode']})}><option value='single'>Single source channel</option><option value='woven'>Woven two-channel source lens</option></select></label>
@@ -253,13 +263,21 @@ export default function SourceTessellationR769({field,raster,address,onAddress}:
   <p data-r793-scene-status role='status' aria-live='polite'>{sceneProof}</p>
   <small data-r793-truth-boundary>Scene JSON contains the complete generated SVG plus hashes of all current atlas field channels, selected raster and output. It can be reverified against this live source. Local hashes are integrity evidence, never a signed external execution receipt or historical renderer parity.</small>
   <p data-r769-summary role='status'>Channel {tile.label} · {tile.cells.length} addresses · {tile.cells.length*2} triangles · {tile.edges.length} in-tile source edges · tile origin ({tile.originCol}, {tile.originRow})</p>
-  <svg data-r769-svg viewBox={'0 0 '+tileSize+' '+tileSize} role='img' aria-label={'Computed '+tileSize+' by '+tileSize+' source-field tessellation'} style={{display:'block',width:'min(100%,480px)',height:'auto',aspectRatio:'1 / 1',border:'1px solid #8fa8b9',background:'#111d2c',cursor:'crosshair'}}>
+  <div className='gateway-medium-bar'><button type='button' aria-pressed={medium==='ink'} onClick={()=>setMedium('ink')}>Spiral ink</button><button type='button' aria-pressed={medium==='mesh'} onClick={()=>setMedium('mesh')}>Source mesh</button>{medium==='ink'&&<><label>Turns <select value={turns} onChange={e=>setTurns(Number(e.target.value))}>{[3,5,7,9].map(v=><option key={v}>{v}</option>)}</select></label><label>Detail <select value={density} onChange={e=>setDensity(Number(e.target.value))}>{[36,72,144].map(v=><option key={v}>{v}</option>)}</select></label><label>Ink weight <select value={inkWidth} onChange={e=>setInkWidth(Number(e.target.value))}>{[.015,.025,.04].map(v=><option key={v}>{v}</option>)}</select></label><button type='button' onClick={exportInk}>Export vector ink</button></>}</div>
+  <div className='gateway-source-viewport'>
+  {weave&&<svg viewBox={'0 0 '+tileSize+' '+tileSize} className='gateway-ink-canvas' aria-label='Source-derived spiral ink projection'>
+   <g fill='none' stroke='#fff' strokeLinecap='round'>{weave.cells.map(c=><path key={c.address} d={c.path} strokeWidth={c.width} onClick={()=>onAddress(c.address)}/>)}</g>
+   <rect pointerEvents='none' x={address%144-tile.originCol+.03} y={Math.floor(address/144)-tile.originRow+.03} width='.94' height='.94' stroke='#b5d9d8' strokeWidth='.035' fill='none'/>
+  </svg>}
+  <svg data-r769-svg viewBox={'0 0 '+tileSize+' '+tileSize} role='img' aria-label={'Computed '+tileSize+' by '+tileSize+' source-field tessellation'} style={{display:medium==='mesh'?'block':'none',width:'100%',height:'auto',aspectRatio:'1 / 1',background:'#111d2c',cursor:'crosshair'}}>
    {tile.cells.map((cell:any)=><g key={cell.address} data-r769-cell={cell.address} onClick={()=>onAddress(cell.address)}>
     {cell.triangles.map((tri:any,i:number)=><polygon key={i} points={tri.points} fill={tri.fill} stroke='#101925' strokeWidth='.012'/>)}
    </g>)}
    {showEdges&&<g pointerEvents='none' data-r769-source-edges>{tile.edges.map((edge:any)=><line key={edge.from} data-r769-edge={edge.from} x1={edge.x1} y1={edge.y1} x2={edge.x2} y2={edge.y2} stroke='#ffffff' strokeOpacity='.38' strokeWidth='.045'/>)}</g>}
    <rect data-r769-selection pointerEvents='none' x={address%144-tile.originCol+.04} y={Math.floor(address/144)-tile.originRow+.04} width='.92' height='.92' fill='none' stroke='#fff' strokeWidth='.08'/>
   </svg>
+  </div>
+  {medium==='ink'&&<small>Source-derived artistic projection: each cell has a continuous spiral; phase follows lens value, winding follows successor difference, line weight follows asymmetry. No claim of a single uninterrupted path across cells. Existing scene proof exports refer to the original source mesh.</small>}
   <div style={{display:'flex',gap:6,flexWrap:'wrap',marginTop:8}} aria-label='Keyboard-accessible address navigation'>
    <button type='button' data-r769-up onClick={()=>move(-1,0)}>↑ Row</button>
    <button type='button' data-r769-left onClick={()=>move(0,-1)}>← Column</button>
