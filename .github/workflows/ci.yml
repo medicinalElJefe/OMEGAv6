@@ -583,7 +583,7 @@ jobs:
 
 
   r896-windows-portable-studio:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch'))
     needs: verify
     runs-on: windows-latest
     timeout-minutes: 35
@@ -604,6 +604,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Locked application dependencies failed to install' }
           npm run build
           if ($LASTEXITCODE -ne 0) { throw 'OMEGA7 production UI build failed' }
+          $env:OMEGA_BUILD_STATE = 'WINDOWS_PORTABLE_PACKAGE_BUILD'
+          node scripts/write-build-receipt.mjs dist/omega-build-receipt.json
+          if ($LASTEXITCODE -ne 0) { throw 'Exact packaged Studio source receipt failed' }
       - name: Prove bounded local Ollama inference and refusal without network dependencies
         shell: pwsh
         run: |
@@ -723,7 +726,7 @@ jobs:
             hash_schema = 'OMEGA_WINDOWS_PACKAGE_FILES_SHA256_R897'
             files = $files
             source_commit = $env:GITHUB_SHA
-            package_role = 'PR_CANDIDATE_NOT_PRODUCTION_PROMOTION'
+            package_role = $(if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { 'PR_CANDIDATE_NOT_PRODUCTION_PROMOTION' } else { 'MAIN_EXACT_BUILD_NOT_PHYSICAL_OR_PRODUCTION_ACCEPTANCE' })
             local_ui = $true
             connected_studio_gateway_embedded = $true
             connected_studio_lease_scope = 'OWNER_LOCAL_LAUNCH_ONLY_NOT_R141'
