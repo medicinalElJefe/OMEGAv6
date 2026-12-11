@@ -1,3 +1,4 @@
+import './gateway-source-spiral-weave.mjs';
 import {chromium} from 'playwright';
 const base=(process.env.OMEGA_E2E_URL||'http://127.0.0.1:4173').replace(/\/$/,'');
 const expected=String(process.env.OMEGA_EXPECTED_SHA||'').trim();
@@ -722,6 +723,24 @@ try{
    await tess.locator('[data-r769-zoom]').selectOption('6');
    if(await tess.locator('[data-r769-cell]').count()!==36||await tess.locator('polygon').count()!==72)
     throw Error(device+': R769 multiscale zoom did not recompute 36 source cells');
+   // R2026121003: additive medium must be genuinely selectable; preserve
+   // the original mesh and its independent visible/export proof.
+   await tess.getByRole('button',{name:'Spiral ink',exact:true}).click();
+   // The SVG is an explicitly labelled visual; use the source selector
+   // because standalone SVG accessibility roles vary across browser versions.
+   const inkSvg=tess.locator('svg.gateway-ink-canvas');
+   await inkSvg.waitFor({state:'visible',timeout:15000});
+   if(await inkSvg.locator('path').count()!==36)throw Error(device+': spiral medium lost source cells');
+   const beforeInk=await inkSvg.locator('path').first().getAttribute('d');
+   await tess.getByLabel('Turns',{exact:true}).selectOption('3');
+   if(beforeInk===await inkSvg.locator('path').first().getAttribute('d'))throw Error(device+': spiral control did not change actual geometry');
+   const [inkDownload]=await Promise.all([page.waitForEvent('download',{timeout:15000}),tess.getByRole('button',{name:'Export vector ink',exact:true}).click()]);
+   const inkStream=await inkDownload.createReadStream();let inkBytes='';
+   for await(const chunk of inkStream)inkBytes+=chunk.toString();
+   if(!inkDownload.suggestedFilename().endsWith('.svg')||(inkBytes.match(/<path /g)||[]).length!==36)throw Error(device+': spiral export lost source paths');
+   await tess.getByRole('button',{name:'Source mesh',exact:true}).click();
+   await tess.locator('[data-r769-svg]').waitFor({state:'visible',timeout:15000});
+   if(await tess.locator('[data-r769-cell]').count()!==36||await tess.locator('polygon').count()!==72)throw Error(device+': original mesh not conserved after medium switch');
    await tess.locator('[data-r769-edges]').uncheck();
    if(await tess.locator('[data-r769-source-edges]').count()!==0)
     throw Error(device+': R769 successor-line toggle failed');
