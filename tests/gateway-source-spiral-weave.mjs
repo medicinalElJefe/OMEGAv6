@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {spiralWeave,spiralWeaveSvg} from '../src/gatewaySourceSpiralWeave.mjs';
+const tile={tileSize:6,cells:Array.from({length:36},(_,i)=>({address:i,x:i%6,y:Math.floor(i/6),value:i/36,delta:i%2?-.1:.1,asymmetry:.5}))};
+const snapshot=JSON.stringify(tile),a=spiralWeave(tile);
+assert.equal(a.cells.length,36);assert.equal(a.cells[0].path.split('L').length,361);
+assert.deepEqual(a,spiralWeave(tile));assert.equal(JSON.stringify(tile),snapshot);
+assert.equal(a.continuousAcrossCells,false);assert.equal(a.canonicalMutation,false);
+assert.notEqual(a.cells[0].path,spiralWeave({...tile,cells:tile.cells.map(c=>({...c,delta:-c.delta}))}).cells[0].path);
+assert.throws(()=>spiralWeave(tile,{turns:100}));assert.throws(()=>spiralWeave({...tile,cells:[]}));
+assert.throws(()=>spiralWeaveSvg({...a,cells:a.cells.map(c=>({...c,path:'M0,0" onload="x'}))}));
+assert.equal((spiralWeaveSvg(a).match(/<path /g)||[]).length,36);
+console.log('Source spiral weave: deterministic, source-driven, bounded and export-safe');
