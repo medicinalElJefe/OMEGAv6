@@ -52,3 +52,27 @@ export const ALL_MODES_BOUNDARY={
  countingRule:'179 source-mode evaluations; 62 higher-order canon/calculus authorities are governance lenses over the same packet, not additional corpus rows.',
  truthBoundary:'Representation dimensions and canon authorities are computational/model-space structures unless separately bound to empirical evidence. They do not create missing observations or establish new physical law.'
 } as const;
+
+
+/** Additive research evidence, shared by mode and system inventory surfaces.
+ * Historical operator contracts and existing execution gates remain authoritative.
+ */
+export const GATEWAY_RESEARCH_CONTINUITY_R2026121002 = {
+ platform:'A Gateway to Horizons',
+ assistant:'Gateway',
+ revision:'R2026121002',
+ evidenceGate:'R248 STAY',
+ classification:'LOCAL_SYNTHETIC_RESEARCH_REFERENCE',
+ exactCountComparisons:1088,
+ pointwiseProjectionChecks:51120,
+ sourceMismatchRejections:180,
+ parityContradictionControls:180,
+ originalCoordinates:20736,
+ independentParityCoordinates:1728,
+ sourceFactors:39744,
+ orderedEqualityPairNodes:433,
+ orderedEqualityPairs:144,
+ scope:'Reference across the 179 source-mode evaluations, 62 separate canon lenses, and 100 reviewed historical software systems. Catalog coverage does not imply executor coverage.',
+ summary:'Source-relative parity projection: 1,088 exact-reference comparisons; 51,120 pointwise checks; 20,736 weighted original coordinates reduced to 1,728 independent parity coordinates. Automatic component ordering: 433 reachable weighted nodes for 144 equality pairs.',
+ boundary:'R248 STAY. Synthetic weighted parity fixtures only; not a general SAT solver, empirical physics result, or proof of P=NP. No automatic mode promotion, canonical-state mutation, deployment, or native activation. Preserve original definitions and exact 4π versus decimal 12.56.'
+} as const;
