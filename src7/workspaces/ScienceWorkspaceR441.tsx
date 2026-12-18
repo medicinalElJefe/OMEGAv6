@@ -5,6 +5,7 @@ import DeweyTemporalWorkbenchV9 from '../../src/DeweyTemporalWorkbenchV9';
 import PellResearchWorkbenchR755 from '../../src/PellResearchWorkbenchR755';
 import TypedProvenanceWorkbenchR757 from '../../src/TypedProvenanceWorkbenchR757';
 import CanonTopologyWorkbenchR763 from '../../src/CanonTopologyWorkbenchR763';
+import PellWorkbenchR752 from '../../src/PellWorkbenchR752';
 import AppliedRealityLab from '../../src/AppliedRealityLab';
 import AtlasViewport from '../../src/AtlasViewport';
 import RouteBasinInstrumentR732 from './RouteBasinInstrumentR732';
@@ -105,7 +106,7 @@ export default function ScienceWorkspaceR441({route,onNavigate,depth}:Props){
    {SCIENCE_INSTRUMENTS[route]!.map(item=><a key={item.id} href={'#o7-'+item.id} onClick={e=>{e.preventDefault();if(!focusInstrument(item.id)){requestedInstrument.current=item.id;setInstrumentOpen(true)}}}>{item.label}</a>)}
   </nav>}
   {instrumentOpen&&<div className='o7-native-surface'>
-   {route==='Relativity'?<><section id='o7-relativity-lab' tabIndex={-1}><RelativityLab record={record} state={state} onNavigate={onNavigate}/></section><section id='o7-temporal-workbench' tabIndex={-1}><DeweyTemporalWorkbenchV9/></section><section id='o7-pell-research' tabIndex={-1}><PellResearchWorkbenchR755/></section><section id='o7-typed-provenance' tabIndex={-1}><TypedProvenanceWorkbenchR757 address={address} onAddress={commit}/></section><section id='o7-canon-topology' tabIndex={-1}><CanonTopologyWorkbenchR763 onAddress={commit}/></section></>:
+   {route==='Relativity'?<><section id='o7-relativity-lab' tabIndex={-1}><RelativityLab record={record} state={state} onNavigate={onNavigate}/></section><section id='o7-temporal-workbench' tabIndex={-1}><DeweyTemporalWorkbenchV9/></section><section id='o7-pell-research' tabIndex={-1}><PellResearchWorkbenchR755/><PellWorkbenchR752/></section><section id='o7-typed-provenance' tabIndex={-1}><TypedProvenanceWorkbenchR757 address={address} onAddress={commit}/></section><section id='o7-canon-topology' tabIndex={-1}><CanonTopologyWorkbenchR763 onAddress={commit}/></section></>:
     route==='Reality Lab'?<AppliedRealityLab canonicalAddress={address} onCommitAddress={commit}/>:
     route==='Atlas'?<><section id='o7-structural-dynamic' tabIndex={-1}><StructuralDynamicWorkbench entity={address}/></section><section id='o7-full-sphere' tabIndex={-1}><FullSphereInstrumentR525 address={address} onAddress={commit}/></section><section id='o7-sphere-agent-fabric' tabIndex={-1}><SphereAgentInstrumentR887 address={address} onAddress={commit}/></section><section id='o7-route-basin' tabIndex={-1}><RouteBasinInstrumentR732 address={address} onAddress={commit}/></section><section id='o7-atlas-topology' tabIndex={-1}><CanonTopologyWorkbenchR763 onAddress={commit}/></section><section id='o7-source-execution' tabIndex={-1}><SourceExecutionWorkspaceR531 address={address} onAddress={commit}/></section><section id='o7-motion-source' tabIndex={-1}><MotionSourceInstrumentR537/></section><section id='o7-atlas-viewport' tabIndex={-1}><AtlasViewport state={state} onSelect={c=>commit(fromCoords(c))}/></section></>:
     route==='Atlas Calculator'?<AtlasCalculatorPanel record={record} onCommit={commit}/>:
