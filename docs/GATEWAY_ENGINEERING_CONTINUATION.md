@@ -8,9 +8,9 @@ receipts, and the active installation before relying on time-sensitive status.
 
 - OMEGAv6 `main`: `7289639abcb8c6d3080ba45527b9e61ad6534852` observed during this review.
 - OMEGAv6 branch: `gateway-c268-legacy-continuity`, PR #1382. The previously
-  pushed, locally built candidate was `182c392db85d834ea091b9e8aad93b12b2c919bd`.
-  The commit containing this handoff adds local-chat recovery and XLSX fixes;
-  identify it with `git log -1 -- docs/GATEWAY_ENGINEERING_CONTINUATION.md`.
+  pushed, locally built candidate was `182c392db85d834ea091b9e8aad93b12b2c919bd`;
+  local-chat recovery and XLSX fixes were pushed as
+  `937e7388b68ffbafc5098b602260baf5f102eedf`.
 - The portal candidate is maintained separately in a private repository.
   Reconcile its current base and required checks before release.
 - Neither candidate has been installed or activated on the Windows workstation.
@@ -53,6 +53,19 @@ theory, complete platform acceptance, or that this candidate is installed.
   the tensor tests are in `test_owner_job_portal`.
 - GitHub reported no hosted check results for either PR at the time checked.
   Dedicated secret-scanning, review, and CodeQL tools were unavailable.
+- The full OMEGAv6 `npm run check` completed successfully; the dedicated
+  `test:objective-recovery` gate passed again after the repair commit.
+- GitHub workflow runs created for both review branches ended with
+  `action_required`, not successful hosted execution. This requires repository
+  approval policy or a separate authorized run; it is not evidence of failure
+  or success in this session.
+- A read-only GitHub inventory found 20 active configured repositories. Core
+  candidates include OMEGAv6, OMEGA-Clean, canonforge-omega, omega-os,
+  omega-144d-core, OmegaUniversalOS, DIMENSIONAL188, ultimate-os, My-portal,
+  omega-xi-private-inbox, SovereignTESTrun, SoveriegnV3,
+  Proof-of-discovery-, NervousSystem, 7stars, Earthandweather, Earth-tracker,
+  3rdView, EYEStoSEE and Update-iPhone-13. Most were dormant or had no release
+  artifact; this is discovery, not proof of source completeness or compatibility.
 
 ## Operational boundaries and next work
 
