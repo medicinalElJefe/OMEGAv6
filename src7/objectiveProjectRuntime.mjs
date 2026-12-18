@@ -36,19 +36,23 @@ function shape(p){
  if(p.outputs.some(x=>!['CREATION','REPORT','LOCAL_JOB','HOST_JOB','SAI_RUN'].includes(x.kind)))throw Error('Invalid objective output.');
  return p;
 }
+async function validateObjective(p){
+ shape(p);
+ for(const source of p.sources){if(source.format==='xlsx'||source.format==='docx')await verifyOfficeSource(source);else if((await byteReceiptR881(source.text)).sha256!==source.sha256)throw Error('Retained source bytes changed.');}
+ if(p.plan)await validateCombinedObjective(p);
+ return p;
+}
 export async function encodeObjective(p){
- shape(p);const content=JSON.stringify(p);
+ const content=JSON.stringify(p);
  if(content.length>limit)throw Error('Project size bound; export existing work first.');
+ await validateObjective(JSON.parse(content));
  return JSON.stringify({content,sha256:(await byteReceiptR881(content)).sha256});
 }
 export async function decodeObjective(raw){
  if(typeof raw!=='string'||raw.length>limit*2)throw Error('Project envelope unavailable.');
  const envelope=JSON.parse(raw);
  if(typeof envelope.content!=='string'||envelope.content.length>limit||!hex(envelope.sha256)||(await byteReceiptR881(envelope.content)).sha256!==envelope.sha256)throw Error('Project integrity check failed.');
- const p=shape(JSON.parse(envelope.content));
- for(const source of p.sources){if(source.format==='xlsx'||source.format==='docx')await verifyOfficeSource(source);else if((await byteReceiptR881(source.text)).sha256!==source.sha256)throw Error('Retained source bytes changed.');}
- if(p.plan)await validateCombinedObjective(p);
- return p;
+ return validateObjective(JSON.parse(envelope.content));
 }
 export async function saveObjective(storage,p,previous=null){
  const key=OBJECTIVE_PREFIX+p.id,encoded=await encodeObjective(p);
