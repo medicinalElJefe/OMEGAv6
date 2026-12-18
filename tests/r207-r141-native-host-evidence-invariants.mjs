@@ -13,6 +13,8 @@ const worker116=read('src/workerR116.js');
 const r141=read('src/hybridProofClosureR141.js');
 const must=(ok,msg)=>assert.ok(ok,msg);
 const baseSha='49a3be453b1e67e5eb7e8e29411e82f07d30d2fd45fa52fa0bf28ef57774a046';
+const attributes=fs.readFileSync('.gitattributes','utf8');
+assert.match(attributes,/^public\/omega-hybrid-agent-base-r205\.py\s+text\s+eol=lf\s*$/m,'R205 asset must retain LF bytes across checkouts');
 assert.equal(canonical,wrapper,'R207 canonical asset must be byte-identical to the explicit R207 wrapper');
 assert.equal(sha(base),baseSha,'R205 immutable base bytes drifted from production-proven SHA-256');
 for(const token of ["VERSION='R207'","BASE_TRANSPORT_VERSION='R34.1'","BASE_CAPABILITY_REVISION='R132'","BASE_PROOF_EXTENSION='R205'","PROOF_CLOSURE_REVISION='R141'","R207_PROOF_EXTENSION='R207'","EXECUTION_MOTION_EXTENSION='R243'","SAR_CLOSURE_EXTENSION='R345'","SAR_CLOSURE_OPERATION='SAR_R344_CLOSURE'","FINGERPRINT_SCHEMA='OMEGA_AGENT_RETURN_FINGERPRINT_R141'","BASE_PATH='/omega-hybrid-agent-base-r205.py'",`EXPECTED_BASE_SHA256='${baseSha}'`,'if digest!=EXPECTED_BASE_SHA256','R207 immutable R205 base SHA-256 mismatch','REQUIRED_BASE_CONTRACT_TOKENS','canonical_json','exact_payload','wrap_packet','OMEGA Hybrid Link agent compatibility signature','PROGRESS_INTERVAL_SECONDS=3.0',"'/api/hybrid/agent/progress'"])must(wrapper.includes(token),`R207/R243 wrapper missing ${token}`);
