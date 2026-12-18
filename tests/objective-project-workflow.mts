@@ -107,3 +107,4 @@ await assert.rejects(recoverObjectiveCreation(project,{...record,metrics:{...rec
 await assert.rejects(withObjectiveExecutionLock(project.id,async()=>true,{request:async(_n:any,_o:any,fn:any)=>fn(null)}),/already executing/);
 assert.equal(await withObjectiveExecutionLock(project.id,async()=>37,{request:async(_n:any,_o:any,fn:any)=>fn({})}),37);
 console.log('Retained project recovery: completed stage reuse, exact source binding, legacy artifact adoption and concurrent lock refusal PASS.');
+await import('./objective-local-inference.mts');

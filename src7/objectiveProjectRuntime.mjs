@@ -33,12 +33,26 @@ export function createObjective(text,kind,at,options={}){
 function shape(p){
  if(p?.schema!=='OMEGA_OBJECTIVE_PROJECT_V1'||!id(p.id)||!textBound(p.objective,1200)||!textBound(p.createdAt,64)||!INTENTS.includes(p.kind)||!address(p.address)||!Number.isSafeInteger(p.revision)||p.revision<0||!['READY','RUNNING','RETURNED','HELD','QUEUED','REVIEW_REQUIRED'].includes(p.state)||p.canonicalMutation!==false||!Array.isArray(p.sources)||p.sources.length>4||!Array.isArray(p.outputs)||p.outputs.length>8)throw Error('Invalid objective project.');
  if(p.sources.some(x=>!textBound(x.name,256)||typeof x.text!=='string'||x.text.length>65536||!hex(x.sha256)))throw Error('Invalid retained source.');
- if(p.outputs.some(x=>!['CREATION','REPORT','LOCAL_JOB','HOST_JOB','SAI_RUN'].includes(x.kind)))throw Error('Invalid objective output.');
+ if(p.outputs.some(x=>!['CREATION','REPORT','LOCAL_JOB','LOCAL_AI','HOST_JOB','SAI_RUN'].includes(x.kind)))throw Error('Invalid objective output.');
  return p;
 }
 async function validateObjective(p){
  shape(p);
  for(const source of p.sources){if(source.format==='xlsx'||source.format==='docx')await verifyOfficeSource(source);else if((await byteReceiptR881(source.text)).sha256!==source.sha256)throw Error('Retained source bytes changed.');}
+ const localOutputs=p.outputs.filter(x=>x.kind==='LOCAL_AI');
+ if(new Set(localOutputs.map(x=>x.requestId)).size!==localOutputs.length||localOutputs.filter(x=>['SUBMITTING','QUEUED','RUNNING'].includes(x.state)).length>1)throw Error('Invalid local inference records.');
+ for(const output of localOutputs){
+  if(!/^[a-f0-9]{32}$/.test(output.requestId)||
+   typeof output.model!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}$/.test(output.model)||
+   typeof output.prompt!=='string'||output.prompt.length>4096||!hex(output.promptSha256)||
+   !Number.isSafeInteger(output.scheduledMs)||output.scheduledMs<0||
+   !['SUBMITTING','QUEUED','RUNNING','COMPLETED','FAILED','HELD','CANCELLED'].includes(output.state)||
+   (output.state==='SUBMITTING'?output.jobId!==null:!/^[a-f0-9]{32}$/.test(output.jobId))||
+   (output.state==='COMPLETED'?(typeof output.response!=='string'||!output.response.trim()||output.response.length>32768||!hex(output.resultSha256)):(output.response!==undefined||output.resultSha256!==undefined))||
+   (output.error!==undefined&&(typeof output.error!=='string'||output.error.length>1000))||
+   (output.answerMayBeTruncated!==undefined&&typeof output.answerMayBeTruncated!=='boolean'))throw Error('Invalid local inference record.');
+  if((await byteReceiptR881(output.prompt)).sha256!==output.promptSha256)throw Error('Local inference request digest mismatch.');
+ }
  if(p.plan)await validateCombinedObjective(p);
  return p;
 }
