@@ -47,7 +47,7 @@ function App(){
   requestRouteLifecycleR356(home?'Home':(document.documentElement.dataset.omegaRouteCurrent||'Workstation'),panel);
   safeStore('omega.v6.panel',JSON.stringify(panel));setHome(false);
  };
- const openLegacyFromOmega7=(name:string)=>{safeStore('omega7.lastRoute',name);setOmega7(false);navigate(name)};
+ const openLegacyFromOmega7=(name:string)=>{safeStore('omega7.lastRoute',name);const url=new URL(window.location.href);url.searchParams.delete('omega7');url.searchParams.delete('omega7route');url.searchParams.set('omega6','1');window.history.replaceState(null,'',url.href);try{sessionStorage.setItem(RETRY_KEY,'workstation')}catch{}setOmega7(false);navigate(name)};
  const exitOmega7=()=>{safeStore('omega7.enabled','false');window.history.replaceState({omega7Route:null},'', '?omega6=1');setOmega7(false);setHome(true)};
  const fallback=<div className='r319-bounded-loading' role='status' aria-live='polite' aria-busy='true'><span>{home?'Starting A Gateway to Horizons…':'Opening workspace…'}</span></div>;
 
