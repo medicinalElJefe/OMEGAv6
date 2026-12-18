@@ -44,9 +44,15 @@ async function proveFamilyFailure(browser,family,route,recovery){
  await page.goto(base+'/?omega7=1',{waitUntil:'domcontentloaded',timeout:30000});
  await page.locator('.o7-app').waitFor({state:'visible',timeout:30000});
 
+ const moduleName={
+  COMMAND_RUNTIME:'CommandWorkspaceR439', EARTH_WEATHER:'EarthWorkspaceR438',
+  MOTION_TRAVERSAL:'TraversalWorkspaceR440', SCIENCE_RELATIVITY_ATLAS:'ScienceWorkspaceR441',
+  FORECAST_VISUAL_FIELD:'ForecastVisualWorkspaceR442', WORK_CREATE_CONTINUITY:'WorkCreateWorkspaceR443',
+  DEVELOPMENT_COMPUTE:'DevelopmentComputeWorkspaceR444', SYSTEM_EVIDENCE_GOVERNANCE:'SystemEvidenceWorkspaceR445'
+ }[family];
  let injected=false;
  await page.route('**/assets/*.js',async requestRoute=>{
-  if(!injected&&requestRoute.request().resourceType()==='script'){
+  if(!injected&&new URL(requestRoute.request().url()).pathname.includes('/'+moduleName+'-')&&requestRoute.request().resourceType()==='script'){
    injected=true;
    await requestRoute.abort('failed');
    return;
