@@ -216,3 +216,27 @@ end-to-end platform acceptance remain incomplete.
 - Open: #1346 and #1282 are being reconciled in separate clones by workers
   (branches `gateway/r1102-reconciled`, `gateway/r882-reconciled`). Neither is
   merged; #1282 has no native Windows launch evidence.
+
+### Addendum 20:10 UTC — failures triaged; all open PRs reconciled
+
+- Hosted CI: runs created after the batch merges first ended with 0 jobs
+  (`failure`/`action_required`); `rerun` produced real jobs, so that was
+  GitHub-side provisioning/approval, not source. `action_required` on main
+  pushes cannot be approved through the API (403) and needs repository
+  settings/owner approval.
+- Real failures found by local full `npm run check` and fixed in #1389:
+  (1) `audit/omega7-workspace-dependencies.v1.json` lacked the R752 Pell
+  workbench import after the Pell merge; (2) #1348 added a 25th workflow,
+  exceeding the R170 cap (24); `xi-transport-contracts.yml` was removed and
+  the Xi workflow remains at `integrations/xi-transport/`.
+- R210 release guard requires a unique `R###`/`C###` identity per open PR; a
+  reconciliation PR reusing an open PR's identity fails it. Close the
+  superseded original first.
+- Merged: #1387 (R882 portable Windows app; the PR's duplicate case-exact
+  Vite plugin was omitted because main's R896 resolver covers it) and #1388
+  (R1102 workspace presentation). Combined trial `npm run check` exit 0 and
+  `npm run build` pass. No Windows launch/package evidence for R882; no
+  browser e2e for #1388 UI.
+- No open PRs remain in OMEGAv6. Remaining: native PC slot
+  `b871826f9e3db8144e31ab7b5050700aa`, live local-AI validation, release
+  packaging, and the other repositories.
