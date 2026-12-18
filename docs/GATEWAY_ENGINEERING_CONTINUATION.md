@@ -95,6 +95,24 @@ theory, complete platform acceptance, or that this candidate is installed.
   Studio-status slot prevents replacing that slot with native staging and
   therefore prevents installation or activation without an observed terminal
   receipt or an explicit correction of the request slot.
+- Resolved cloud evidence: production observability artifact
+  `omega-production-observability-r471.json` records
+  `LIVE_EXACT_SHA_OBSERVED` for canonical URL
+  `https://omegav6.jeffdeweyeljefe.workers.dev`, promoted source SHA
+  `73926c21a3c6abd233134da3b708ca93fb8c5eca`, Worker version
+  `65333832-6fa6-4b10-8ce4-478949d3f32b`, and GitHub run
+  `50298292871`. This resolves the prior public-DNS concern for this
+  environment: workflow-native DNS and runtime checks passed, while this
+  session's local resolver did not resolve external DNS.
+- Exact merged portal main resolved to
+  `f66dda99e941e539c5e8645386aaf6149098841a`. Exact checkout tests passed:
+  182 portal tests and 25 R4 tests. GitHub reruns 50298252407 and
+  50298252439 reached run attempt 3 and failed, but GitHub log blobs were
+  unavailable. Those failures cannot be attributed to source locally; the
+  exact-main local suites remain green. Native PC staging remains held under
+  the unresolved `GATEWAY_STUDIO_STATUS` request
+  `b871826f9e3db8144e31ab7b5050700aa`; no slot replacement or activation was
+  performed.
 
 ## Operational boundaries and next work
 
