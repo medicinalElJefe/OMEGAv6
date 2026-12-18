@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {inspectProjectInference,projectInferencePrompt,submitProjectInference} from './objectiveLocalInference.mjs';
 import {withObjectiveExecutionLock} from './objectiveRecovery.mjs';
 
-type LocalEntry={kind:string;requestId:string;model:string;state:string;jobId:string|null;response?:string;resultSha256?:string;answerMayBeTruncated?:boolean;error?:string};
+type LocalEntry={kind:string;requestId:string;model:string;prompt:string;state:string;jobId:string|null;response?:string;resultSha256?:string;answerMayBeTruncated?:boolean;error?:string};
 type Project={id:string;revision:number;state:string;outputs:LocalEntry[]};
 type Connection={access:string;requestHub:(access:string,path:string,method?:'GET'|'POST',body?:unknown)=>Promise<Record<string,unknown>>};
 type Preview={projectId:string;revision:number;model:string;question:string;requestId:string;prompt:string};
@@ -39,16 +39,18 @@ export default function ProjectLocalInference({project,busy,localStudio,token,se
  return <section className='o7-objective-plan' aria-label='Local project intelligence'>
   <h3>Ask a local model about this project</h3>
   <p>The preview includes the objective, question, source names and hashes, and up to two literal matching excerpts per source. It is sent to the authenticated local Hub and its loopback model service, and retained in local job history and the project record. The model service's configuration determines whether data stays local. Answers are advisory, not verified evidence.</p>
-  {!localStudio&&<label>Private local Hub token<input type='password' autoComplete='off' value={token} onChange={e=>setToken(e.target.value)}/></label>}
+  {localStudio?<details><summary>Manual local authentication</summary><label>Private local Hub token<input type='password' autoComplete='off' value={token} onChange={e=>setToken(e.target.value)}/></label><small>Manual token stays in memory and is sent only to the original loopback service.</small></details>:<label>Private local Hub token<input type='password' autoComplete='off' value={token} onChange={e=>setToken(e.target.value)}/></label>}
+  {project.state==='RETURNED'?<>
   <button type='button' disabled={busy} onClick={discover}>Find installed local models</button>
   {models.length>0&&<label>Local model<select value={model} disabled={busy} onChange={e=>{setModel(e.target.value);setPreview(null)}}><option value=''>Select a model</option>{models.map(name=><option key={name}>{name}</option>)}</select></label>}
   <label>Question<textarea value={question} maxLength={1000} disabled={busy} onChange={e=>{setQuestion(e.target.value);setPreview(null)}}/></label>
   {project.outputs.length>=8&&<p>The project output limit has been reached. Continue in a separate project to retain more work.</p>}
   <button type='button' disabled={busy||!!pending||project.outputs.length>=8||!model||!question.trim()} onClick={prepare}>Preview local request</button>
   {preview&&<div><pre className='o7-r798-return-json'>{preview.prompt}</pre><button type='button' disabled={busy||!!pending} onClick={submit}>Submit this local request</button></div>}
+  </>:<p>New local requests require returned project work. Retained requests can still be inspected below.</p>}
   {entries.map(entry=><div key={entry.requestId} className='o7-objective-output'>
    <h4>Local model: {entry.model}</h4><p>{entry.state.replaceAll('_',' ').toLowerCase()}{entry.jobId?' · '+entry.jobId:''}</p>
-   {entry.state==='SUBMITTING'&&!entry.jobId&&<><p>Submission outcome is uncertain. Inspect local Hub history for the exact request before entering its job ID. No automatic retry occurs.</p><label>Exact local job ID<input value={jobId} onChange={e=>setJobId(e.target.value)} /></label></>}
+   {entry.state==='SUBMITTING'&&!entry.jobId&&<><p>Submission outcome is uncertain. Inspect local Hub history for the exact request before entering its job ID. No automatic retry occurs.</p><details><summary>Retained request for matching</summary><pre className='o7-r798-return-json'>{entry.prompt}</pre></details><label>Exact local job ID<input value={jobId} onChange={e=>setJobId(e.target.value)} /></label></>}
    {['SUBMITTING','QUEUED','RUNNING'].includes(entry.state)&&<button type='button' disabled={busy||(!entry.jobId&&!jobId.trim())} onClick={()=>inspect(entry)}>Inspect exact local return</button>}
    {entry.response&&<><p>{entry.response}</p><small>Model answer; not independent verification. Hub-reported receipt SHA-256 (not independently verified): {entry.resultSha256}{entry.answerMayBeTruncated?' · answer may be truncated':''}</small></>}
    {entry.error&&<p role='alert'>{entry.error}</p>}

@@ -1,0 +1,71 @@
+# Gateway engineering continuation
+
+This is a handoff for the current review branch, not an accepted release pointer
+or a claim that the complete platform is operational. Recheck remote heads,
+receipts, and the active installation before relying on time-sensitive status.
+
+## Baseline and candidates
+
+- OMEGAv6 `main`: `7289639abcb8c6d3080ba45527b9e61ad6534852` observed during this review.
+- OMEGAv6 branch: `gateway-c268-legacy-continuity`, PR #1382. The previously
+  pushed, locally built candidate was `182c392db85d834ea091b9e8aad93b12b2c919bd`.
+  The commit containing this handoff adds local-chat recovery and XLSX fixes;
+  identify it with `git log -1 -- docs/GATEWAY_ENGINEERING_CONTINUATION.md`.
+- The portal candidate is maintained separately in a private repository.
+  Reconcile its current base and required checks before release.
+- Neither candidate has been installed or activated on the Windows workstation.
+  Keep the existing installation and portal running; staging is not activation.
+- No `RECOVERY-RESUME.md` was found in the two checked-out candidate trees.
+  A portal provenance record describes a historical authenticated R4 source
+  package, not the current installation. The newest authoritative overall
+  checkpoint remains unverified.
+
+## Changes and evidence
+
+The OMEGAv6 candidate verifies project predecessor references and retained
+snapshots, refuses malformed archive-member proof admission, isolates malformed
+directory records, and connects project evidence to the existing `LOCAL_CHAT`
+operation. Local-chat requests are persisted before dispatch; an uncertain
+submission requires matching the exact job and is never automatically replayed.
+Retained jobs remain accessible when another action leaves a project running or
+held, and an in-memory manual Hub credential is available if the Studio launch
+session is unavailable. XLSX output is backed by an ordinary `ArrayBuffer`.
+
+The portal candidate corrects an R4 installer payload hash pin and restores the
+original counterfactual evaluation protocol. Earlier work exercised bounded
+tensor jobs on the PC; those receipts do not prove GPU execution, physical
+theory, complete platform acceptance, or that this candidate is installed.
+
+## Validation in this review
+
+- `npm run build`: passed for the OMEGAv6 working tree.
+- `npx --yes tsx tests/objective-local-inference.mts`,
+  `tests/objective-local-inference-view.mts`, `tests/xlsx-lite-download.mts`,
+  and `tests/objective-project-workflow.mts`: passed.
+- `./node_modules/.bin/tsc --noEmit --skipLibCheck --target es2022 --module esnext --moduleResolution bundler --lib es2022,dom src/xlsxLiteR153.ts`:
+  passed; this checks the workbook module, not the entire application.
+- Browser fixture: a synthetic `REVIEW_REQUIRED` project exposed its retained
+  request and recovery control without exposing new-request controls. This was
+  not a live PC job or model response. The standalone Vite server did not
+  provide `/api/federation/ceremony/ledger` and logged 404s for that endpoint.
+- Portal `python3 -B -m unittest -q test_owner_job_portal`: 201 tests passed.
+  An earlier attempt to run nonexistent module `test_owner_hub_tensor` failed;
+  the tensor tests are in `test_owner_job_portal`.
+- GitHub reported no hosted check results for either PR at the time checked.
+  Dedicated secret-scanning, review, and CodeQL tools were unavailable.
+
+## Operational boundaries and next work
+
+The Linux review environment cannot directly inspect Windows drive J:. Prior PC
+receipts are historical, not a current heartbeat. The portal has a single
+remote request slot: read the current request and its
+matching terminal receipt before issuing another, and use the current blob SHA.
+Do not expose the loopback portal or bypass local approvals.
+
+Next, reconcile the current portal main/base and its release checks, then
+validate the actual project-to-Hub chat path against the owner's approved local
+model and installation. Follow the existing guarded staging and local approval
+path before any activation. A loopback Hub alone does not establish that the
+configured model service keeps data offline. Archive recovery, release
+acceptance, federation closure, independent scientific validation, and broad
+end-to-end platform acceptance remain incomplete.

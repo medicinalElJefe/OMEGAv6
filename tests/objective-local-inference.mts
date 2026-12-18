@@ -43,6 +43,13 @@ await assert.rejects(submitProjectInference(ambiguous,{model:'fixture:latest',qu
 assert.equal(ambiguous.outputs.at(-1).state,'SUBMITTING');
 await assert.rejects(submitProjectInference(ambiguous,{model:'fixture:latest',question:'Again?',persist,submit:async()=>{throw Error('must not submit')}}),/unfinished/);
 await assert.rejects(inspectProjectInference(ambiguous,{requestId:'3'.repeat(32),jobId:'4'.repeat(32),persist,read:async()=>({...uncertainBody,id:'4'.repeat(32),state:'QUEUED',scheduled_ms:9})}),/does not match/);
+for(const state of ['RUNNING','HELD','REVIEW_REQUIRED']){
+ const changed={...ambiguous,state};
+ const recovered=await inspectProjectInference(changed,{requestId:'3'.repeat(32),jobId:'4'.repeat(32),persist:async(next:any)=>next,read:async()=>({...uncertainBody,id:'4'.repeat(32),state:'QUEUED'})});
+ assert.equal(recovered.state,state);
+ assert.equal(recovered.outputs.at(-1).jobId,'4'.repeat(32));
+ assert.throws(()=>projectInferencePrompt({...project,state},'Another question?','5'.repeat(32)),/completed project/);
+}
 ambiguous=await inspectProjectInference(ambiguous,{requestId:'3'.repeat(32),jobId:'4'.repeat(32),persist,read:async()=>({...uncertainBody,id:'4'.repeat(32),state:'QUEUED'})});
 assert.equal(ambiguous.outputs.at(-1).jobId,'4'.repeat(32));
 assert.equal(ambiguous.outputs.at(-1).state,'QUEUED');
