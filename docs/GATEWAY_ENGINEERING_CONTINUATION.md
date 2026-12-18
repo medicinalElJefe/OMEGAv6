@@ -126,6 +126,14 @@ theory, complete platform acceptance, or that this candidate is installed.
   `GATEWAY_STUDIO_STATUS` receipt. Blob
   `5d2bee6025587c119c213c1456b1f2bd5ce87ef9` remained in the single request slot.
   No native staging or activation was attempted.
+- Portal reconciliation merge:
+  `3f2ac2af91482cc333a9ab4601f7c374f8cf3b58` merged PR #639 for bounded
+  read-only remote request-slot reconciliation. Exact reconciliation-main
+  `test_owner_job_portal` passed 185 tests, R4 tests passed 25/25, and the
+  integrated portal package verification passed. R4 workflow
+  `50307227682` failed on Ubuntu and Windows before step evidence was
+  available; exact local suites remain green. The PC request slot remains
+  unchanged and no native staging or activation was attempted.
 - Full exact-main Xi transport discovery passed 472 tests with 5 skips.
   Exact integrated portal package assembly and verification passed.
   A fresh workflow dispatch of Gateway R4 workstation validation
