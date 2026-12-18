@@ -12,7 +12,9 @@ receipts, and the active installation before relying on time-sensitive status.
   local-chat recovery and XLSX fixes were pushed as
   `937e7388b68ffbafc5098b602260baf5f102eedf`.
 - The portal candidate is maintained separately in a private repository.
-  Reconcile its current base and required checks before release.
+  A reconciled draft PR #638 now stages the reviewed diagnostics, installer,
+  and counterfactual fixes against current `main`. It does not activate or
+  install on the workstation.
 - Neither candidate has been installed or activated on the Windows workstation.
   Keep the existing installation and portal running; staging is not activation.
 - No `RECOVERY-RESUME.md` was found in the two checked-out candidate trees.
@@ -53,6 +55,11 @@ theory, complete platform acceptance, or that this candidate is installed.
   the tensor tests are in `test_owner_job_portal`.
 - GitHub reported no hosted check results for either PR at the time checked.
   Dedicated secret-scanning, review, and CodeQL tools were unavailable.
+- The private portal branch was rebuilt from current `main` as
+  `gateway/portal-studio-diagnostics-reconciled`; an unrelated-history merge
+  was rejected and avoided. A corrected R4 worker hash was required because the
+  prior pin was not byte-matched to the checked-in worker. Draft PR #638 passed
+  182 portal/tensor tests and 25 R4 installer/supervisor tests.
 - The full OMEGAv6 `npm run check` completed successfully; the dedicated
   `test:objective-recovery` gate passed again after the repair commit.
 - GitHub workflow runs created for both review branches ended with
