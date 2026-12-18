@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {ArrowUpRight,ArrowRight,FolderOpen,FileText,Sparkles,Download} from 'lucide-react';
-import {OBJECTIVE_PREFIX,OBJECTIVE_EVENT,INTENTS,interpretObjective,createObjective,decodeObjective,saveObjective,readObjectives,addObjectiveSource,createObjectiveBundle,makeObjectiveReport,deriveObjective,investigationWorkbookRows} from './objectiveProjectRuntime.mjs';
+import {OBJECTIVE_PREFIX,OBJECTIVE_EVENT,INTENTS,interpretObjective,createObjective,decodeObjective,saveObjective,readObjectives,addObjectiveSource,createObjectiveBundle,makeObjectiveReport,deriveObjective,resolveObjectiveParent,investigationWorkbookRows} from './objectiveProjectRuntime.mjs';
 import {HybridRuntimeSnapshotProviderR238,useHybridRuntimeSnapshotR238} from '../src/HybridRuntimeSnapshotR238';
 import HybridCommandDeckR237 from '../src/HybridCommandDeckR237';
 import {executeCombinedObjective,sourceStatisticsSvg} from './objectiveCombinedWorkflow.mjs';
@@ -35,6 +35,7 @@ function CreationPreview({bundleId}:{bundleId:string}){
 }
 export default function ObjectiveWorkspace({onNavigate}:{onNavigate:(route:string)=>void}){
  const [draft,setDraft]=useState(''),[choice,setChoice]=useState(''),[project,setProject]=useState<any>(null),[directory,setDirectory]=useState<any[]>([]),[issue,setIssue]=useState(''),[busy,setBusy]=useState(false),[step,setStep]=useState(''),[token,setToken]=useState(''),[path,setPath]=useState('.'),[delay,setDelay]=useState(0);
+ const [parentState,setParentState]=useState('NO_PARENT');
  const lock=useRef(false),mounted=useRef(false),raw=useRef<string|null>(null),cancel=useRef<AbortController|null>(null);
  const localStudio=typeof window!=='undefined'&&window.location.origin==='http://127.0.0.1:4177';
  const [localSession,setLocalSession]=useState<'UNKNOWN'|'CHECKING'|'CONNECTED'|'HELD'>('UNKNOWN');
@@ -70,6 +71,14 @@ export default function ObjectiveWorkspace({onNavigate}:{onNavigate:(route:strin
  };
  const refresh=async()=>{try{const rows=await readObjectives(localStorage);if(mounted.current){setDirectory(rows.projects);if(rows.issues.length)setIssue(rows.issues.join('; '))}}catch(e){if(mounted.current)setIssue(message(e))}};
  useEffect(()=>{mounted.current=true;void refresh();const sync=()=>void refresh();window.addEventListener(OBJECTIVE_EVENT,sync);window.addEventListener('storage',sync);return()=>{mounted.current=false;window.removeEventListener(OBJECTIVE_EVENT,sync);window.removeEventListener('storage',sync)}},[]);
+ useEffect(()=>{
+  let active=true,sequence=0;
+  if(!project?.parent){setParentState('NO_PARENT');return()=>{active=false}}
+  setParentState('CHECKING');
+  const check=()=>{const current=++sequence;void resolveObjectiveParent(localStorage,project).then((result:any)=>{if(active&&current===sequence)setParentState(result.state)}).catch((e:unknown)=>{if(active&&current===sequence){setParentState('ERROR');setIssue(message(e))}})};
+  check();window.addEventListener(OBJECTIVE_EVENT,check);window.addEventListener('storage',check);
+  return()=>{active=false;window.removeEventListener(OBJECTIVE_EVENT,check);window.removeEventListener('storage',check)};
+ },[project?.id,project?.parent?.id,project?.parent?.sha256,project?.parent?.revision]);
  const persist=async(p:any,expected:string|null=raw.current)=>{
   const value=await saveObjective(localStorage,p,expected);raw.current=value;if(mounted.current)setProject(p);window.dispatchEvent(new Event(OBJECTIVE_EVENT));return p;
  };
@@ -220,11 +229,16 @@ export default function ObjectiveWorkspace({onNavigate}:{onNavigate:(route:strin
   const next=await deriveObjective(project,'CREATE','Create a geometric interpretation of: '+project.objective.slice(0,1150));
   await persist(next,null);
  });
+ const openParent=()=>void act(async()=>{
+ const result=await resolveObjectiveParent(localStorage,project);
+ if(result.state!=='MATCHED'){setParentState(result.state);throw Error('The original project no longer matches the retained reference; it was not opened.')}
+ raw.current=result.raw;setProject(result.project);setToken('');setPath('.');setDelay(0);
+ });
  const creationDownload=(id:string)=>void act(async()=>{const {readCreationBundleR1049}=await import('../src/creationBundleStoreR1049.mjs');const row=await readCreationBundleR1049(id);downloads('omega-composition.zip',row.blob)});
  const creationOpen=(id:string)=>void act(async()=>{const {initCorpusPack,corpusState}=await import('../src/corpusRuntime');await initCorpusPack();const {reopenCreationBundleR1049}=await import('../src/creationBundleStoreR1049.mjs');await reopenCreationBundleR1049(id,localStorage,sessionStorage,corpusState);onNavigate('Create')});
  return <section className='o7-objective' aria-label='OMEGA objective workspace'>
   {!project?<><div className='o7-objective-hero'><div className='o7-objective-kicker'><Sparkles size={17}/> Your intelligent workspace</div><h1>What do you want to accomplish?</h1><p>Start with an objective. OMEGA keeps your source context, computation and returned work together.</p><form onSubmit={e=>{e.preventDefault();start()}}><textarea aria-label='Project objective' placeholder='Describe what you want to create, investigate, or accomplish…' value={draft} onChange={e=>setDraft(e.target.value)} maxLength={1200} required rows={3}/><div className='o7-objective-actions'><select aria-label='Objective approach' value={choice} onChange={e=>setChoice(e.target.value)}><option value=''>Suggest an approach</option>{INTENTS.map(k=><option key={k} value={k}>{labels[k]}</option>)}</select><button disabled={busy||!draft.trim()} type='submit'>Start project <ArrowRight size={16}/></button></div></form></div><div className='o7-objective-examples'>{[{k:'CREATE',t:'Create geometric artwork and related audio'},{k:'INVESTIGATE',t:'Investigate a source state and its relationships'},{k:'AUTOMATE',t:'Schedule a local file inventory'},{k:'BUILD',t:'Build and test my software project'}].map(x=><button key={x.k} onClick={()=>{setChoice(x.k);setDraft(x.t)}}>{x.t}<ArrowUpRight size={14}/></button>)}</div></>:
-  <><div className='o7-objective-projecthead'><button disabled={busy} onClick={()=>{setProject(null);raw.current=null;setToken('')}}><FolderOpen size={15}/> All projects</button><span>{labels[project.kind]}</span><h2>{project.objective}</h2>{project.parent&&<small>Continued from project {project.parent.id}</small>}<p>Source address {project.address.toLocaleString()} · {project.state==='RUNNING'&&!busy?'Interrupted — inspect retained output before continuing':project.state==='RETURNED'?'Returned work':project.state==='READY'?'Ready to review':'Work retained'}</p></div>
+  <><div className='o7-objective-projecthead'><button disabled={busy} onClick={()=>{setProject(null);raw.current=null;setToken('')}}><FolderOpen size={15}/> All projects</button><span>{labels[project.kind]}</span><h2>{project.objective}</h2>{project.parent&&<div><small>Continued from project {project.parent.id} · {({CHECKING:'Checking prior record',MATCHED:'Prior record matches',MISSING:'Prior record not found',CHANGED:'Prior record changed',INVALID_RECORD:'Prior record invalid',INVALID_REFERENCE:'Prior reference invalid',ERROR:'Prior record unavailable'} as Record<string,string>)[parentState]||'Checking prior record'}</small>{parentState==='MATCHED'&&<button disabled={busy} onClick={openParent}>Open verified prior project</button>}<small>Byte matching detects changes, not signed provenance.</small></div>}<p>Source address {project.address.toLocaleString()} · {project.state==='RUNNING'&&!busy?'Interrupted — inspect retained output before continuing':project.state==='RETURNED'?'Returned work':project.state==='READY'?'Ready to review':'Work retained'}</p></div>
   {project.state==='READY'&&<div className='o7-objective-plan'><h3>Proposed approach</h3>{project.kind==='CREATE'?<><p>Generate a formal geometric composition, coordinate data, editable project and source-related audio with the existing studio.</p><label>Representation<select value={project.mode} disabled={busy} onChange={e=>{const mode=e.target.value;void act(async()=>{await persist({...project,mode,revision:project.revision+1})})}}>{['dodecahedron','mandala','tessellation','pointillism','atlas3d','landscape-microspiral','landscape-engraving','landscape-tessellation','landscape-pointillism','landscape-spiral'].map(m=><option key={m}>{m}</option>)}</select></label><label><input type='checkbox' checked={project.spiral} disabled={busy} onChange={e=>{const spiral=e.target.checked;void act(async()=>{await persist({...project,spiral,revision:project.revision+1})})}}/> Spiral coloration</label><small>Formal procedural composition, not unrestricted AI image generation. Attached files are retained references.</small></>:project.kind==='BUILD'?<p>Use the authenticated computer's existing declared build, test and package commands. Source edits require the existing governed repair path.</p>:project.kind==='AUTOMATE'?<p>Run an approved-root file inventory or CSV inspection on the existing local worker, immediately or at a specified delay.</p>:<p>Evaluate the existing source packet and its 241 mode/lens readings, source-backed formulas, canonical traversal and literal matches in your imported files. No missing evidence is inferred.</p>}
   <label className='o7-objective-file'><FileText size={16}/> Add local source files<input type='file' accept='.txt,.csv,.json,.md,.xlsx,.docx' disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file)void act(async()=>{await persist(await addObjectiveSource(project,file))});e.target.value=''}}/></label>
   </div>}

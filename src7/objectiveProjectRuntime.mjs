@@ -114,6 +114,19 @@ export async function deriveObjective(project,kind,objective){
  return {...createObjective(objective,kind,project.address),sources:structuredClone(project.sources),parent:{id:project.id,sha256:parentSha256,revision:project.revision}};
 }
 
+export async function resolveObjectiveParent(storage,project){
+ const ref=project?.parent;
+ if(!ref)return {state:'NO_PARENT'};
+ if(!id(ref.id)||!hex(ref.sha256)||!Number.isSafeInteger(ref.revision)||ref.revision<0||ref.id===project.id)return {state:'INVALID_REFERENCE'};
+ const raw=storage.getItem(OBJECTIVE_PREFIX+ref.id);
+ if(raw===null)return {state:'MISSING'};
+ let parent;
+ try{parent=await decodeObjective(raw)}catch{return {state:'INVALID_RECORD'}}
+ if(parent.id!==ref.id)return {state:'INVALID_RECORD'};
+ if(parent.revision!==ref.revision||(await byteReceiptR881(JSON.stringify(parent))).sha256!==ref.sha256)return {state:'CHANGED'};
+ return {state:'MATCHED',project:parent,raw};
+}
+
 export function investigationWorkbookRows(report){
  if(report?.schema!=='OMEGA_OBJECTIVE_SOURCE_REPORT_V1'||!Array.isArray(report.inputs))throw Error('Source investigation required.');
  const rows=[['Original file','SHA-256','Sheet / table','Rows analyzed','Partial extraction','Column','Header','Numeric count','Blank count','Non-numeric count','Minimum','Maximum','Mean','Sample standard deviation','Overflow','Authority']];

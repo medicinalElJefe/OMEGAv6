@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {interpretObjective,createObjective,encodeObjective,decodeObjective,saveObjective,readObjectives,addObjectiveSource,sourceExcerpts,createObjectiveBundle,makeObjectiveReport,deriveObjective,OBJECTIVE_PREFIX} from '../src7/objectiveProjectRuntime.mjs';
+import {interpretObjective,createObjective,encodeObjective,decodeObjective,saveObjective,readObjectives,addObjectiveSource,sourceExcerpts,createObjectiveBundle,makeObjectiveReport,deriveObjective,resolveObjectiveParent,OBJECTIVE_PREFIX} from '../src7/objectiveProjectRuntime.mjs';
 import {initCorpusPack,corpusState} from '../src/corpusRuntime';
 import {compileAllModesTruthFusionR151} from '../src/allModesTruthFusionR151';
 import {sourceBackedModeSummary,compileSourceTraversal} from '../src/sourceBackedModeRuntimeR21';
@@ -32,6 +32,21 @@ console.log('Objective project PASS: real existing source analysis, source reten
 const returned={...project,state:'RETURNED',outputs:[output],revision:project.revision+1};
 const successor=await deriveObjective(returned,'INVESTIGATE','Investigate the source of this artwork');
 assert.equal(successor.parent.id,returned.id);assert.equal(successor.parent.sha256,(await byteReceiptR881(JSON.stringify(returned))).sha256);assert.deepEqual(successor.sources,returned.sources);assert.equal(successor.address,returned.address);assert.notEqual(successor.id,returned.id);
+assert.equal((await resolveObjectiveParent(storage,successor)).state,'CHANGED');
+const returnedRaw=await saveObjective(storage,returned,saved);
+const matched=await resolveObjectiveParent(storage,successor);
+assert.equal(matched.state,'MATCHED');assert.deepEqual(matched.project,returned);assert.equal(matched.raw,returnedRaw);
+assert.equal((await resolveObjectiveParent(storage,{...successor,parent:{...successor.parent,sha256:'f'.repeat(64)}})).state,'CHANGED');
+assert.equal((await resolveObjectiveParent(storage,{...successor,parent:{...successor.parent,revision:successor.parent.revision+1}})).state,'CHANGED');
+assert.equal((await resolveObjectiveParent(storage,{...successor,parent:{...successor.parent,id:successor.id}})).state,'INVALID_REFERENCE');
+assert.equal((await resolveObjectiveParent(storage,project)).state,'NO_PARENT');
+storage.setItem(OBJECTIVE_PREFIX+returned.id,await encodeObjective(successor));
+assert.equal((await resolveObjectiveParent(storage,successor)).state,'INVALID_RECORD');
+storage.setItem(OBJECTIVE_PREFIX+returned.id,'{broken');
+assert.equal((await resolveObjectiveParent(storage,successor)).state,'INVALID_RECORD');
+storage.removeItem(OBJECTIVE_PREFIX+returned.id);
+assert.equal((await resolveObjectiveParent(storage,successor)).state,'MISSING');
+storage.setItem(OBJECTIVE_PREFIX+returned.id,returnedRaw);
 
 const {parseSourceCsv,summarizeTable,sourceTableAnalysis}=await import('../src7/objectiveSourceIntake.mjs');
 assert.deepEqual(parseSourceCsv('a,b\r\n"1","two,\nlines"\r\n3,"quote ""here"""'),[['a','b'],['1','two,\nlines'],['3','quote "here"']]);
