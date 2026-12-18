@@ -1,0 +1,27 @@
+name: OMEGA Xi Table transport
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: omega-xi-${{ github.repository }}-${{ github.event.issue.number }}
+  cancel-in-progress: false
+jobs:
+  transport:
+    if: github.event.repository.private == true && github.event.issue.title == 'XI transport request' && github.event.issue.author_association == 'OWNER'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify transport contracts
+        run: python3 -m unittest discover -s integrations/xi-transport -p 'test_*.py'
+      - name: Execute authorized request
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          XI_ALLOWED_ACTOR_ID: ${{ vars.XI_ALLOWED_ACTOR_ID }}
+          XI_MODEL_SEAT_KEY: ${{ secrets.XI_MODEL_SEAT_KEY }}
+        run: python3 integrations/xi-transport/bridge.py
