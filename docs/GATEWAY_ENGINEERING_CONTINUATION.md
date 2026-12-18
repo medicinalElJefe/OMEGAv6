@@ -73,6 +73,15 @@ theory, complete platform acceptance, or that this candidate is installed.
   Proof-of-discovery-, NervousSystem, 7stars, Earthandweather, Earth-tracker,
   3rdView, EYEStoSEE and Update-iPhone-13. Most were dormant or had no release
   artifact; this is discovery, not proof of source completeness or compatibility.
+- Live portal polling is verified. On 2026-12-18, request
+  `a9d621bc9c345164cbd9315e396ee175` returned a matching terminal
+  `HUB_STATUS` receipt with 8 cataloged operations, loopback scope,
+  `edgeAccepted:false`, and `physicalPcAccepted:false`. A subsequent
+  read-only `GATEWAY_STUDIO_STATUS` request
+  (`b871826f9e3db8144e31ab7b5050700aa`) remained without a matching receipt
+  after two poll intervals. The single request slot was left unchanged.
+  This proves live loopback portal transport, not the Studio's native
+  installation identity or PC acceptance.
 
 ## Operational boundaries and next work
 
