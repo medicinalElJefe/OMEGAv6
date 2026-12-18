@@ -206,3 +206,13 @@ end-to-end platform acceptance remain incomplete.
   are computational research results, not established mathematical fact.
 - Remaining open: #1346 (R1102 workspace presentation, 9 conflicts),
   #1300 (R896 weather proof), #1282 (R882 portable Windows app, 4 conflicts).
+
+### Addendum 19:55 UTC — R896 merged; workers dispatched
+
+- #1300 merged via #1386: package.json r777 chain unioned; r560 e2e keeps main's
+  restructure plus the PR's provider-recovery helper and two call sites.
+  `r896-weather-provider-recovery-invariants` passes; the r560 browser e2e
+  was not run (needs live target).
+- Open: #1346 and #1282 are being reconciled in separate clones by workers
+  (branches `gateway/r1102-reconciled`, `gateway/r882-reconciled`). Neither is
+  merged; #1282 has no native Windows launch evidence.
