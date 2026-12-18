@@ -31,7 +31,7 @@ export function createObjective(text,kind,at,options={}){
  return {schema:'OMEGA_OBJECTIVE_PROJECT_V1',id:crypto.randomUUID(),objective:text.trim(),kind,address:at,mode:options.mode??plan.mode,spiral:options.spiral??plan.spiral,createdAt:new Date().toISOString(),revision:0,state:'READY',sources:[],outputs:[],error:null,canonicalMutation:false};
 }
 function shape(p){
- if(p?.schema!=='OMEGA_OBJECTIVE_PROJECT_V1'||!id(p.id)||!textBound(p.objective,1200)||!INTENTS.includes(p.kind)||!address(p.address)||!Number.isSafeInteger(p.revision)||p.revision<0||!['READY','RUNNING','RETURNED','HELD','QUEUED','REVIEW_REQUIRED'].includes(p.state)||p.canonicalMutation!==false||!Array.isArray(p.sources)||p.sources.length>4||!Array.isArray(p.outputs)||p.outputs.length>8)throw Error('Invalid objective project.');
+ if(p?.schema!=='OMEGA_OBJECTIVE_PROJECT_V1'||!id(p.id)||!textBound(p.objective,1200)||!textBound(p.createdAt,64)||!INTENTS.includes(p.kind)||!address(p.address)||!Number.isSafeInteger(p.revision)||p.revision<0||!['READY','RUNNING','RETURNED','HELD','QUEUED','REVIEW_REQUIRED'].includes(p.state)||p.canonicalMutation!==false||!Array.isArray(p.sources)||p.sources.length>4||!Array.isArray(p.outputs)||p.outputs.length>8)throw Error('Invalid objective project.');
  if(p.sources.some(x=>!textBound(x.name,256)||typeof x.text!=='string'||x.text.length>65536||!hex(x.sha256)))throw Error('Invalid retained source.');
  if(p.outputs.some(x=>!['CREATION','REPORT','LOCAL_JOB','HOST_JOB','SAI_RUN'].includes(x.kind)))throw Error('Invalid objective output.');
  return p;
