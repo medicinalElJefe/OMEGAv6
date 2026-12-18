@@ -126,6 +126,14 @@ theory, complete platform acceptance, or that this candidate is installed.
   `GATEWAY_STUDIO_STATUS` receipt. Blob
   `5d2bee6025587c119c213c1456b1f2bd5ce87ef9` remained in the single request slot.
   No native staging or activation was attempted.
+- Full exact-main Xi transport discovery passed 472 tests with 5 skips.
+  Exact integrated portal package assembly and verification passed.
+  A fresh workflow dispatch of Gateway R4 workstation validation
+  (run `50305819114`) failed on both Ubuntu and Windows runners before any
+  steps were recorded, with no pending deployment or approval. GitHub log
+  blobs were unavailable. The exact same R4 suite passed locally with 25 tests;
+  the hosted failure is therefore recorded as runner/provisioning evidence,
+  not attributed to source.
 
 ## Operational boundaries and next work
 
