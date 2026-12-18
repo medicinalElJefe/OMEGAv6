@@ -15,6 +15,7 @@ import {R512_DOMAIN_MENU,R512_MENU_SUMMARY,menuSectionsR512,quickActionsR512,rec
 import type {R512RecoveredSystemResolution} from '../src/recoveredSoftwareExecutionR512';
 import {R519VisualNavigation} from './visualNavigationR519';
 import {workAvailabilitySectionsR1102,relatedInstrumentsR1102,capabilityAccessLabelR1102} from './workPresentationR1102';
+import {ExperienceContextR1102} from './ExperienceContextR1102';
 import './omega7.css';
 import {WorkflowSurfaceR538} from './WorkflowSurfaceR538';
 import {OmegaUserJourneyR536} from './userJourneyR536';
@@ -201,6 +202,7 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
 
   <main className='o7-main' data-native-route={state.selectedRoute&&isOmega7NativeRoute(state.selectedRoute)?state.selectedRoute:''}>
    <div className='o7-r1020-context' data-r1020-workbench='UNIFIED_CONTEXT' aria-label='Workspace controls'><WorkflowSurfaceR538 onNavigate={open}/><OmegaUserJourneyR536 route={state.selectedRoute} onOpen={open}/></div>
+   <ExperienceContextR1102 route={state.selectedRoute} onOpen={open}/>
    {state.selectedRoute&&isOmega7NativeRoute(state.selectedRoute)?
     <section className='o7-native-host' data-native-host-route={state.selectedRoute}>
      <div className='o7-native-toolbar'><button onClick={backToDomain}>← {DOMAIN_LABEL[state.domain]}</button><span>{OMEGA7_CAPABILITIES.find(cap=>cap.legacyRoute===state.selectedRoute)?.label||state.selectedRoute}</span><a data-r778-native-link href={nativeWorkspaceHrefR778(state.selectedRoute,OMEGA7_NATIVE_ROUTES)} aria-label={'Direct link to '+state.selectedRoute+' workspace'} title='Bookmark or copy this link to reopen this exact instrument'>Direct instrument link</a>{related&&related.capabilities.length>0&&<label className='o7-related-instruments'><span>{related.label}</span><select aria-label='Switch to related instrument' value='' onChange={e=>{if(e.target.value)open(e.target.value)}}><option value=''>Related instruments…</option>{related.capabilities.map(c=><option key={c.id} value={c.legacyRoute}>{c.label} · {capabilityAccessLabelR1102(c)}</option>)}</select></label>}</div>

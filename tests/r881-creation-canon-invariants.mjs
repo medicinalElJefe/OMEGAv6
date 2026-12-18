@@ -99,3 +99,27 @@ await assert.rejects(()=>readStudioAssetsR1025([{...file1025,size:STUDIO_ASSET_M
 await assert.rejects(()=>readStudioAssetsR1025([{...file1025,size:6}],0),/length changed/);
 await assert.rejects(()=>readStudioAssetsR1025([file1025,{...file1025,arrayBuffer:async()=>{throw Error('read refused')}}],0),/read refused/);
 console.log('R1025 PASS: existing project directory discovery, bounded atomic asset checksums, oversize and failed-read refusal.');
+
+const {landscapeSamplesR1055,landscapeGeometryR1103,landscapeSvgR1055,landscapeAddressR1055}=await import('../src/system/landscapeRepresentationR1055.mjs');
+const samples1103=landscapeSamplesR1055(22), geometry1103=landscapeGeometryR1103(samples1103);
+assert.equal(geometry1103.length,20736);
+let area1103=0;
+for(const g of geometry1103){
+ assert.equal(landscapeAddressR1055(g.x,g.y,1000,660),g.rowId);
+ assert.ok(Math.abs(Math.hypot(g.tx,g.ty)-1)<1e-12);
+ assert.equal(g.triangles.length,2);
+ for(const [a,b,c] of g.triangles){
+  const area=((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))/2;
+  assert.ok(area>0);area1103+=area;
+ }
+}
+assert.ok(Math.abs(area1103-660000)<1e-5);
+for(const mode of ['landscape-tessellation','landscape-engraving']){
+ const svg=landscapeSvgR1055(samples1103,mode,22,'#5fcecb');
+ assert.equal((svg.match(/data-row="/g)||[]).length,20736);
+ assert.ok(!svg.includes('NaN'));
+ assert.equal(svg,landscapeSvgR1055(samples1103,mode,22,'#5fcecb'));
+ if(mode==='landscape-tessellation')assert.equal((svg.match(/<path /g)||[]).length,41472);
+}
+assert.throws(()=>landscapeGeometryR1103([]),/BOUND/);
+console.log('R1103 source geometry: 20736 address centers, 41472 positive-area triangles covering the exact viewport, unit tangent vectors and deterministic SVG.');
