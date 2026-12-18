@@ -54,3 +54,20 @@ test('unchanged ready draft may be transferred but cannot transfer authorization
  const child=await createSourceContinuation({...root,state:'READY',outputs:[]},'CREATE','New work',fresh);
  assert.deepEqual(child.outputs,[]);assert.equal(child.state,'READY');
 });
+test('native objective format: retain verified source bytes through actual encode/decode and CAS storage',async()=>{
+ const {createObjective,addObjectiveSource,saveObjective,decodeObjective,readObjectives}=await import('../src7/objectiveProjectRuntime.mjs');
+ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i]??null,getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)};
+ let draft=createObjective('Source investigation','INVESTIGATE',188);
+ const raw=new TextEncoder().encode('Verified source bytes');
+ draft=await addObjectiveSource(draft,{name:'source.txt',size:raw.length,arrayBuffer:async()=>raw.buffer});
+ const envelope=await saveObjective(storage,draft);
+ const verified=await decodeObjective(envelope);
+ const child=await createSourceContinuation(verified,'BUILD','Build a new project stage',createObjective);
+ const saved=await saveObjective(storage,child);
+ const restored=await decodeObjective(saved);
+ assert.equal(restored.parent.sha256,await contentDigest(verified));assert.equal(restored.address,188);
+ assert.deepEqual(restored.sources,verified.sources);assert.deepEqual(restored.outputs,[]);
+ assert.equal((await readObjectives(storage)).projects.length,2);
+ assert.equal((await projectFamily(restored,[verified])).find(x=>x.id===restored.id).link,'EXACT_PARENT');
+ await assert.rejects(saveObjective(storage,child,null),/changed/);
+});
