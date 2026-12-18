@@ -256,3 +256,8 @@ end-to-end platform acceptance remain incomplete.
 - Portal #637 conflicts with merged #638/#639 and appears superseded; #636 adds
   an hourly workflow that writes to main, which needs explicit owner approval.
 - canonforge-omega has 19 open historical PRs (R121–R273); not reconciled.
+
+- 20:40 UTC: owner approved; portal PR #606 merged after re-running against
+  latest portal main (xi-transport 520 OK/7 skipped, R4 26 OK). Merge is not
+  installation: nothing has been staged or activated on the workstation, and
+  the macro studio has no physical Windows execution evidence.
