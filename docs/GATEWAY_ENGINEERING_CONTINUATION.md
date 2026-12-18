@@ -82,6 +82,19 @@ theory, complete platform acceptance, or that this candidate is installed.
   after two poll intervals. The single request slot was left unchanged.
   This proves live loopback portal transport, not the Studio's native
   installation identity or PC acceptance.
+- Cloud release `73926c21a3c6abd233134da3b708ca93fb8c5eca` completed
+  canonical OMEGAv6 production deployment run `50298292871` successfully,
+  including verify, deploy-main, post-deploy authority closure, and governed
+  self-build continuation. A later local DNS check could not resolve the
+  public workers.dev hostname, so public reachability from this environment
+  remains separately unavailable despite the workflow's live runtime checks.
+- Portal merge commit `f66dda99e941e539c5e8645386aaf6149098841a` was
+  verified by GitHub and exact merged-main checkout tests passed: 182 portal
+  tests and 25 R4 tests. GitHub main-branch portal workflow runs failed or
+  returned `action_required`; exact local suites passed. The unresolved PC
+  Studio-status slot prevents replacing that slot with native staging and
+  therefore prevents installation or activation without an observed terminal
+  receipt or an explicit correction of the request slot.
 
 ## Operational boundaries and next work
 
