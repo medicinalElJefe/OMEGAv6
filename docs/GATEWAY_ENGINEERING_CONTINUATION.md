@@ -190,3 +190,19 @@ end-to-end platform acceptance remain incomplete.
   Not independently reviewed; not merged; no Canon/mathematical promotion.
 - Still open and unreconciled: #1368, #1348, #1347, #1346, #1300, #1283,
   #1282, #1281, #1220, #1218, #1217, #1216, #1213.
+
+### Addendum 19:40 UTC — merges and reconciliation
+
+- Merged to main, each tested after trial merge: #1384 (C264 reconciled),
+  #1383, #1380, #1368, #1281, #1283, #1213, #1347, #1348. Merged-main checks:
+  objective-continuity 12/12, test:objective-recovery, r843 5/5.
+  #1348 added the Xi transport bridge (13 unit tests pass); no transport was
+  enabled or exercised live. #1281 and #1283 are census/staging only: no
+  deployment, vulnerability waiver, or edge authorization.
+- Research PRs #1216/#1217/#1218/#1220 were reconciled in one branch: union of
+  `r110` imports (deduplicated) and the R752 Pell workbench nested in the
+  existing Pell research section, so the r777 instrument index invariant and
+  e2e ids are unchanged. `r110`, `r777` and the production build pass. These
+  are computational research results, not established mathematical fact.
+- Remaining open: #1346 (R1102 workspace presentation, 9 conflicts),
+  #1300 (R896 weather proof), #1282 (R882 portable Windows app, 4 conflicts).
