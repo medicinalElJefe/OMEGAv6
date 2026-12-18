@@ -113,6 +113,14 @@ theory, complete platform acceptance, or that this candidate is installed.
   the unresolved `GATEWAY_STUDIO_STATUS` request
   `b871826f9e3db8144e31ab7b5050700aa`; no slot replacement or activation was
   performed.
+- Exact deployed main builds completed at commit
+  `73926c21a3c6abd233134da3b708ca93fb8c5eca`; the OMEGAv6 production build
+  passed and `test:objective-recovery` passed. The exact merged portal main
+  produced a disposable integrated package. Current package identities:
+  `SHA256SUMS.json eab9215a92d37101481deae2b92e995a567be36366763867a991e353e3ccd2fe`,
+  `owner_job_portal.py 23a95478270a51031434c0b0d413e55946b4bba7870887dfd6a4a53187f046b7`,
+  and `start_integrated_portal.py
+  9865daab4ccd48db534e68a45fd0ea27578639f871c77e1916d6dfc18e4a74fe`.
 
 ## Operational boundaries and next work
 
