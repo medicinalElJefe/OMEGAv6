@@ -240,3 +240,19 @@ end-to-end platform acceptance remain incomplete.
 - No open PRs remain in OMEGAv6. Remaining: native PC slot
   `b871826f9e3db8144e31ab7b5050700aa`, live local-AI validation, release
   packaging, and the other repositories.
+
+### Addendum 20:30 UTC — private portal (omega-xi-private-inbox)
+
+- Portal `main` had 5 erroring R4 `test_upgrade_read_fence` tests after #640
+  (worker.py changed, fence pin did not). Fixed in portal PR #641 (merged): the
+  fence accepts exactly the old installed worker `2b31edc1…` or the packaged
+  worker `bfdce079…`; unknown workers are still refused. R4 26/26,
+  xi-transport 475 OK (5 skipped). Nothing was installed or activated.
+- Portal PR #606 (R59 application operator / macro studio, 13 files, +2307)
+  trial-merges cleanly with main; `test_owner_job_portal` 209, macro studio 55
+  (2 skipped), reactive companion 17, full xi-transport 520 all pass. NOT
+  merged: it changes the portal that the workstation may stage, so merge needs
+  owner approval; no physical Windows macro execution has been proved.
+- Portal #637 conflicts with merged #638/#639 and appears superseded; #636 adds
+  an hourly workflow that writes to main, which needs explicit owner approval.
+- canonforge-omega has 19 open historical PRs (R121–R273); not reconciled.
