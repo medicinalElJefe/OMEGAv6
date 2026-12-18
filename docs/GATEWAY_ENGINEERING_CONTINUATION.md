@@ -179,3 +179,14 @@ end-to-end platform acceptance remain incomplete.
 - Remaining: other open PRs (#1383, #1380, #1368, #1348, #1347, #1346 and
   older), the 33 other repositories, live project-to-Hub local-inference
   validation on the PC, and creative/automation/device integration.
+
+### Addendum 19:20 UTC — other open PRs vs main `973874d5`
+
+- #1383 (R843 replay fix, R205 LF pin) and #1380 (conditional objective
+  quotient) both merge cleanly with main and with each other. After a trial
+  merge: `tests/r843-model-replay.mts` 5/5, R207/R141 invariants pass, and
+  `python3 tools/gateway_objective_quotient.py` self-check ran (600 random
+  models, 65,156 assignments, 5,984 quotient classes, 20,736 variables).
+  Not independently reviewed; not merged; no Canon/mathematical promotion.
+- Still open and unreconciled: #1368, #1348, #1347, #1346, #1300, #1283,
+  #1282, #1281, #1220, #1218, #1217, #1216, #1213.
