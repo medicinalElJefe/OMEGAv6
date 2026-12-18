@@ -1,0 +1,100 @@
+# Gateway engineering continuation
+
+This is a handoff for the current review branch, not an accepted release pointer
+or a claim that the complete platform is operational. Recheck remote heads,
+receipts, and the active installation before relying on time-sensitive status.
+
+## Baseline and candidates
+
+- OMEGAv6 `main`: `7289639abcb8c6d3080ba45527b9e61ad6534852` observed during this review.
+- OMEGAv6 branch: `gateway-c268-legacy-continuity`, PR #1382. The previously
+  pushed, locally built candidate was `182c392db85d834ea091b9e8aad93b12b2c919bd`;
+  local-chat recovery and XLSX fixes were pushed as
+  `937e7388b68ffbafc5098b602260baf5f102eedf`.
+- The portal candidate is maintained separately in a private repository.
+  A reconciled draft PR #638 now stages the reviewed diagnostics, installer,
+  and counterfactual fixes against current `main`. It does not activate or
+  install on the workstation.
+- Neither candidate has been installed or activated on the Windows workstation.
+  Keep the existing installation and portal running; staging is not activation.
+- No `RECOVERY-RESUME.md` was found in the two checked-out candidate trees.
+  A portal provenance record describes a historical authenticated R4 source
+  package, not the current installation. The newest authoritative overall
+  checkpoint remains unverified.
+
+## Changes and evidence
+
+The OMEGAv6 candidate verifies project predecessor references and retained
+snapshots, refuses malformed archive-member proof admission, isolates malformed
+directory records, and connects project evidence to the existing `LOCAL_CHAT`
+operation. Local-chat requests are persisted before dispatch; an uncertain
+submission requires matching the exact job and is never automatically replayed.
+Retained jobs remain accessible when another action leaves a project running or
+held, and an in-memory manual Hub credential is available if the Studio launch
+session is unavailable. XLSX output is backed by an ordinary `ArrayBuffer`.
+
+The portal candidate corrects an R4 installer payload hash pin and restores the
+original counterfactual evaluation protocol. Earlier work exercised bounded
+tensor jobs on the PC; those receipts do not prove GPU execution, physical
+theory, complete platform acceptance, or that this candidate is installed.
+
+## Validation in this review
+
+- `npm run build`: passed for the OMEGAv6 working tree.
+- `npx --yes tsx tests/objective-local-inference.mts`,
+  `tests/objective-local-inference-view.mts`, `tests/xlsx-lite-download.mts`,
+  and `tests/objective-project-workflow.mts`: passed.
+- `./node_modules/.bin/tsc --noEmit --skipLibCheck --target es2022 --module esnext --moduleResolution bundler --lib es2022,dom src/xlsxLiteR153.ts`:
+  passed; this checks the workbook module, not the entire application.
+- Browser fixture: a synthetic `REVIEW_REQUIRED` project exposed its retained
+  request and recovery control without exposing new-request controls. This was
+  not a live PC job or model response. The standalone Vite server did not
+  provide `/api/federation/ceremony/ledger` and logged 404s for that endpoint.
+- Portal `python3 -B -m unittest -q test_owner_job_portal`: 201 tests passed.
+  An earlier attempt to run nonexistent module `test_owner_hub_tensor` failed;
+  the tensor tests are in `test_owner_job_portal`.
+- GitHub reported no hosted check results for either PR at the time checked.
+  Dedicated secret-scanning, review, and CodeQL tools were unavailable.
+- The private portal branch was rebuilt from current `main` as
+  `gateway/portal-studio-diagnostics-reconciled`; an unrelated-history merge
+  was rejected and avoided. A corrected R4 worker hash was required because the
+  prior pin was not byte-matched to the checked-in worker. Draft PR #638 passed
+  182 portal/tensor tests and 25 R4 installer/supervisor tests.
+- The full OMEGAv6 `npm run check` completed successfully; the dedicated
+  `test:objective-recovery` gate passed again after the repair commit.
+- GitHub workflow runs created for both review branches ended with
+  `action_required`, not successful hosted execution. This requires repository
+  approval policy or a separate authorized run; it is not evidence of failure
+  or success in this session.
+- A read-only GitHub inventory found 20 active configured repositories. Core
+  candidates include OMEGAv6, OMEGA-Clean, canonforge-omega, omega-os,
+  omega-144d-core, OmegaUniversalOS, DIMENSIONAL188, ultimate-os, My-portal,
+  omega-xi-private-inbox, SovereignTESTrun, SoveriegnV3,
+  Proof-of-discovery-, NervousSystem, 7stars, Earthandweather, Earth-tracker,
+  3rdView, EYEStoSEE and Update-iPhone-13. Most were dormant or had no release
+  artifact; this is discovery, not proof of source completeness or compatibility.
+- Live portal polling is verified. On 2026-12-18, request
+  `a9d621bc9c345164cbd9315e396ee175` returned a matching terminal
+  `HUB_STATUS` receipt with 8 cataloged operations, loopback scope,
+  `edgeAccepted:false`, and `physicalPcAccepted:false`. A subsequent
+  read-only `GATEWAY_STUDIO_STATUS` request
+  (`b871826f9e3db8144e31ab7b5050700aa`) remained without a matching receipt
+  after two poll intervals. The single request slot was left unchanged.
+  This proves live loopback portal transport, not the Studio's native
+  installation identity or PC acceptance.
+
+## Operational boundaries and next work
+
+The Linux review environment cannot directly inspect Windows drive J:. Prior PC
+receipts are historical, not a current heartbeat. The portal has a single
+remote request slot: read the current request and its
+matching terminal receipt before issuing another, and use the current blob SHA.
+Do not expose the loopback portal or bypass local approvals.
+
+Next, reconcile the current portal main/base and its release checks, then
+validate the actual project-to-Hub chat path against the owner's approved local
+model and installation. Follow the existing guarded staging and local approval
+path before any activation. A loopback Hub alone does not establish that the
+configured model service keeps data offline. Archive recovery, release
+acceptance, federation closure, independent scientific validation, and broad
+end-to-end platform acceptance remain incomplete.

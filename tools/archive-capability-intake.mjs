@@ -16,7 +16,7 @@ export function compileArchiveCapabilityIntake(index, inventory = [], exceptions
     const proof=index.proofs[pi];
     if (!ALLOWED.has(proof.status)) { problems.push({kind:'UNADMITTED_PROOF',proof:pi}); continue; }
     if (!Array.isArray(proof.files) || proof.originalFiles!==proof.files.length) {problems.push({kind:'PROOF_COUNT_MISMATCH',proof:pi});continue;}
-    if (!HASH.test(String(proof.sha256 ?? proof.zipSHA256 ?? ''))) problems.push({kind:'MISSING_ARCHIVE_HASH',proof:pi});
+    if (!HASH.test(String(proof.sha256 ?? proof.zipSHA256 ?? ''))) {problems.push({kind:'MISSING_ARCHIVE_HASH',proof:pi});continue;}
     for (const file of proof.files) {
       const id=file?.source?.library_file_id;
       const hash=file?.sha256;

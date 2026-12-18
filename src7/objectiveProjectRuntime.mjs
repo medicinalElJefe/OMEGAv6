@@ -31,24 +31,42 @@ export function createObjective(text,kind,at,options={}){
  return {schema:'OMEGA_OBJECTIVE_PROJECT_V1',id:crypto.randomUUID(),objective:text.trim(),kind,address:at,mode:options.mode??plan.mode,spiral:options.spiral??plan.spiral,createdAt:new Date().toISOString(),revision:0,state:'READY',sources:[],outputs:[],error:null,canonicalMutation:false};
 }
 function shape(p){
- if(p?.schema!=='OMEGA_OBJECTIVE_PROJECT_V1'||!id(p.id)||!textBound(p.objective,1200)||!INTENTS.includes(p.kind)||!address(p.address)||!Number.isSafeInteger(p.revision)||p.revision<0||!['READY','RUNNING','RETURNED','HELD','QUEUED','REVIEW_REQUIRED'].includes(p.state)||p.canonicalMutation!==false||!Array.isArray(p.sources)||p.sources.length>4||!Array.isArray(p.outputs)||p.outputs.length>8)throw Error('Invalid objective project.');
+ if(p?.schema!=='OMEGA_OBJECTIVE_PROJECT_V1'||!id(p.id)||!textBound(p.objective,1200)||!textBound(p.createdAt,64)||!INTENTS.includes(p.kind)||!address(p.address)||!Number.isSafeInteger(p.revision)||p.revision<0||!['READY','RUNNING','RETURNED','HELD','QUEUED','REVIEW_REQUIRED'].includes(p.state)||p.canonicalMutation!==false||!Array.isArray(p.sources)||p.sources.length>4||!Array.isArray(p.outputs)||p.outputs.length>8)throw Error('Invalid objective project.');
  if(p.sources.some(x=>!textBound(x.name,256)||typeof x.text!=='string'||x.text.length>65536||!hex(x.sha256)))throw Error('Invalid retained source.');
- if(p.outputs.some(x=>!['CREATION','REPORT','LOCAL_JOB','HOST_JOB','SAI_RUN'].includes(x.kind)))throw Error('Invalid objective output.');
+ if(p.outputs.some(x=>!['CREATION','REPORT','LOCAL_JOB','LOCAL_AI','HOST_JOB','SAI_RUN'].includes(x.kind)))throw Error('Invalid objective output.');
+ return p;
+}
+async function validateObjective(p){
+ shape(p);
+ for(const source of p.sources){if(source.format==='xlsx'||source.format==='docx')await verifyOfficeSource(source);else if((await byteReceiptR881(source.text)).sha256!==source.sha256)throw Error('Retained source bytes changed.');}
+ const localOutputs=p.outputs.filter(x=>x.kind==='LOCAL_AI');
+ if(new Set(localOutputs.map(x=>x.requestId)).size!==localOutputs.length||localOutputs.filter(x=>['SUBMITTING','QUEUED','RUNNING'].includes(x.state)).length>1)throw Error('Invalid local inference records.');
+ for(const output of localOutputs){
+  if(!/^[a-f0-9]{32}$/.test(output.requestId)||
+   typeof output.model!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}$/.test(output.model)||
+   typeof output.prompt!=='string'||output.prompt.length>4096||!hex(output.promptSha256)||
+   !Number.isSafeInteger(output.scheduledMs)||output.scheduledMs<0||
+   !['SUBMITTING','QUEUED','RUNNING','COMPLETED','FAILED','HELD','CANCELLED'].includes(output.state)||
+   (output.state==='SUBMITTING'?output.jobId!==null:!/^[a-f0-9]{32}$/.test(output.jobId))||
+   (output.state==='COMPLETED'?(typeof output.response!=='string'||!output.response.trim()||output.response.length>32768||!hex(output.resultSha256)):(output.response!==undefined||output.resultSha256!==undefined))||
+   (output.error!==undefined&&(typeof output.error!=='string'||output.error.length>1000))||
+   (output.answerMayBeTruncated!==undefined&&typeof output.answerMayBeTruncated!=='boolean'))throw Error('Invalid local inference record.');
+  if((await byteReceiptR881(output.prompt)).sha256!==output.promptSha256)throw Error('Local inference request digest mismatch.');
+ }
+ if(p.plan)await validateCombinedObjective(p);
  return p;
 }
 export async function encodeObjective(p){
- shape(p);const content=JSON.stringify(p);
+ const content=JSON.stringify(p);
  if(content.length>limit)throw Error('Project size bound; export existing work first.');
+ await validateObjective(JSON.parse(content));
  return JSON.stringify({content,sha256:(await byteReceiptR881(content)).sha256});
 }
 export async function decodeObjective(raw){
  if(typeof raw!=='string'||raw.length>limit*2)throw Error('Project envelope unavailable.');
  const envelope=JSON.parse(raw);
  if(typeof envelope.content!=='string'||envelope.content.length>limit||!hex(envelope.sha256)||(await byteReceiptR881(envelope.content)).sha256!==envelope.sha256)throw Error('Project integrity check failed.');
- const p=shape(JSON.parse(envelope.content));
- for(const source of p.sources){if(source.format==='xlsx'||source.format==='docx')await verifyOfficeSource(source);else if((await byteReceiptR881(source.text)).sha256!==source.sha256)throw Error('Retained source bytes changed.');}
- if(p.plan)await validateCombinedObjective(p);
- return p;
+ return validateObjective(JSON.parse(envelope.content));
 }
 export async function saveObjective(storage,p,previous=null){
  const key=OBJECTIVE_PREFIX+p.id,encoded=await encodeObjective(p);
@@ -112,6 +130,19 @@ export async function deriveObjective(project,kind,objective){
  if(project.state!=='RETURNED'||!INTENTS.includes(kind))throw Error('Completed source project required.');
  const parentSha256=(await byteReceiptR881(JSON.stringify(project))).sha256;
  return {...createObjective(objective,kind,project.address),sources:structuredClone(project.sources),parent:{id:project.id,sha256:parentSha256,revision:project.revision}};
+}
+
+export async function resolveObjectiveParent(storage,project){
+ const ref=project?.parent;
+ if(!ref)return {state:'NO_PARENT'};
+ if(!id(ref.id)||!hex(ref.sha256)||!Number.isSafeInteger(ref.revision)||ref.revision<0||ref.id===project.id)return {state:'INVALID_REFERENCE'};
+ const raw=storage.getItem(OBJECTIVE_PREFIX+ref.id);
+ if(raw===null)return {state:'MISSING'};
+ let parent;
+ try{parent=await decodeObjective(raw)}catch{return {state:'INVALID_RECORD'}}
+ if(parent.id!==ref.id)return {state:'INVALID_RECORD'};
+ if(parent.revision!==ref.revision||(await byteReceiptR881(JSON.stringify(parent))).sha256!==ref.sha256)return {state:'CHANGED'};
+ return {state:'MATCHED',project:parent,raw};
 }
 
 export function investigationWorkbookRows(report){

@@ -27,7 +27,7 @@ export function readXlsxLite(buffer:ArrayBuffer,maxRows=1000,maxCols=128,sheetNa
  return{sheetName:first.getAttribute('name')||'Sheet1',rows,formulas,truncated,sheetCount:sheets.length};
 }
 
-export function writeXlsxLite(rows:(string|number|boolean)[][],sheetName='OMEGA'):Uint8Array{
+export function writeXlsxLite(rows:(string|number|boolean)[][],sheetName='OMEGA'):Uint8Array<ArrayBuffer>{
  const safeRows=rows.slice(0,20000).map(r=>r.slice(0,256)),sheet=esc(String(sheetName||'OMEGA').slice(0,31).replace(/[\\/?*\[\]:]/g,'_'));
  const rowXml=safeRows.map((r,ri)=>`<row r="${ri+1}">${r.map((v,ci)=>{const ref=`${colName(ci)}${ri+1}`;if(typeof v==='number'&&Number.isFinite(v))return`<c r="${ref}"><v>${v}</v></c>`;if(typeof v==='boolean')return`<c r="${ref}" t="b"><v>${v?1:0}</v></c>`;return`<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`}).join('')}</row>`).join('');
  const worksheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${rowXml}</sheetData></worksheet>`;
@@ -36,7 +36,7 @@ export function writeXlsxLite(rows:(string|number|boolean)[][],sheetName='OMEGA'
  const rootRels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
  const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="1"><fill><patternFill patternType="none"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="1"><xf xfId="0"/></cellXfs></styleSheet>`;
  const types=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`;
- return zipSync({'[Content_Types].xml':strToU8(types),'_rels/.rels':strToU8(rootRels),'xl/workbook.xml':strToU8(workbook),'xl/_rels/workbook.xml.rels':strToU8(workbookRels),'xl/worksheets/sheet1.xml':strToU8(worksheet),'xl/styles.xml':strToU8(styles)},{level:6});
+ return new Uint8Array(zipSync({'[Content_Types].xml':strToU8(types),'_rels/.rels':strToU8(rootRels),'xl/workbook.xml':strToU8(workbook),'xl/_rels/workbook.xml.rels':strToU8(workbookRels),'xl/worksheets/sheet1.xml':strToU8(worksheet),'xl/styles.xml':strToU8(styles)},{level:6}));
 }
 
 export function downloadXlsxLite(name:string,rows:(string|number|boolean)[][],sheet='OMEGA'){
