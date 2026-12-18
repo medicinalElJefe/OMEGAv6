@@ -33,11 +33,12 @@ test('replay never trusts stored outputs or grants external authority',()=>{
 
 test('replay writer refuses non-portable history rather than emitting unloadable bytes',()=>{
  const f=field(),session=createModelTaskSessionR842(f);
- session.execute({kind:'EXPORT_MODEL_TRACE',route:Array.from({length:65},(_,i)=>i)});
- assert.throws(()=>encodeReplayR843(session.history()),/Invalid replay task payload/);
- const portable=createModelTaskSessionR842(f);
- portable.execute({kind:'EXPORT_MODEL_TRACE',route:[0,1]});
- assert.equal(decodeReplayR843(encodeReplayR843(portable.history())).tasks.length,1);
+ const route=Array.from({length:64},(_,i)=>i%2);
+ const record=session.execute({kind:'EXPORT_MODEL_TRACE',route});
+ assert.throws(()=>session.execute({kind:'EXPORT_MODEL_TRACE',route:[...route,0]}),/at most 64 states/);
+ assert.throws(()=>encodeReplayR843([{...record,request:{kind:'EXPORT_MODEL_TRACE',route:[...route,0]}}]),/Invalid replay task payload/);
+ assert.throws(()=>encodeReplayR843([{...record,request:{kind:'EXPORT_MODEL_TRACE',route:[]}}]),/Invalid replay task payload/);
+ assert.deepEqual(decodeReplayR843(encodeReplayR843(session.history())).tasks,[{kind:'EXPORT_MODEL_TRACE',route}]);
 });
 
 test('recovered replay retains recomputed session records for subsequent export and persistence',()=>{
