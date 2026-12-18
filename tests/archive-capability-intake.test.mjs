@@ -13,6 +13,15 @@ test('unverified proofs cannot inflate verified count',()=>{
  const i=valid();i.proofs[0].status='LOCAL_VERIFIED_AWAITING_CLOUD_READBACK';
  const r=compileArchiveCapabilityIntake(i);assert.equal(r.verifiedCount,0);assert(r.problems.some(x=>x.kind==='UNADMITTED_PROOF'));assert(r.problems.some(x=>x.kind==='CUMULATIVE_TOTAL_MISMATCH'));
 });
+test('missing or malformed archive hashes do not admit member proofs',()=>{
+ for(const hash of [undefined,'invalid']){
+  const i=valid();i.proofs[0].zipSHA256=hash;
+  const r=compileArchiveCapabilityIntake(i,[{library_file_id:'libfile_abc',name:'calculus.csv'}]);
+  assert.equal(r.verifiedCount,0);assert.equal(r.pendingCount,1);
+  assert(r.problems.some(x=>x.kind==='MISSING_ARCHIVE_HASH'));
+  assert(r.problems.some(x=>x.kind==='CUMULATIVE_TOTAL_MISMATCH'));
+ }
+});
 test('duplicate original identity is rejected',()=>{
  const i=valid();i.proofs[0].files.push(file());i.proofs[0].originalFiles=2;i.originalFiles=2;i.originalBytes=6;
  const r=compileArchiveCapabilityIntake(i);assert.equal(r.verifiedCount,1);assert(r.problems.some(x=>x.kind==='DUPLICATE_SOURCE_ID'));assert.equal(mayPromoteArchiveIntake(r),false);
