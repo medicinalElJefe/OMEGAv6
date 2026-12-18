@@ -1,4 +1,5 @@
 import {execFileSync} from 'node:child_process';
+import {revisionOf} from './revisionIdentityR210.mjs';
 
 const repo=process.env.GITHUB_REPOSITORY||'';
 const token=process.env.GITHUB_TOKEN||'';
@@ -9,14 +10,12 @@ const expectedBase=process.env.OMEGA_EXPECTED_BASE_SHA||'';
 if(!repo||!token||!mode)throw new Error('R210 release guard requires repository, token and mode');
 const headers={accept:'application/vnd.github+json',authorization:`Bearer ${token}`,'x-github-api-version':'2022-11-28'};
 async function api(path){const r=await fetch(`https://api.github.com/repos/${repo}${path}`,{headers});const text=await r.text();if(!r.ok)throw new Error(`${path} HTTP ${r.status}: ${text.slice(0,300)}`);return text?JSON.parse(text):null}
-const revisionOf=title=>(String(title||'').match(/\bR\d+(?:\.\d+)?\b/i)||[])[0]?.toUpperCase()||'';
-
 if(mode==='PR'){
  const pr=await api(`/pulls/${prNumber}`);
  if(pr.state!=='open'||pr.base?.ref!=='main')throw new Error('R210 candidate fence requires an open PR targeting main');
  if(expectedBase&&pr.base?.sha!==expectedBase)throw new Error(`R210 base SHA moved: expected ${expectedBase}, PR now sees ${pr.base?.sha}`);
  const revision=revisionOf(pr.title);
- if(!revision)throw new Error('R210 candidate PR title must carry an explicit revision identity such as R210');
+ if(!revision)throw new Error('R210 candidate PR title must carry an explicit revision identity such as R210 or C268');
  const open=await api('/pulls?state=open&base=main&per_page=100');
  const collisions=open.filter(x=>x.number!==pr.number&&revisionOf(x.title)===revision);
  if(collisions.length)throw new Error(`duplicate revision identity ${revision}: competing PR(s) ${collisions.map(x=>`#${x.number}`).join(', ')}`);
