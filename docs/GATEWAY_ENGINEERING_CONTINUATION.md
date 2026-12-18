@@ -158,3 +158,35 @@ path before any activation. A loopback Hub alone does not establish that the
 configured model service keeps data offline. Archive recovery, release
 acceptance, federation closure, independent scientific validation, and broad
 end-to-end platform acceptance remain incomplete.
+
+## Checkpoint 2026-12-18 19:10 UTC — C264 reconciliation
+
+- Base: OMEGAv6 `main` `973874d578f6078c40c1605e1fecb14324a8b7e1`.
+- PR #1381 (C264) was `CONFLICTING` with main. Branch
+  `gateway/c264-reconciled` (`884fdeeaf04d9c690d748c3afa7e248f4b7c96cd`)
+  merges it. Main's parent verification (`deriveObjective`,
+  `resolveObjectiveParent`) and `ProjectLocalInference` were kept; added
+  connected stages, source-only continuation (`createSourceContinuation`) and
+  retained host build/test returns (`attachHostReturn`). The
+  `OMEGA objective workspace` region label was kept because
+  `tests/r884-all-44-menu-browser-e2e.mjs` depends on it.
+- Verified: `tests/objective-continuity.mjs` 12/12, `npm run
+  test:objective-recovery`, `npm run build`, component type-check. Not run:
+  full `npm run check`, browser e2e, secret/CodeQL tools.
+- Not changed: native PC state. `GATEWAY_STUDIO_STATUS` request
+  `b871826f9e3db8144e31ab7b5050700aa` is still unresolved; no staging or
+  activation. This Linux environment cannot inspect drive J:.
+- Remaining: other open PRs (#1383, #1380, #1368, #1348, #1347, #1346 and
+  older), the 33 other repositories, live project-to-Hub local-inference
+  validation on the PC, and creative/automation/device integration.
+
+### Addendum 19:20 UTC — other open PRs vs main `973874d5`
+
+- #1383 (R843 replay fix, R205 LF pin) and #1380 (conditional objective
+  quotient) both merge cleanly with main and with each other. After a trial
+  merge: `tests/r843-model-replay.mts` 5/5, R207/R141 invariants pass, and
+  `python3 tools/gateway_objective_quotient.py` self-check ran (600 random
+  models, 65,156 assignments, 5,984 quotient classes, 20,736 variables).
+  Not independently reviewed; not merged; no Canon/mathematical promotion.
+- Still open and unreconciled: #1368, #1348, #1347, #1346, #1300, #1283,
+  #1282, #1281, #1220, #1218, #1217, #1216, #1213.
