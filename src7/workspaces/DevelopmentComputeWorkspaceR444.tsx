@@ -56,6 +56,10 @@ export default function DevelopmentComputeWorkspaceR444({route,onNavigate,depth}
     :'Use source-grounded intelligence to inspect, reason, and propose bounded improvements without hidden browser mutation of source or production.';
 
  return <section className='o7-native-workspace o7-development-workspace' data-omega7-native='development.compute' data-route={route} data-address={address}>
+  {route==='SAI Lab'&&<button type='button' onClick={()=>{
+   setInstrumentOpen(true);
+   requestAnimationFrame(()=>{const panel=document.getElementById('gateway-continuity');panel?.focus();panel?.scrollIntoView({block:'center'})});
+  }}>Learn from Atlas results</button>}
   <section data-r559-selfbuild-truth='true' aria-label='Autonomous development status' style={{border:'1px solid #60758c',borderRadius:10,padding:12,marginBottom:14}}>
    <b>Autonomous development · verified scope</b>
    <p>{selfbuildError?'Self-build state unavailable: '+selfbuildError:selfbuild?'R170 admitted generation '+selfbuild.generation+' / '+selfbuild.maxAutonomousGenerations+(selfbuildExhausted?' · bounded generation limit reached':' · capacity remaining'):'Loading published self-build state…'}</p>

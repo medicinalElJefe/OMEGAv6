@@ -151,7 +151,7 @@ assert.deepEqual(end995,advanceUserTrainingR995(begin995,80));
 const eval995=evaluateUserTrainingR995(end995);assert.equal(eval995.predictions.length,120);assert.ok(eval995.partitions.test.mse<eval995.partitions.test.initialMse);
 const corrupt995=JSON.parse(JSON.stringify(partial995));corrupt995.currentWeights[0]+=.01;assert.throws(()=>verifyUserTrainingR995(corrupt995),/replay mismatch/);
 assert.throws(()=>parseDatasetR995(csv995+'\n'+csv995.split('\n')[1],'fixture'),/duplicate/);
-assert.ok(learningUi993.includes('<SaiUserTrainingR995/>'));
+assert.ok(learningUi993.includes('<SaiUserTrainingR995 address={address}/>'));
 console.log('R995 PASS: local supervision, address-disjoint partitions, exact replay and refusals.');
 
  // R998 complete 144-region training bank; synthetic fixture exercises the
