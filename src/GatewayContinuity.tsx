@@ -1,5 +1,5 @@
-import {useEffect,useState} from 'react';
-import {dataset,goals,key,limit,readRatings,summary} from './gatewayContinuity.mjs';
+import {useEffect,useMemo,useState} from 'react';
+import {dataset,goals,key,limit,readRatings,fitRatings} from './gatewayContinuity.mjs';
 type Props={address:number;busy:boolean;load:(data:ReturnType<typeof dataset>)=>void};
 export default function GatewayContinuity(props:Props){
  const [goal,setGoal]=useState('Explore');
@@ -34,7 +34,8 @@ function Ratings({goal,address,busy,load}:Props & {goal:string}){
    setSnapshot(next.length?raw:null);setRows(next);setMessage('Local ratings updated.');
   }catch{setMessage('Could not save. Reload and check browser storage.')}
  }
- const s=summary(rows,address);
+ const predict=useMemo(()=>fitRatings(rows),[rows]);
+ const s=predict(address);
  return <>
   <p>Was the result at address {address} useful for this goal? Only your ratings are saved here, in this browser. The last {limit} ratings per goal are kept.</p>
   <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
@@ -44,10 +45,11 @@ function Ratings({goal,address,busy,load}:Props & {goal:string}){
    <button disabled={!ready||!rows.length} onClick={()=>{if(window.confirm('Clear '+goal+' ratings? Existing training snapshots are separate.'))save([])}}>Clear goal ratings</button>
   </div>
   {ready&&<><p>{rows.length} ratings · {s.unique} distinct addresses · {s.support} rated neighbors · {s.own} ratings here</p>
-  {!!rows.length&&<p>Estimated usefulness {Math.round(100*s.estimate)}% · {s.useGeometry?'Includes neighbors':'Baseline only'} · Recent outcome adjustment {s.calibration.toFixed(3)} (shown separately)</p>}
+  {!!rows.length&&<p>Estimated usefulness {Math.round(100*s.estimate)}% · {s.method} · {s.methodSamples} earlier comparisons · Recent outcome adjustment {s.calibration.toFixed(3)} (shown separately)</p>}
   <details><summary>How the estimate is tested</summary>
-   <p>Address across four resolutions, from 12 to 20,736 cells — {s.levels.join(' → ')}. Each axis wraps from 11 to 0. Predictions use earlier ratings only. Neighbor estimates must beat the baseline on average across at least 12 eligible events.</p>
-   <p>{s.comparisons} comparisons · Mean squared error, lower is better · Baseline {s.baseMse?.toFixed(4)??'—'} · With neighbors {s.geometryMse?.toFixed(4)??'—'}</p>
+   <p>Address across four resolutions, from 12 to 20,736 cells — {s.levels.join(' → ')}. Each axis wraps from 11 to 0. Predictions use earlier ratings only. Gateway compares neighbors, groups, individual axes, differences between axes and recent ratings. New patterns must outperform the earlier rule over at least 12 comparisons and retain a recent advantage. The earlier rule includes neighbors only after 12 comparisons with lower total error than the baseline.</p>
+   {!!rows.length&&<p>All {rows.length} predictions before feedback · Mean squared error · Baseline {s.referenceMse?.toFixed(4)} · Earlier neighbor rule {s.previousMse?.toFixed(4)} · Adaptive {s.onlineMse?.toFixed(4)}</p>}
+   <p>{s.comparisons} neighbor comparisons · Mean squared error, lower is better · Baseline {s.baseMse?.toFixed(4)??'—'} · With neighbors {s.geometryMse?.toFixed(4)??'—'}</p>
    <ol>{rows.slice(-5).map(([a,v],i)=><li key={i}>{a} · {v?'Helpful':'Unhelpful'}</li>)}</ol>
   </details></>}
   <p>Rate 30 distinct addresses to prepare a local training set. Each address gets one average rating. Loading a snapshot leaves training off. Clearing ratings leaves loaded and saved snapshots intact.</p>

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createServer} from 'vite';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {summary,neighbors,dataset,readRatings,key} from '../src/gatewayContinuity.mjs';
+import {fitRatings,summary,neighbors,dataset,readRatings,key} from '../src/gatewayContinuity.mjs';
 import {correlateFieldR999,startUserTrainingR995,advanceUserTrainingR995,verifyUserTrainingR995,evaluateUserTrainingR995} from '../src/saiRelationalLearningR992.mjs';
 assert.notEqual(key('Create'),key('Work'));
 assert.throws(()=>key('Custom'));
@@ -43,3 +43,32 @@ try{
  const html=renderToStaticMarkup(createElement(UI,{address:20735}));
  assert.match(html,/gateway-continuity/);assert.match(html,/20735/);assert.match(html,/disabled="">Load ratings into trainer/);
 }finally{await server.close()}
+
+// Relative phase is stable while the absolute positions vary.
+const phaseRows=Array.from({length:768},(_,i)=>{
+ const a=i*181%20736;
+ return [a,(Math.floor(a/12)-a+20736)%12<6];
+});
+const predict=fitRatings(phaseRows);
+const stats=predict(181);
+assert.equal(stats.method,'Regulation − Layer');
+assert.ok(stats.onlineMse<stats.previousMse);
+assert.deepEqual(stats,summary(readRatings(JSON.stringify(phaseRows)),181));
+assert.throws(()=>predict(20736));
+assert.throws(()=>fitRatings([...phaseRows,[0,true]]));
+for(let i=0;i<20736;i++){
+ const p=predict(i);
+ assert.ok(p.estimate>=0&&p.estimate<=1);
+}
+let loss=0,oldLoss=0;
+const sample=phaseRows.slice(0,100);
+for(const [i,[a,y]] of sample.entries()){
+ const p=summary(sample.slice(0,i),a);
+ loss+=(p.estimate-Number(y))**2;
+ oldLoss+=((p.useGeometry?p.fitted:p.base)-Number(y))**2;
+}
+const replay=summary(sample,0);
+assert.equal(replay.onlineMse,loss/sample.length);
+assert.equal(replay.previousMse,oldLoss/sample.length);
+const changed=phaseRows.slice(0,384).concat(phaseRows.slice(384).map(([a,y])=>[a,!y]));
+assert.notEqual(summary(changed,181).method,'Regulation − Layer');
