@@ -1,4 +1,6 @@
-import {useEffect,useMemo,useState} from 'react';
+import {AdviceContext} from '../adviceContext';
+import {matchDraft} from '../toolRanking';
+import {useContext,useEffect,useMemo,useState} from 'react';
 import {api,localState} from '../../src/platformAdapter';
 import {corpusState,decodeAddress,initCorpusPack} from '../../src/corpusRuntime';
 import {sourceBackedModeSummary} from '../../src/sourceBackedModeRuntimeR21';
@@ -24,6 +26,9 @@ export default function CommandWorkspaceR439({onNavigate,depth}:Props){
  const[address,setAddress]=useState(readAddress);
  const[ready,setReady]=useState(false);
  const[bootError,setBootError]=useState('');
+ const suggest=useContext(AdviceContext);
+ const [saveDraft,setSaveDraft]=useState(()=>localState.read<boolean>('gateway.command.saveDraft',true)===true);
+ const [draftError,setDraftError]=useState('');
  const[prompt,setPrompt]=useState(()=>String(localState.read('omega.b015.chatDraft.v1','')));
  const[response,setResponse]=useState<any>(null);
  const[busy,setBusy]=useState('');
@@ -41,7 +46,15 @@ export default function CommandWorkspaceR439({onNavigate,depth}:Props){
   window.addEventListener('storage',sync);
   return()=>{window.clearInterval(id);window.removeEventListener('storage',sync)};
  },[]);
- useEffect(()=>{localState.write('omega.b015.chatDraft.v1',prompt)},[prompt]);
+ useEffect(()=>{
+  if(saveDraft&&localState.read<boolean>('gateway.command.saveDraft',true)===true&&!localState.write('omega.b015.chatDraft.v1',prompt))setDraftError('Draft could not be saved.');
+ },[prompt,saveDraft]);
+ function draftChoice(enabled:boolean){
+  setSaveDraft(enabled);
+  const stored=localState.write('gateway.command.saveDraft',enabled);
+  const cleared=enabled||localState.remove('omega.b015.chatDraft.v1');
+  setDraftError(!stored||!cleared?'Browser storage unavailable. Check draft settings before leaving.':'');
+ }
 
  const record=useMemo(()=>ready?corpusState(address):null,[ready,address]);
  const coords=useMemo(()=>decodeAddress(address),[address]);
@@ -138,6 +151,12 @@ export default function CommandWorkspaceR439({onNavigate,depth}:Props){
    <div><span>Home · Ask Gateway</span><h1>{depth==='STANDARD'?'What do you want to do?':'Ask Gateway'}</h1><p>{depth==='STANDARD'?'Ask a question, analyze something, continue a project, or start a build. Gateway chooses the underlying capabilities and keeps evidence, execution, and proof separate.':'One governed task surface for questions, analysis, building, repair, and capability routing.'}</p></div>
    <aside><b>{depth==='STANDARD'?'Analysis ready':`${modes.appliedCount} source-backed modes available`}</b><small>{depth==='STANDARD'?`${modes.gatedCount} capabilities currently gated by missing inputs`:`${modes.gatedCount} gated · state ${record.stateId.toLocaleString()}`}</small></aside>
   </header>
+  <div style={{display:'flex',gap:12,flexWrap:'wrap',alignItems:'center',marginBottom:10}}>
+   {suggest&&<button type="button" disabled={!prompt.trim()} onClick={()=>suggest(matchDraft(prompt))}>Find tools for this draft</button>}
+   <label><input type="checkbox" checked={saveDraft} onChange={e=>draftChoice(e.target.checked)}/> Save my draft in this browser</label>
+   <small>Find tools matches text locally. Run sends your request to Gateway. Turning draft saving off removes this saved draft.</small>
+   {draftError&&<span role="alert">{draftError}</span>}
+  </div>
   {depth==='STANDARD'?
    <div className='o7-native-surface o7-command-simple'>
     <section className='o7-command-compose'>

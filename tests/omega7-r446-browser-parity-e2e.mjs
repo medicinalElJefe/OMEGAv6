@@ -1,3 +1,4 @@
+import {proveToolAdvice} from './gateway-tools-browser.mjs';
 import {chromium} from 'playwright';
 import fs from 'node:fs';
 
@@ -75,6 +76,7 @@ async function proveViewport(browser,label,viewport){
  });
  if(!geometry||!['auto','scroll'].includes(geometry.mainOverflowY))throw new Error(`${label}: OMEGA7 main is not the page scroll owner: ${JSON.stringify(geometry)}`);
  if(Math.abs(geometry.appHeight-geometry.viewport)>2)throw new Error(`${label}: shell escaped viewport: ${JSON.stringify(geometry)}`);
+ await proveToolAdvice(page,label);
  if(errors.length)throw new Error(`${label}: unhandled page errors: ${errors.join(' | ').slice(0,2400)}`);
  await context.close();
 }
