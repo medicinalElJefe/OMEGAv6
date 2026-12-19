@@ -100,8 +100,13 @@ export default function OperationalWorkspaceBridge(){
  const displayed=catalogue.filter(r=>(r.id+' '+r.name+' '+r.category+' '+r.binding).toLowerCase().includes(search.toLowerCase())).sort((a,b)=>Number(b.form)-Number(a.form)||Number(a.policy_hold)-Number(b.policy_hold)||a.id-b.id);
  return <section aria-label='Recoverable operational workspace' style={{border:'1px solid #527286',borderRadius:10,padding:14,margin:'14px 0',minWidth:0,overflowWrap:'anywhere'}}>
   <h3>Recoverable operational workspace</h3><p>One local executor for OMEGA6, OMEGA7 and native operation. Local receipts do not admit CanonState, R141 host proof or GPU execution.</p>
-  <label>Local bridge session token <input type='password' autoComplete='off' value={token} disabled={busy} onChange={e=>{setToken(e.target.value);clear()}} /></label>
-  <button type='button' disabled={busy||!token} onClick={audit}>Audit workspace</button> <button type='button' disabled={busy} onClick={()=>{setToken('');clear();setMessage('Session cleared.')}}>Disconnect</button>
+  {!status&&<p id="gateway-link-help" style={{color:'inherit',lineHeight:1.5}}>
+    {token.trim()?'Choose Audit workspace to check the local connection. Changing the token clears this session.':
+    'On the computer running the local bridge, enter its session token here to enable Audit workspace. On a phone or another device, use Portable owner computation below to prepare a request.'}
+    {' '}This page connects to this device only. Keep tokens out of chat.
+  </p>}
+  <label>Local bridge session token <input type='password' autoComplete='off' aria-describedby={status?undefined:'gateway-link-help'} value={token} disabled={busy} onChange={e=>{setToken(e.target.value.trim());clear();setMessage('Local workspace not connected.')}} /></label>
+  <button type='button' disabled={busy||!token.trim()} onClick={audit}>Audit workspace</button> <button type='button' disabled={busy} onClick={()=>{setToken('');clear();setMessage('Session cleared.')}}>Disconnect</button>
   {status&&<><p>Event {status.pointer.checkpoint.count} · {status.cells.toLocaleString()} materialized cells · {status.queue.jobs} persisted jobs · {status.evidence.live}/{status.evidence.nodes} live evidence records</p><p>Signal / scar sample / prune sample: {status.channels.join(' / ')}</p><details><summary>Checkpoint and workspace identity</summary><code>{status.pointer.checkpoint.head}</code><br/><code>{status.pointer.workspace}</code></details>
   <label>Cell addresses (comma separated; max 8)<input value={addresses} disabled={busy} onChange={e=>setAddresses(e.target.value)} /></label><button type='button' disabled={!writable||!status.operatorReady} onClick={run}>Run certified forward / inverse batch</button><small> {status.executionEnabled?'Local execution enabled by launcher.':'Read-only session. Enable execution locally to run.'}</small>
   <hr/><h4>Relational operations</h4><p>Compose the established field, nonlinear, inverse, sensitivity, exact solver and adaptive portfolio operators in one recoverable mission. Requires the updated local service.</p>
