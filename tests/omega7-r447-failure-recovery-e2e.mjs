@@ -22,11 +22,15 @@ async function dynamicImportFailure(browser){
  await page.locator('.o7-app').waitFor({state:'visible',timeout:30000});
  let injected=false;
  await page.route('**/assets/*.js',async r=>{
-  if(!injected&&r.request().resourceType()==='script'){injected=true;await r.abort('failed');return}
+  // Route-independent imports may still be loading. Fail the requested workspace itself.
+  const path=new URL(r.request().url()).pathname;
+  if(!injected&&path.includes('/WorkCreateWorkspaceR443-')&&r.request().resourceType()==='script'){
+   injected=true;await r.abort('failed');return;
+  }
   await r.continue();
  });
  await openExact(page,'Workspace');
- const failure=page.locator('[data-omega7-failure]');
+ const failure=page.locator('.o7-native-host [data-omega7-failure]');
  await failure.waitFor({state:'visible',timeout:15000});
  const text=await failure.innerText();
  if(!text.includes('Your OMEGA state was not discarded.'))throw new Error('R447 capability boundary did not preserve user-state message');
