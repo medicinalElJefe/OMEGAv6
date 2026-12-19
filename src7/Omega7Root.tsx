@@ -1,3 +1,4 @@
+import {AdviceContext} from './adviceContext';
 import {Fragment,lazy,Suspense,useEffect,useMemo,useRef,useState,startTransition} from 'react';
 import {House,BriefcaseBusiness,Orbit,Palette,Code2,ShieldCheck} from 'lucide-react';
 import {OMEGA7_CAPABILITIES,OMEGA7_DOMAINS,omega7CapabilitiesForDomain,searchOmega7Capabilities,type Omega7Domain} from './capabilityRegistry';
@@ -20,6 +21,7 @@ import './omega7.css';
 import {WorkflowSurfaceR538} from './WorkflowSurfaceR538';
 import {OmegaUserJourneyR536} from './userJourneyR536';
 
+const ToolAdvice=lazy(()=>import('./ToolAdvice'));
 const ObjectiveWorkspace=lazy(()=>import('./ObjectiveWorkspace'));
 const CapabilitySurfaceR478=lazy(()=>import('../src/CapabilitySurfaceR478'));
 const OmegaHomeR71=lazy(()=>import('../src/OmegaHomeR71'));
@@ -40,6 +42,15 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
  const inputRef=useRef<HTMLInputElement|null>(null);
  const returnDomainRef=useRef<Omega7Domain|null>(null);
  const [development,setDevelopment]=useState<R468Snapshot|null>(null);
+ const activePanel=useRef<HTMLElement>(null);
+ const adviceAnchor=useRef<HTMLButtonElement>(null);
+ useEffect(()=>{
+  if(state.selectedRoute&&activePanel.current){
+   activePanel.current.scrollIntoView({block:'start'});
+  }
+ },[state.selectedRoute]);
+ const [adviceOpen,setAdviceOpen]=useState(false);
+ const [matches,setMatches]=useState<string[]|null>(null);
  const [recoveredOpen,setRecoveredOpen]=useState(false);
  const [libraryOpen,setLibraryOpen]=useState(false);
  const isLocalWorkstation=typeof window!=='undefined'&&window.location.origin==='http://127.0.0.1:4177';
@@ -201,23 +212,39 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
   </aside>
 
   <main className='o7-main' data-native-route={state.selectedRoute&&isOmega7NativeRoute(state.selectedRoute)?state.selectedRoute:''}>
+  <nav aria-label="Gateway workspaces" style={{display:'flex',flexWrap:'wrap',gap:6,alignItems:'center',padding:'6px 0'}}>
+   {(['Command Center','Create','SAI Lab','Hybrid Link','Atlas','Evidence & Proof','Development']).map(route=>{
+    const item=OMEGA7_CAPABILITIES.find(c=>c.legacyRoute===route);
+    if(!item)return null;
+    return <button key={route} type="button" aria-pressed={state.selectedRoute===route} onClick={()=>open(route)}
+     style={{padding:'9px 12px',minHeight:42,border:'1px solid #44626d',borderRadius:9,background:state.selectedRoute===route?'#97ebdd':'#11212d',color:state.selectedRoute===route?'#081516':'#f5fcff'}}>{route==='Command Center'?'Ask Gateway':route}</button>
+   })}
+   <button type="button" onClick={()=>setLibraryOpen(true)} style={{minHeight:42,padding:'8px 12px',borderRadius:9}}>Browse all tools</button>
+   <button ref={adviceAnchor} type="button" aria-expanded={adviceOpen} style={{minHeight:42,borderRadius:9,padding:'8px 12px'}} onClick={()=>{setMatches(null);setAdviceOpen(v=>!v)}}>Suggest tools</button>
+  </nav>
+  {adviceOpen&&<Omega7Boundary label="Suggested tools"><Suspense fallback={<p role="status">Loading tools…</p>}><ToolAdvice route={state.selectedRoute??null} matches={matches} reset={()=>setMatches(null)} open={open} close={()=>{setAdviceOpen(false);setMatches(null);adviceAnchor.current?.focus()}}/></Suspense></Omega7Boundary>}
   <section aria-label='All menu destinations' className='o7-route-directory-host' style={{margin:'8px 0',border:'1px solid rgba(180,205,240,.22)',borderRadius:10}}> 
    <div className='o7-route-directory o7-route-directory-r913' aria-label='All tools in selected menu' style={{overflowY:'auto',maxHeight:'min(46vh,480px)',padding:'8px 10px',borderTop:'1px solid rgba(180,205,240,.22)'}}>
-    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,padding:'4px 8px'}}><strong style={{fontSize:12}}>All {DOMAIN_LABEL[state.domain]} tools</strong><small>{domainCaps.length}</small></div>
+    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,padding:'4px 8px'}}><strong style={{fontSize:12}}>All {DOMAIN_LABEL[state.domain]} tools</strong><small>Open any panel. Held means execution needs evidence or a connection.</small><small>{domainCaps.length}</small></div>
     {domainCaps.map(cap=><button key={cap.id} type='button' data-r912-menu-route={cap.legacyRoute} aria-current={state.selectedRoute===cap.legacyRoute?'page':undefined} onClick={()=>open(cap.legacyRoute)} style={{display:'flex',width:'100%',textAlign:'left',alignItems:'center',justifyContent:'space-between',gap:8,padding:'7px 9px',borderRadius:7,border:'none',background:state.selectedRoute===cap.legacyRoute?'rgba(80,180,190,.24)':'transparent',color:'inherit',cursor:'pointer'}}><span style={{fontSize:12,overflowWrap:'anywhere'}}>{cap.label}</span><small title={cap.availability==='READY'?'Source/runtime classified ready':'Capability requires additional proof'} style={{opacity:.72,fontSize:10}}>{cap.availability==='READY'?'Open':cap.availability==='HELD'?'Held':'Limited'}</small></button>)}
    </div>
   </section>
    <div className='o7-r1020-context' data-r1020-workbench='UNIFIED_CONTEXT' aria-label='Workspace controls'><WorkflowSurfaceR538 onNavigate={open}/><OmegaUserJourneyR536 route={state.selectedRoute} onOpen={open}/></div>
    <ExperienceContextR1102 route={state.selectedRoute} onOpen={open}/>
    {state.selectedRoute&&isOmega7NativeRoute(state.selectedRoute)?
-    <section className='o7-native-host' data-native-host-route={state.selectedRoute}>
+    <section className='o7-native-host' data-native-host-route={state.selectedRoute} ref={activePanel}>
      <div className='o7-native-toolbar'><button onClick={backToDomain}>← {DOMAIN_LABEL[state.domain]}</button><span>{OMEGA7_CAPABILITIES.find(cap=>cap.legacyRoute===state.selectedRoute)?.label||state.selectedRoute}</span><a data-r778-native-link href={nativeWorkspaceHrefR778(state.selectedRoute,OMEGA7_NATIVE_ROUTES)} aria-label={'Direct link to '+state.selectedRoute+' workspace'} title='Bookmark or copy this link to reopen this exact instrument'>Direct instrument link</a>{related&&related.capabilities.length>0&&<label className='o7-related-instruments'><span>{related.label}</span><select aria-label='Switch to related instrument' value='' onChange={e=>{if(e.target.value)open(e.target.value)}}><option value=''>Related instruments…</option>{related.capabilities.map(c=><option key={c.id} value={c.legacyRoute}>{c.label} · {capabilityAccessLabelR1102(c)}</option>)}</select></label>}</div>
+     <button type="button" style={{minHeight:40,padding:'8px 12px',marginBottom:8}} onClick={()=>{
+      if(!adviceOpen){setAdviceOpen(true);return}
+      const target=document.getElementById('gateway-tool-advice');
+      target?.focus();target?.scrollIntoView({block:'start'});
+     }}>Rate this panel or find another</button>
      {activeRecovered&&activeRecovered.route===state.selectedRoute&&<aside className='o7-executor-capsule' data-r512-executor={activeRecovered.recoveredId} data-state={activeRecovered.state.toLowerCase()}>
       <div><span>Resolved historical software</span><b>{activeRecovered.recoveredName}</b><small>{activeRecovered.operation} → {activeRecovered.route}</small></div>
       <dl><div><dt>Executor</dt><dd>{activeRecovered.capabilityId}</dd></div><div><dt>Domain</dt><dd>{activeRecovered.executionDomain}</dd></div><div><dt>State</dt><dd>{activeRecovered.state.replaceAll('_',' ')}</dd></div><div><dt>Action</dt><dd>{(activeRecovered.launchKind||'EXECUTE').replaceAll('_',' ')}</dd></div><div><dt>Source</dt><dd>{(activeRecovered.sourceKind||'CAPABILITY_LINEAGE').replaceAll('_',' ')}</dd></div><div><dt>Proof</dt><dd>{activeRecovered.receiptAuthority} / {activeRecovered.admissionAuthority}</dd></div></dl>
       <button onClick={clearRecoveredExecution}>Clear focus</button>
      </aside>}
-     <Omega7NativeSurface route={state.selectedRoute} onNavigate={open} onLaunchRecoveredSystem={launchRecoveredSystem} depth={state.depth} softwareLaunch={activeRecovered}/>
+     <AdviceContext.Provider value={routes=>{setMatches(routes);setAdviceOpen(true)}}><Omega7NativeSurface route={state.selectedRoute} onNavigate={open} onLaunchRecoveredSystem={launchRecoveredSystem} depth={state.depth} softwareLaunch={activeRecovered}/></AdviceContext.Provider>
     </section>:
     <>
      {state.domain!=='HOME'&&<section className='o7-intro o7-intro-r512 o7-intro-r519'>
