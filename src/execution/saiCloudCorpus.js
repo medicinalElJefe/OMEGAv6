@@ -15,7 +15,7 @@ function validateRow(row,address){
  return row;
 }
 async function shaBytes(bytes){const d=await crypto.subtle.digest('SHA-256',bytes);return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('')}
-async function readAsset(assets,file,max){
+async function readAsset(assets,file,max,decode=true){
  if(!assets?.fetch||!(/^(manifest|region-\d{3})\.json$/).test(file))throw Error('SAI_SOURCE_ASSETS_UNAVAILABLE');
  const r=await assets.fetch(new Request(ROOT+file,{method:'GET',redirect:'error'}));
  if(!r.ok||!r.body)throw Error('SAI_SOURCE_ASSET_UNAVAILABLE');
@@ -23,7 +23,7 @@ async function readAsset(assets,file,max){
  const reader=r.body.getReader(),chunks=[];let length=0;
  try{for(;;){const part=await reader.read();if(part.done)break;length+=part.value.byteLength;if(length>max){await reader.cancel();throw Error('SAI_SOURCE_ASSET_TOO_LARGE')}chunks.push(part.value)}}finally{reader.releaseLock()}
  const bytes=new Uint8Array(length);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length}
- const value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));return{value,bytes:length,sha256:await shaBytes(bytes)};
+ const sha256=await shaBytes(bytes);return{value:decode?JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)):null,data:decode?null:bytes,bytes:length,sha256};
 }
 export async function sourceReader(assets){
  const loaded=await readAsset(assets,'manifest.json',262144),m=loaded.value;
@@ -31,9 +31,17 @@ export async function sourceReader(assets){
  const cached=new Map();
  const region=async i=>{
   if(!Number.isInteger(i)||i<0||i>=144)throw Error('SAI_SOURCE_REGION_INVALID');
-  if(!cached.has(i)){const expected=m.regions[i];const pending=reuseVerifiedRegionR1188(assets,loaded.sha256,i,expected.sha256,async()=>{const part=await readAsset(assets,expected.file,524288),v=part.value;
-   if(part.sha256!==expected.sha256||part.bytes!==expected.bytes||v?.schema!=='OMEGA_SAI_PROJECTED_REGION_V1'||v.region!==i||!Array.isArray(v.rows)||v.rows.length!==144)throw Error('SAI_SOURCE_REGION_DIGEST_MISMATCH');
-   v.rows.forEach((row,j)=>{validateRow(row,i*144+j);if(m.modeFusionSchema==='OMEGA_RELEASE_MODE_FUSION_R1075')validateFusionR1075(row.modeFusion,i*144+j)});return v.rows;});cached.set(i,pending);
+  if(!cached.has(i)){const expected=m.regions[i];const pending=(async()=>{
+   // Fresh bytes and digest are mandatory for every independent sourceReader,
+   // even when the manifest or prior parsed region is unchanged.
+   const part=await readAsset(assets,expected.file,524288,false);
+   if(part.sha256!==expected.sha256||part.bytes!==expected.bytes)throw Error('SAI_SOURCE_REGION_DIGEST_MISMATCH');
+   return reuseVerifiedRegionR1188(assets,loaded.sha256,i,part.sha256,async()=>{
+     const v=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(part.data));
+     if(v?.schema!=='OMEGA_SAI_PROJECTED_REGION_V1'||v.region!==i||!Array.isArray(v.rows)||v.rows.length!==144)throw Error('SAI_SOURCE_REGION_DIGEST_MISMATCH');
+     v.rows.forEach((row,j)=>{validateRow(row,i*144+j);if(m.modeFusionSchema==='OMEGA_RELEASE_MODE_FUSION_R1075')validateFusionR1075(row.modeFusion,i*144+j)});return v.rows;
+   });
+  })();cached.set(i,pending);
    pending.catch(()=>{if(cached.get(i)===pending)cached.delete(i)});
   }
   return cached.get(i);

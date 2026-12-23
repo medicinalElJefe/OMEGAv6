@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {reuseVerifiedRegionR1188,SAI_VERIFIED_REGION_CACHE_LIMIT_R1188} from '../src/saiVerifiedRegionCacheR1188.mjs';
+import {reuseVerifiedRegionR1188,SAI_VERIFIED_REGION_CACHE_LIMIT_R1188,verifiedRegionCacheStatsR1188} from '../src/saiVerifiedRegionCacheR1188.mjs';
 import {compactMode188EvidenceScopeR1188,validateMode188EvidenceScopeR1188} from '../src/mode188EvidenceScopeR1188.mjs';
 const a={},b={},M='a'.repeat(64),N='b'.repeat(64),D='c'.repeat(64);
 const rows=n=>Array.from({length:144},(_,i)=>({i,source:n,nested:{flag:true}}));
@@ -26,7 +26,7 @@ assert.equal(Object.hasOwn(compact,'normalized'),false);assert.equal(compact.ful
 assert.throws(()=>validateMode188EvidenceScopeR1188({...compact,physicalProof:true}),/INVALID/);
 assert.throws(()=>validateMode188EvidenceScopeR1188({...missing,maxResidual:0}),/INVALID/);
 assert.throws(()=>validateMode188EvidenceScopeR1188({...compact,raw:[1]}),/INVALID/);
-console.log(JSON.stringify({sameIdentityRequests:102,verifiedLoads:1,avoidedRepeatedLoads:101,changedManifestMiss:true,changedDigestMiss:true,bindingIsolation:true,failedLoadRetried:true,mutationIsolation:true,eviction:true,evidenceBoundary:true,scope:'mocked loader contract, not deployed timing'}));
+console.log(JSON.stringify({sameIdentityRequests:102,verifiedLoads:1,avoidedRepeatedValidations:101,changedManifestMiss:true,changedDigestMiss:true,bindingIsolation:true,failedLoadRetried:true,mutationIsolation:true,eviction:true,evidenceBoundary:true,scope:'mocked loader contract, not deployed timing'}));
 
 // Exercise the actual SAI sourceReader, context compiler and replay path,
 // not only the shared-cache helper. Fixture assets are source-shaped only.
@@ -43,16 +43,18 @@ const manifest={schema:'OMEGA_SAI_PROJECTED_SOURCE_V1',stateCount:20736,regionCo
 let manifestReads=0,regionReads=0,regionBody=body;
 const asset={async fetch(req){const name=new URL(req.url).pathname.split('/').at(-1);if(name==='manifest.json'){manifestReads++;return new Response(JSON.stringify(manifest))}if(name==='region-000.json'){regionReads++;return new Response(regionBody)}return new Response('',{status:404})}};
 const first=await sourceReader(asset),second=await sourceReader(asset);const firstRow=await first.row(0),secondRow=await second.row(0);assert.deepEqual(firstRow,secondRow);
-firstRow.metrics.continuity=999;assert.equal(secondRow.metrics.continuity,.5);assert.equal(regionReads,1);
+firstRow.metrics.continuity=999;assert.equal(secondRow.metrics.continuity,.5);assert.equal(regionReads,2);
 const context=await sourceModeContextR1075(second,0);assert.equal(context.mode188GeometryEvidence.status,'NOT_PROVIDED');const output=modeContextReturnR1075(context,0);assert.deepEqual(replayModeContextR1075(output,0),output);
 const next=await sourceModeContextR1075(second,1);assert.equal(next.mode188GeometryEvidence.status,'CONSISTENT_WITHIN_DECLARED_MODEL');assert.equal(next.mode188GeometryEvidence.fullCanonProof,false);
 assert.throws(()=>modeContextReturnR1075({...next,mode188GeometryEvidence:{...next.mode188GeometryEvidence,physicalProof:true}},1),/INVALID/);
 const packet=await compileSaiCloudSource(asset,{kind:'SYNTHESIS',address:0,query:'Compare lens and workbook authority'});assert.equal(packet.center.mode188GeometryEvidence.status,'NOT_PROVIDED');assert(packet.prompt.includes('Mode 188 workbook gate is not geometry reconciliation'));assert.equal(await validateSaiCloudPacket(packet),true);
 for(let i=0;i<100;i++){const reader=await sourceReader(asset);assert.equal((await reader.row(i%144)).address,i%144)}
-assert.equal(regionReads,1);assert.equal(manifestReads,103);
+assert.equal(regionReads,103);assert.equal(manifestReads,103);assert.deepEqual(verifiedRegionCacheStatsR1188(asset),{validatedLoads:1,reuseHits:102,entries:1});
+// A change in bytes with the SAME manifest must fail, even after warm cache.
+regionBody=body+' ';await assert.rejects(compileSaiCloudSource(asset,{kind:'SYNTHESIS',address:0,query:'Inspect stale source'}),/DIGEST_MISMATCH/);regionBody=body;
 manifest.boundary='NEW_RELEASE_FIXTURE';
-const nextRelease=await sourceReader(asset);await nextRelease.row(0);assert.equal(regionReads,2);
+const nextRelease=await sourceReader(asset);await nextRelease.row(0);assert.equal(regionReads,105);
 manifest.boundary='CORRUPTED_RELEASE_FIXTURE';regionBody=body.replace('\"continuity\":0.5','\"continuity\":0.6');
 const corrupt=await sourceReader(asset);await assert.rejects(corrupt.row(0),/DIGEST_MISMATCH/);
-regionBody=body;await corrupt.row(0);assert.equal(regionReads,4);
-console.log(JSON.stringify({actualSourceReader:true,repeatedReaderRequests:103,unchangedReleaseRegionLoads:1,actualModeContext:true,actualSaiPromptValidation:true,releaseChangeMiss:true,corruptRegionRejectedAndRetried:true,manifestReads,regionReads,privateRawObservationsExported:false}));
+regionBody=body;await corrupt.row(0);assert.equal(regionReads,107);
+console.log(JSON.stringify({actualSourceReader:true,repeatedReaderRequests:103,freshRegionReads:103,unchangedReleaseParsedValidations:1,sameManifestTamperRejected:true,actualModeContext:true,actualSaiPromptValidation:true,releaseChangeMiss:true,corruptRegionRejectedAndRetried:true,manifestReads,regionReads,privateRawObservationsExported:false}));
