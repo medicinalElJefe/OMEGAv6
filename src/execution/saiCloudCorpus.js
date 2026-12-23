@@ -1,4 +1,6 @@
 import {validateFusionR1075} from '../sourceModeMissionR1075.mjs';
+import {validateMode188EvidenceScopeR1188} from '../mode188EvidenceScopeR1188.mjs';
+import {reuseVerifiedRegionR1188} from '../saiVerifiedRegionCacheR1188.mjs';
 import {inspectionSHA,stableInspectionJSON} from './saiHostInspectionR209.js';
 import {validateDatasetR995,verifyUserTrainingR995,evaluateUserTrainingR995,projectedRegionR998,verifyRegionalModelR998} from '../saiRelationalLearningR992.mjs';
 const HEX=/^[a-f0-9]{64}$/;
@@ -9,6 +11,7 @@ const metricsKeys=['continuity','plasticity','contradiction','burden','scar','ev
 const finite=x=>typeof x==='number'&&Number.isFinite(x);
 function validateRow(row,address){
  if(!row||row.address!==address||row.stateId!==address+1||!Array.isArray(row.coordinates)||row.coordinates.length!==4||row.coordinates.some(x=>!Number.isInteger(x)||x<0||x>11)||row.coordinates.reduce((a,b)=>a*12+b,0)!==address||!row.metrics||!metricsKeys.every(k=>finite(row.metrics[k]))||!['STAY','TURN','ESCALATE'].includes(row.metrics.decision)||typeof row.metrics.mode188!=='string'||!row.autoPing||!['dataNext','previous','hourglassMirror','mode188Plus'].every(k=>validAddress(row.autoPing[k]))||!finite(row.motion)||!Array.isArray(row.modes)||row.modes.length!==20||new Set(row.modes.map(x=>x[0])).size!==20||row.modes.some(x=>!Array.isArray(x)||x.length!==4||!/^M0(?:0[1-9]|1[0-9]|20)$/.test(x[0])||!['EXECUTED_EXACT','SOURCE_PACKET','DERIVED_RUNTIME','GATED_MISSING_INPUTS'].includes(x[1])||!(x[2]===null||finite(x[2])||typeof x[2]==='string')||!Array.isArray(x[3])||x[3].some(v=>typeof v!=='string')))throw Error('SAI_SOURCE_ROW_INVALID');
+ if(row.mode188GeometryEvidence!==undefined)validateMode188EvidenceScopeR1188(row.mode188GeometryEvidence);
  return row;
 }
 async function shaBytes(bytes){const d=await crypto.subtle.digest('SHA-256',bytes);return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('')}
@@ -28,9 +31,9 @@ export async function sourceReader(assets){
  const cached=new Map();
  const region=async i=>{
   if(!Number.isInteger(i)||i<0||i>=144)throw Error('SAI_SOURCE_REGION_INVALID');
-  if(!cached.has(i)){const pending=(async()=>{const expected=m.regions[i],part=await readAsset(assets,expected.file,524288),v=part.value;
+  if(!cached.has(i)){const expected=m.regions[i];const pending=reuseVerifiedRegionR1188(assets,loaded.sha256,i,expected.sha256,async()=>{const part=await readAsset(assets,expected.file,524288),v=part.value;
    if(part.sha256!==expected.sha256||part.bytes!==expected.bytes||v?.schema!=='OMEGA_SAI_PROJECTED_REGION_V1'||v.region!==i||!Array.isArray(v.rows)||v.rows.length!==144)throw Error('SAI_SOURCE_REGION_DIGEST_MISMATCH');
-   v.rows.forEach((row,j)=>{validateRow(row,i*144+j);if(m.modeFusionSchema==='OMEGA_RELEASE_MODE_FUSION_R1075')validateFusionR1075(row.modeFusion,i*144+j)});return v.rows;})();cached.set(i,pending);
+   v.rows.forEach((row,j)=>{validateRow(row,i*144+j);if(m.modeFusionSchema==='OMEGA_RELEASE_MODE_FUSION_R1075')validateFusionR1075(row.modeFusion,i*144+j)});return v.rows;});cached.set(i,pending);
    pending.catch(()=>{if(cached.get(i)===pending)cached.delete(i)});
   }
   return cached.get(i);
@@ -62,7 +65,7 @@ export async function compileSaiCloudSource(assets,request){
 function sourcePromptR997(packet,packetSha256){
  const query=packet.query;
  // Stable object order also survives serialization by the durable runtime.
- return stableInspectionJSON({task:query,sourcePacket:{...packet,packetSha256},limitations:['Numeric channels are retained fitted source projections; formula evaluation is exact only over those inputs. Original donor documents are not retrieved.','Preserve evidence boundaries, disagreements and missing inputs. Model output cannot authorize native or canonical changes.']});
+ return stableInspectionJSON({task:query,sourcePacket:{...packet,packetSha256},limitations:['Numeric channels are retained fitted source projections; formula evaluation is exact only over those inputs. Original donor documents are not retrieved.','Preserve evidence boundaries, disagreements and missing inputs. Model output cannot authorize native or canonical changes.','Mode 188 workbook gate is not geometry reconciliation. A missing or NOT_PROVIDED geometry scope is unknown; a consistent scope is only a declared model result, never full Canon or physical proof.']});
 }
 export async function validateSaiCloudPacket(packet){
  try{
