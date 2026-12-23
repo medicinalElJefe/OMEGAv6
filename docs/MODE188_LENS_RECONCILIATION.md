@@ -18,3 +18,6 @@ The isolated Node 24 test uses synthetic analytic frame transformations across 1
 
 ## Next acceptance
 Bind authenticated original shapes, source frames, shell/sequence records and their evidence into the validated ingress. Extend to time-dependent and non-invertible projections, higher-resolution shell inclusion, and source-pinned multi-lens reconstruction only with distinct original authority. Run exact head full TypeScript/build/regression and browser/Windows acceptance before promotion. Do not redeploy or replace the local installation solely on this isolated test.
+
+## Workspace integration
+The existing Modes + Applied Calculus panel now includes an expandable Mode 188 lens-context inspector tied to the selected Atlas address. It shows the historical gate separately, supports local bounded observation JSON with an explicit schema/address, displays recovered canonical centers, signed motion and shell ancestry, and holds missing evidence. A controllable circle/oval illustration exercises the same mathematical reconciliation as an explicitly labeled synthetic control; it never feeds the source packet or its decision. Preserve the historical category labels for inherited navigation and specify their visual-only authority in the descriptor, not as a claim of proof.

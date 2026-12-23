@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {reconcileMode188Lenses,type LensObservation,type Mat2,type Vec2} from '../src/mode188LensReconciliation.ts';
+import {reconcileMode188Lenses,readMode188LensPackage,type LensObservation,type Mat2,type Vec2} from '../src/mode188LensReconciliation.ts';
 import {computeLensScore} from '../src/lensCalculus.ts';
 import {evaluateMode188DriveRuntimeR311} from '../src/mode188DriveRuntimeR311.ts';
 import {unifiedFromRecord,blendUnified} from '../src/unifiedCalculus.ts';
@@ -18,6 +18,8 @@ assert.equal(reconcileMode188Lenses([a,{...b,frame:{...b.frame,matrix:[1,0,0,0]}
 assert.equal(reconcileMode188Lenses([a,{...b,frame:{...b.frame,stationary:false}}]).motionStatus,'UNRESOLVED');
 assert.equal(reconcileMode188Lenses([a,a]).status,'UNRESOLVED');
 assert.equal(reconcileMode188Lenses().status,'NOT_PROVIDED');
+assert.equal(reconcileMode188Lenses(readMode188LensPackage({schema:'GATEWAY_MODE188_LENS_OBSERVATIONS_V1',address:0,observations:[a,b]},0)).status,'CONSISTENT_WITHIN_DECLARED_MODEL');
+assert.throws(()=>readMode188LensPackage({schema:'GATEWAY_MODE188_LENS_OBSERVATIONS_V1',address:1,observations:[a,b]},0));
 const input={C:1,Phi:1,q:0,Lambda:0,scar:0,evidence:1,rsc:0,geometry:1,motion:1,symmetry:1,forecast:1,route:0,gate:1,drive:1,velocity:1,acceleration:1};
 assert.equal(computeLensScore('WATER',input),0);
 assert.equal(computeLensScore('PROOF',{...input,rsc:1,gate:0}),0);

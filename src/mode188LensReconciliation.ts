@@ -93,3 +93,12 @@ export function reconcileMode188Lenses(observations?:unknown,tolerance=1e-8):Len
  if(motionStatus==='UNRESOLVED')return result('UNRESOLVED','Geometry reconciles; signed motion lacks compatible stationary frames.',residual,motionStatus);
  return result('CONSISTENT_WITHIN_DECLARED_MODEL','Declared conic geometry agrees after frame reconciliation; shell contexts and signed motion are retained.',Math.max(residual,motionResidual),motionStatus);
 }
+
+/** Read-only workspace import. The selected address is contextual; it does not
+ * make imported observations historically authenticated or change Canon state. */
+export function readMode188LensPackage(input:unknown,address:number):unknown[]{
+ if(!Number.isSafeInteger(address)||address<0||address>=20736||!input||typeof input!=='object')throw new Error('Invalid selected Atlas address or input.');
+ const x=input as {schema?:unknown;address?:unknown;observations?:unknown};
+ if(x.schema!=='GATEWAY_MODE188_LENS_OBSERVATIONS_V1'||x.address!==address||!Array.isArray(x.observations)||x.observations.length<2||x.observations.length>256)throw new Error('Require matching selected address, schema, and 2–256 lens observations.');
+ return x.observations;
+}
