@@ -16,6 +16,12 @@ for(const domain of OMEGA7_DOMAINS){
  assert.deepEqual(workGroupsR1102(caps).flatMap(g=>g.capabilities.map(c=>c.legacyRoute)).sort(),caps.map(c=>c.legacyRoute).sort());
 }
 assert.equal(relatedInstrumentsR1102('UNREGISTERED'),null);
+const research=OMEGA7_CAPABILITIES.find(c=>c.legacyRoute==='Visual Instrument')!,creation=OMEGA7_CAPABILITIES.find(c=>c.legacyRoute==='Create')!;
+assert.equal(research.domain,'EXPLORE');assert.equal(research.label,'Visual Traversal');assert.equal(research.sourceBoundary,'SOURCE_PACKET');
+assert.equal(creation.domain,'CREATE');assert.equal(creation.label,'Creation Studio');
+assert.equal(groups.find(g=>g.capabilities.includes(research))?.id,'investigate');assert.equal(groups.find(g=>g.capabilities.includes(creation))?.id,'create');
+assert(!relatedInstrumentsR1102('Visual Instrument')!.capabilities.includes(creation));
+assert(!relatedInstrumentsR1102('Create')!.capabilities.includes(research));
 console.log('R1102: all 44 original routes, exact source objects and domain membership conserved across purpose groups');
 
 const {contextForRouteR1102,contextAddressR1102,experienceRoutesR1102,EXPERIENCE_CONTEXTS_R1102}=await import('../src7/experienceContextR1102');

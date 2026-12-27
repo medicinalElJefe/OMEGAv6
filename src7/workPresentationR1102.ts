@@ -14,13 +14,14 @@ export const WORK_FLOWS_R1102=[
   {
     "id": "investigate",
     "label": "Investigate & compare",
-    "description": "Study matter, Earth, motion, forecasts and model relationships.",
+    "description": "Study matter, Earth, motion, forecasts and source visual traversal relationships.",
     "routes": [
       "Earth Now",
       "Matter Traversal",
       "Immersive Traversal",
       "Extreme Traversal",
       "Traversal",
+      "Visual Instrument",
       "Relativity",
       "Forecast",
       "Reality Lab",
@@ -43,9 +44,8 @@ export const WORK_FLOWS_R1102=[
   {
     "id": "create",
     "label": "Create & render",
-    "description": "Construct visual outputs, manage rendering and retain assets.",
+    "description": "Create source-bound artwork, manage rendering and retain assets.",
     "routes": [
-      "Visual Instrument",
       "Create",
       "Render Queue",
       "Assets"

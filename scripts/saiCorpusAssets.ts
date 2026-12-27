@@ -4,6 +4,7 @@ import {initCorpusPack,corpusState,validateCorpusPack} from '../src/corpusRuntim
 import {evaluateSourceBackedModes,sourceBackedModeSummary} from '../src/sourceBackedModeRuntimeR21';
 import {compileAllModesTruthFusionR151} from '../src/allModesTruthFusionR151';
 import {compactFusionR1075} from '../src/sourceModeMissionR1075.mjs';
+import {compactMode188EvidenceScopeR1188} from '../src/mode188EvidenceScopeR1188.mjs';
 
 const hash=(value:string)=>createHash('sha256').update(value,'utf8').digest('hex');
 export function saiCorpusAssets(){
@@ -24,7 +25,7 @@ export function saiCorpusAssets(){
      motion:r.math.normalizedMotionRelativity,
      modeFusion:compactFusionR1075(fusion),
      modes:summary.rows.map(x=>[x.id,x.state,x.value,x.missing]),
-     mode188:{sratio:summary.mode188Drive?.sratio??null,decision:summary.mode188Drive?.decision??null,packetGate:summary.mode188Drive?.packetGate??null}};
+     mode188:{sratio:summary.mode188Drive?.sratio??null,decision:summary.mode188Drive?.decision??null,packetGate:summary.mode188Drive?.packetGate??null},mode188GeometryEvidence:compactMode188EvidenceScopeR1188(summary.mode188Drive?.geometricReconciliation)};
     if(Object.values(row.metrics).some(x=>typeof x==='number'&&!Number.isFinite(x))||!Number.isFinite(row.motion))throw Error('Nonfinite projected source data at '+address);
     rows.push(row);
    }

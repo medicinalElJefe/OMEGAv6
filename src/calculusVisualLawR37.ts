@@ -51,11 +51,11 @@ export function calculusVisualLaw(record:any):CalculusVisualLaw{
  const routeStrength=cl(.18*u.C+.15*u.Phi+.13*u.evidence+.11*u.water.conductance+.09*u.motionRelativity+.08*(1-contradictionPressure)+.07*mi.coherence+.05*mi.host+.05*mi.traversal+.04*mi.relation+.03*mi.topology+.02*mi.flow);
  const phaseSpeed=.04+.31*u.motionRelativity+.18*u.water.speed+.12*u.carry.magnitude+.08*u.light.coherence+.06*mi.turbulence+.05*mi.mode188+.05*mi.traversal+.04*mi.flow+.03*mi.relation;
  const pulseRate=.40+2.25*cl(.25*u.Phi+.17*u.light.coherence+.15*u.motionRelativity+.13*u.water.conductance+.08*cl((mi.forecast+1)/2)+.06*mi.mode188+.06*mi.light+.05*mi.proof+.05*mi.governance);
- const shellCount=Math.round(6+12*cl(.20*u.C+.14*u.Phi+.13*u.shape.triangulation+.12*u.shape.toroid+.10*u.geometry+.08*mi.coherence+.06*mi.mode188+.06*mi.scale+.05*mi.topology+.03*mi.relation+.03*mi.proof));
+ const shellCount=Math.round(6+12*cl(.20*u.C+.14*u.Phi+.13*u.rsc+.12*u.shape.toroid+.10*u.geometry+.08*mi.coherence+.06*mi.mode188+.06*mi.scale+.05*mi.topology+.03*mi.relation+.03*mi.proof));
  const shellOpacity=.045+.24*cl(.28*u.C+.18*u.evidence+.15*u.light.coherence+.12*u.shape.symmetry+.08*mi.coherence+.06*mi.host+.06*mi.proof+.04*mi.light+.03*mi.governance);
  const shellEccentricity=cl(.15+.50*u.shape.anisotropy+.15*u.motionRelativity+.09*mi.turbulence+.06*mi.relation+.05*mi.scale);
  const shellPrecession=.025+.26*cl(.25*u.shape.toroid+.20*u.motionRelativity+.16*u.water.curvature+.12*u.carry.magnitude+.07*mi.mode188+.06*mi.scarCarry+.05*mi.relation+.05*mi.flow+.04*mi.topology);
- const density=Math.round(520+2480*cl(.18*u.C+.14*u.Phi+.13*u.evidence+.10*u.geometry+.09*u.shape.triangulation+.08*u.water.conductance+.07*mi.coherence+.05*mi.mode188+.05*mi.topology+.04*mi.scale+.04*mi.light+.03*mi.proof));
+ const density=Math.round(520+2480*cl(.18*u.C+.14*u.Phi+.13*u.evidence+.10*u.geometry+.09*u.rsc+.08*u.water.conductance+.07*mi.coherence+.05*mi.mode188+.05*mi.topology+.04*mi.scale+.04*mi.light+.03*mi.proof));
  const pointRadius=.45+2.35*cl(.24*u.evidence+.18*u.light.intensity+.14*u.C+.10*u.geometry+.08*u.shape.symmetry+.06*mi.coherence+.05*mi.host+.05*mi.proof+.05*mi.light+.05*mi.governance);
  const depthGain=.22+.78*cl(.19*u.Phi+.16*u.motionRelativity+.14*u.shape.toroid+.12*u.geometry+.09*u.water.conductance+.07*mi.turbulence+.07*mi.host+.06*mi.scale+.05*mi.traversal+.05*mi.relation);
  const perspectiveGain=.32+.68*cl(.22*u.geometry+.17*u.shape.outverse+.14*u.C+.10*u.light.coherence+.08*u.motionRelativity+.07*mi.coherence+.06*mi.host+.06*mi.relation+.05*mi.scale+.05*mi.topology);

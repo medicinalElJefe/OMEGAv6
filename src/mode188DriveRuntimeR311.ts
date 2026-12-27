@@ -1,4 +1,5 @@
 import {DRIVE_CANON_SOURCE} from './driveCanonSource';
+import {reconcileMode188Lenses} from './mode188LensReconciliation';
 
 const finite=(x:any)=>Number.isFinite(Number(x));
 const num=(x:any)=>finite(x)?Number(x):0;
@@ -33,7 +34,7 @@ export function missingMode188InputsR980(record:any):string[]{
  if(!Number.isInteger(d)||d<0||d>11)missing.push('D');
  return missing;
 }
-export function evaluateMode188DriveRuntimeR311(record:any){
+export function evaluateMode188DriveRuntimeR311(record:any,lensObservations?:unknown){
  const missing=missingMode188InputsR980(record);
  if(missing.length)throw new RangeError('Mode 188 required packet inputs invalid: '+missing.join(', '));
   const C=num(record?.metrics?.continuity),ledger=Math.max(0,num(record?.metrics?.burden)),q=Math.max(0,num(record?.metrics?.contradiction));
@@ -61,6 +62,8 @@ export function evaluateMode188DriveRuntimeR311(record:any){
     turnCorridor,
     escalationCorridor,
     decision,
+    // This is the historical workbook decision, not whole-form proof.
+    geometricReconciliation:reconcileMode188Lenses(lensObservations===undefined?record?.mode188LensObservations:lensObservations),
     packetGate,
     packetGateComparable:comparablePacketGate!==null,
     agreesWithComparablePacketGate:comparablePacketGate===null?null:comparablePacketGate===decision,

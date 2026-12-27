@@ -207,17 +207,17 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
 
   <aside className='o7-nav o7-nav-r512 o7-nav-r519' aria-label='A Gateway to Horizons 7 capability-first navigation' data-navigation-revision='R512' data-design-revision='R519' data-canonical-domain-count={OMEGA7_DOMAINS.length}>
    <div className='o7-r519-nav-identity' aria-hidden='true'><span><img src='/gateway-horizons-mark.svg' width={26} height={26} alt=''/></span><div><strong>A GATEWAY TO HORIZONS</strong><small>EXPLORE · CREATE · PROVE</small></div></div>
-   {R512_DOMAIN_MENU.map(menu=>{const Icon=R519_NAV_ICONS[menu.id];return <button key={menu.id} type='button' className={state.domain===menu.id?'active':''} onClick={()=>switchDomain(menu.id)} title={menu.purpose} aria-label={DOMAIN_LABEL[menu.id]}><span className='o7-r519-nav-icon'><Icon size={20} strokeWidth={1.55} aria-hidden='true'/></span><span className='o7-r519-nav-text'><strong>{menu.shortLabel}</strong><small>{menu.id==='HOME'?'Field overview':menu.id==='EXPLORE'?'Atlas · traversal · Earth':menu.id==='CREATE'?'Render · compose · visualize':menu.id==='SYSTEM'?'Proof · Canon · recovery':menu.id==='DEVELOP'?'Intelligence · build · repair':'Projects · memory · spaces'}</small></span><span className='o7-r519-nav-count'>{menu.id==='HOME'?OMEGA7_CAPABILITIES.length:menuSectionsR512(menu.id).ready.length}</span></button>})}
+   {R512_DOMAIN_MENU.map(menu=>{const Icon=R519_NAV_ICONS[menu.id];return <button key={menu.id} type='button' className={state.domain===menu.id?'active':''} onClick={()=>switchDomain(menu.id)} title={menu.purpose} aria-label={DOMAIN_LABEL[menu.id]}><span className='o7-r519-nav-icon'><Icon size={20} strokeWidth={1.55} aria-hidden='true'/></span><span className='o7-r519-nav-text'><strong>{menu.shortLabel}</strong><small>{menu.id==='HOME'?'Field overview':menu.id==='EXPLORE'?'Atlas · traversal · Earth':menu.id==='CREATE'?'Create · render · compose':menu.id==='SYSTEM'?'Proof · Canon · recovery':menu.id==='DEVELOP'?'Intelligence · build · repair':'Projects · memory · spaces'}</small></span><span className='o7-r519-nav-count'>{menu.id==='HOME'?OMEGA7_CAPABILITIES.length:menuSectionsR512(menu.id).ready.length}</span></button>})}
    <div className='o7-r519-nav-foot'><span>CANONICAL ACCESS</span><strong>{OMEGA7_CAPABILITIES.length} inherited routes</strong><small>Tools remain beneath their live source authority.</small></div>
   </aside>
 
   <main className='o7-main' data-native-route={state.selectedRoute&&isOmega7NativeRoute(state.selectedRoute)?state.selectedRoute:''}>
   <nav aria-label="Gateway workspaces" style={{display:'flex',flexWrap:'wrap',gap:6,alignItems:'center',padding:'6px 0'}}>
-   {(['Command Center','Create','SAI Lab','Hybrid Link','Atlas','Evidence & Proof','Development']).map(route=>{
+   {(['Command Center','Create','SAI Lab','Hybrid Link','Atlas','Visual Instrument','Evidence & Proof','Development']).map(route=>{
     const item=OMEGA7_CAPABILITIES.find(c=>c.legacyRoute===route);
     if(!item)return null;
     return <button key={route} type="button" aria-pressed={state.selectedRoute===route} onClick={()=>open(route)}
-     style={{padding:'9px 12px',minHeight:42,border:'1px solid #44626d',borderRadius:9,background:state.selectedRoute===route?'#97ebdd':'#11212d',color:state.selectedRoute===route?'#081516':'#f5fcff'}}>{route==='Command Center'?'Ask Gateway':route}</button>
+     style={{padding:'9px 12px',minHeight:42,border:'1px solid #44626d',borderRadius:9,background:state.selectedRoute===route?'#97ebdd':'#11212d',color:state.selectedRoute===route?'#081516':'#f5fcff'}}>{route==='Command Center'?'Ask Gateway':route==='Create'||route==='Visual Instrument'?item.label:route}</button>
    })}
    <button type="button" onClick={()=>setLibraryOpen(true)} style={{minHeight:42,padding:'8px 12px',borderRadius:9}}>Browse all tools</button>
    <button ref={adviceAnchor} type="button" aria-expanded={adviceOpen} style={{minHeight:42,borderRadius:9,padding:'8px 12px'}} onClick={()=>{setMatches(null);setAdviceOpen(v=>!v)}}>Suggest tools</button>
@@ -253,7 +253,7 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
       <span>{domainMenu.purpose}</span>
       <R519VisualNavigation domain={state.domain} onNavigate={open}/>
       <div className='o7-quick-menu' aria-label={domainMenu.label+' quick actions'}>
-       {quickActions.map(cap=><button key={cap.id} onClick={()=>open(cap.legacyRoute)} data-health={cap.availability.toLowerCase()}><b>{cap.label}</b><small>{cap.primaryAction} · {cap.availability==='READY'?'Ready':cap.availability==='HELD'?'Needs evidence / connection':cap.availability}</small></button>)}
+       {quickActions.map(cap=><button key={cap.id} type='button' onClick={()=>open(cap.legacyRoute)} data-r512-quick-route={cap.legacyRoute} data-health={cap.availability.toLowerCase()}><b>{cap.label}</b><small>{cap.primaryAction} · {cap.availability==='READY'?'Ready':cap.availability==='HELD'?'Needs evidence / connection':cap.availability}</small></button>)}
        {quickActions.length===0&&<em>No qualified tools in this area.</em>}
       </div>
      </section>}

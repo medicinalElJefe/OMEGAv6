@@ -38,7 +38,7 @@ export default function ForecastVisualWorkspaceR442({route,onNavigate,depth}:Pro
  const currentSummary=route==='Forecast'
   ?`${forecast.summary.corridorCount} admissible model routes remain over the selected horizon. The most supported route is ${forecast.summary.dominantMode||'not resolved'}.`
   :route==='Visual Instrument'
-   ?'See the current canonical packet through multiple visual lenses without changing the underlying state authority.'
+   ?'Visual Traversal: see the current canonical packet through multiple visual lenses without changing the underlying state authority. This is visual research, not media production.'
    :route==='Field'
     ?'Inspect the current relational field as one source-bound 20,736-cell membrane.'
     :route==='Data Motion'
@@ -47,12 +47,14 @@ export default function ForecastVisualWorkspaceR442({route,onNavigate,depth}:Pro
 
  return <section className='o7-native-workspace o7-forecast-visual-workspace' data-omega7-native='forecast.visual' data-route={route} data-address={address}>
   <header className='o7-native-head'>
-   <div><span>Explore · Forecast & Visual Field</span><h1>{route}</h1><p>Forecasts remain possible model futures, visual layers remain representations, and address-space motion remains distinct from physical motion.</p></div>
+   <div><span>Explore · Forecast & Visual Field</span><h1>{route==='Visual Instrument'?'Visual Traversal':route}</h1><p>Forecasts remain possible model futures, visual layers remain representations, and address-space motion remains distinct from physical motion.</p></div>
    <aside><b>State {record.stateId.toLocaleString()}</b><small>D{coords.d} · P{coords.p} · R{coords.r} · L{coords.l} · {record.metrics.decision}</small></aside>
   </header>
 
+  {route==='Visual Instrument'&&<section className='o7-science-intro' data-gateway-visual-traversal='true'><h2>Visual Traversal · research lenses</h2><p>Explore source-bound fields and historical transformations without changing the original source authority. For original artwork and media workflows, use the separate Creation Studio.</p><button type='button' onClick={()=>onNavigate('Create')}>Open Creation Studio</button></section>}
+
   {!instrumentOpen&&<section className='o7-science-intro'>
-   <span>Current view</span><h2>{route}</h2><p>{currentSummary}</p>
+   <span>Current view</span><h2>{route==='Visual Instrument'?'Source-field view':route}</h2><p>{currentSummary}</p>
    <div className='o7-science-plain-grid'>
     <div><span>Current state</span><b>{record.stateId.toLocaleString()}</b><small>decision {record.metrics.decision}</small></div>
     <div><span>Continuity / possibility</span><b>{record.metrics.continuity.toFixed(3)} / {record.metrics.plasticity.toFixed(3)}</b><small>model-state values, not probability of real-world destiny</small></div>
