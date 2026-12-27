@@ -108,9 +108,14 @@ async function prove(browser,label,viewport){
 
  // R806: Create exposes the real inherited SOMA executor without starting audio on navigation.
  await nav.getByRole('button',{name:/Create/i}).click();
- const createAction=page.locator('.o7-quick-menu button').filter({hasText:/Create/}).first();
- if(await createAction.count())await createAction.click();
- else await page.locator('.o7-capability-grid-r512 button').filter({hasText:/Create/}).first().click();
+ // Label and canonical route identity are independent. Verify both rather than
+ // falling back to a broad text search that could open a different surface.
+ const createAction=page.locator('.o7-quick-menu button[data-r512-quick-route="Create"]');
+ await createAction.waitFor({state:'visible',timeout:15000});
+ if(await createAction.count()!==1)throw Error(label+': expected one canonical Create quick action');
+ if((await createAction.locator('b').innerText()).trim()!=='Creation Studio')throw Error(label+': Create quick action lost its current Creation Studio label');
+ if(await page.locator('.o7-quick-menu button[data-r512-quick-route="Visual Instrument"]').count())throw Error(label+': Visual Traversal leaked into the creation shortcuts');
+ await createAction.click();
  await page.waitForFunction(()=>document.querySelector('.o7-main')?.getAttribute('data-native-route')==='Create',null,{timeout:20000});
  const temple=page.locator('[data-r805-create-sound-temple="true"]');
  await temple.waitFor({state:'visible',timeout:20000});
@@ -135,7 +140,7 @@ async function prove(browser,label,viewport){
  await context.close();
 }
 
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,executablePath:process.env.OMEGA_CHROMIUM_EXECUTABLE||undefined});
 try{
  await prove(browser,'desktop',{width:1440,height:960});
  await prove(browser,'mobile',{width:390,height:844});

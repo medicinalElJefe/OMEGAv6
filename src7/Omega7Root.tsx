@@ -253,7 +253,7 @@ function Omega7Shell({onOpenLegacyRoute,onExitToV6}:Props){
       <span>{domainMenu.purpose}</span>
       <R519VisualNavigation domain={state.domain} onNavigate={open}/>
       <div className='o7-quick-menu' aria-label={domainMenu.label+' quick actions'}>
-       {quickActions.map(cap=><button key={cap.id} onClick={()=>open(cap.legacyRoute)} data-health={cap.availability.toLowerCase()}><b>{cap.label}</b><small>{cap.primaryAction} · {cap.availability==='READY'?'Ready':cap.availability==='HELD'?'Needs evidence / connection':cap.availability}</small></button>)}
+       {quickActions.map(cap=><button key={cap.id} type='button' onClick={()=>open(cap.legacyRoute)} data-r512-quick-route={cap.legacyRoute} data-health={cap.availability.toLowerCase()}><b>{cap.label}</b><small>{cap.primaryAction} · {cap.availability==='READY'?'Ready':cap.availability==='HELD'?'Needs evidence / connection':cap.availability}</small></button>)}
        {quickActions.length===0&&<em>No qualified tools in this area.</em>}
       </div>
      </section>}
