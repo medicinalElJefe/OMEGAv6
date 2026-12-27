@@ -8,8 +8,8 @@ export const R519_VISUAL_NAVIGATION_SCHEMA='OMEGA_VISUAL_CAPABILITY_NAVIGATION_R
 const PRESENTATION:Record<Omega7Domain,{eyebrow:string;headline:string;description:string;glyph:string}>={
  HOME:{eyebrow:'THE FULL OMEGA FIELD',headline:'Every chamber has a purpose.',description:'From live traversal to historical systems: explore the actual capabilities carried by this runtime.',glyph:'Ω'},
  WORK:{eyebrow:'CONTINUITY OF WORK',headline:'Where your work keeps growing.',description:'Move between projects, memory and connected workspaces without losing the thread.',glyph:'W'},
- EXPLORE:{eyebrow:'ATLAS · PHASE · RELATIVITY',headline:'Explore the structure behind the view.',description:'Travel from planetary context into state spaces, geometry, phase motion, evidence and forecasts.',glyph:'Φ'},
- CREATE:{eyebrow:'VISUAL PROJECTION STUDIO',headline:'Give structure a living form.',description:'Bring existing rendering, creative instruments, visual data and outputs into one workspace.',glyph:'◈'},
+ EXPLORE:{eyebrow:'ATLAS · PHASE · RELATIVITY',headline:'Explore the structure behind the view.',description:'Travel from planetary context into state spaces, visual research, geometry, phase motion, evidence and forecasts.',glyph:'Φ'},
+ CREATE:{eyebrow:'CREATION WORKSPACE',headline:'Give structure a living form.',description:'Create browser artwork, manage renders and retain assets. Move image exports into the separate desktop production Studio.',glyph:'◈'},
  DEVELOP:{eyebrow:'RUNTIME · INTELLIGENCE · EXECUTION',headline:'Build the system that builds.',description:'Enter the available software, compute, integration and repair execution environments.',glyph:'Δ'},
  SYSTEM:{eyebrow:'PROOF · CANON · RECOVERY',headline:'Find the evidence behind each capability.',description:'Inspect the real authority, continuity ledger, system map and verification surfaces.',glyph:'Σ'}
 };

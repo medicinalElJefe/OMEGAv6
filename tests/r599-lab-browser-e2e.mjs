@@ -15,8 +15,8 @@ try{
   page.on('pageerror',e=>errors.push(String(e)));
   await page.goto(base+'/?omega7=1&r599='+Date.now(),{waitUntil:'domcontentloaded',timeout:45000});
   await page.locator('.o7-app[data-omega7="true"]').waitFor({state:'visible',timeout:30000});
-  await page.locator('.o7-nav-r519').getByRole('button',{name:'Create'}).click();
-  await page.locator('.o7-r519-portal[data-r519-visual-navigation="CREATE"] button[data-r519-direct="Visual Instrument"]').click();
+  await page.locator('.o7-nav-r519').getByRole('button',{name:'Explore'}).click();
+  await page.locator('.o7-r519-portal[data-r519-visual-navigation="EXPLORE"] button[data-r519-direct="Visual Instrument"]').click();
   await page.locator('[data-omega7-native="forecast.visual"][data-route="Visual Instrument"]').waitFor({state:'visible',timeout:30000});
   await page.locator('[data-r598-woven-lab-entry] button').first().click();
   const lab=page.locator('[data-r598-morphogenesis="true"]');await lab.waitFor({state:'visible',timeout:20000});

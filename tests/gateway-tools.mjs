@@ -13,6 +13,7 @@ try{
  for(const [text,expected] of Object.entries({
   'Please fix my code':'Development','Connect my phone':'Hybrid Link','open the portal':'Hybrid Link',
   'draw a picture':'Create','write music':'Create','my saved notes':'Memory','make an image':'Create',
+  'animate my picture':'Create','production studio':'Create','visual studio':'Create','visual traversal':'Visual Instrument','show me Seven-Star color traversal':'Visual Instrument',
   'teach me about geometry':'Atlas','train a neural network':'SAI Lab','show the weather':'Earth Now'
  })){
   const matches=matchDraft(text);

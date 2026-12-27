@@ -28,7 +28,8 @@ const intents:[RegExp,string[]][]=[
  [/\b(phones?|iphone|ipad|pair|pairing|devices?|portal|runner|hybrid link|connect my pc)\b/,['Hybrid Link']],
  [/\b(code|programming|debug|bugs?|compile|software|apps?|program|github)\b/,['Development','Quality Compiler','Build Out']],
  [/\b(repair|fix|build|install)\b/,['Build Out','Development']],
- [/\b(draw|paint|photos?|pictures?|art|images?|mural|illustration|canvas|design|album cover)\b/,['Create','Visual Instrument','Assets']],
+ [/\b(visual traversal|seven star|historical rh|source lenses|visual instrument)\b/,['Visual Instrument','Atlas','Traversal']],
+ [/\b(draw|paint|photos?|pictures?|art|images?|mural|illustration|canvas|design|album cover|production studio|creation studio|visual studio)\b/,['Create','Assets','Render Queue']],
  [/\b(music|songs?|audio|sound|beats?|lyrics?|videos?|movies?|animation)\b/,['Create','Assets','Render Queue']],
  [/\b(notes?|remember|memories|recall|conversations?|chats?|history)\b/,['Memory','Projects']],
  [/\b(learning|training|train|sai|crimson|neural)\b/,['SAI Lab','Kernel Intelligence']],
@@ -39,6 +40,8 @@ const intents:[RegExp,string[]][]=[
 const normalize=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 export function matchDraft(text:string){
  const clean=normalize(text.slice(0,1200));
+ // Old visible name is ambiguous; retain the route name itself for historical links.
+ if(clean==='visual studio'||clean==='production studio')return ['Create'];
  const exact=catalog.find(c=>[c.label,c.legacyRoute].some(name=>clean===normalize(name)));
  if(exact)return [exact.legacyRoute];
  const strong=intents.filter(([pattern])=>pattern.test(clean)).flatMap(([,routes])=>routes);

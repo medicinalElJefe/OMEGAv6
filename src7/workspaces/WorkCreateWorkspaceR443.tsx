@@ -52,7 +52,7 @@ export default function WorkCreateWorkspaceR443({route,onNavigate,depth,autoOpen
    :route==='Memory'
     ?'Carry notes, evidence, workflow history, and scars forward without pretending local continuity is model training or CanonState.'
     :route==='Create'
-     ?'Start from an outcome. OMEGA coordinates the existing tools needed to create, analyze, build, render, prove, or continue the work.'
+     ?'Create and export source-bound artwork in this browser. Visual Traversal is a separate research instrument, and the desktop Studio handles local music, photo and video production.'
      :route==='Render Queue'
       ?'Generate and byte-hash declared local artifacts while keeping rendered output distinct from physical or native-execution proof.'
       :'Inspect and hash actual selected file bytes without silently promoting them into the corpus, CanonState, Drive, or GitHub authority.';
@@ -63,6 +63,14 @@ export default function WorkCreateWorkspaceR443({route,onNavigate,depth,autoOpen
    <div><span>{route==='Create'||route==='Render Queue'||route==='Assets'?'Create':'Work'} · Continuity</span><h1>{route}</h1><p>{plain}</p></div>
    <aside><b>State {record.stateId.toLocaleString()}</b><small>{record.metrics.decision} · {modeCount} source mode evaluations</small></aside>
   </header>
+
+  {route==='Create'&&<section className='o7-native-surface' data-r881-create-studio='GOVERNED_CANON_EDITOR' data-gateway-creation-paths='true' aria-label='Browser artwork and desktop media handoff'>
+   <h2>Browser Creation &amp; Design Studio · full 20,736-state atlas</h2><p>WebGL2 geometry, local project registry, five export formats and source-bound SHA-256 receipts. Create artwork and export image bytes here; full photo layering, music timelines and local motion production belong to the separate desktop Studio. This is definitional rendering, not empirical measurement or native-device acceptance.</p>
+   <button type='button' aria-expanded={studioOpen} onClick={()=>setStudioOpen(v=>!v)}>{studioOpen?'Close Creation Studio':'Open Creation Studio'}</button>
+   {' '}<button type='button' onClick={()=>onNavigate('Visual Instrument')}>Explore Visual Traversal</button>
+   <details><summary>Continue artwork on my computer</summary><p>Export a PNG from the browser artwork editor, then open Gateway Home → Create → Studio on your computer. Import that PNG as an image layer alongside your own media; the original exported image remains unchanged. Browser and desktop project formats are separate. This page does not read your workstation files or establish an authenticated desktop session.</p><button type='button' onClick={()=>onNavigate('Hybrid Link')}>Inspect Computer &amp; Device Link</button></details>
+   {studioOpen&&<Suspense fallback={<p role='status'>Loading indexed creation studio…</p>}><CreationDesignStudioR881 address={address} onAddress={commit}/></Suspense>}
+  </section>}
 
   {!instrumentOpen&&<section className='o7-science-intro'>
    <span>Current context</span><h2>{route}</h2><p>{plain}</p>
@@ -76,12 +84,6 @@ export default function WorkCreateWorkspaceR443({route,onNavigate,depth,autoOpen
 
   {(route==='Projects'||route==='Assets')&&<SharedArtifactLibraryR864 onNavigate={onNavigate}/>}
   {(route==='Projects'||route==='Assets'||route==='Render Queue')&&<CreationBundleLibraryR1049 onNavigate={onNavigate}/>}
-
-  {route==='Create'&&<section className='o7-native-surface' data-r881-create-studio='GOVERNED_CANON_EDITOR'>
-   <h2>Creation & Design Studio · full 20,736-state atlas</h2><p>WebGL2 geometry, local project registry, five export formats and source-bound SHA-256 receipts. This is definitional rendering, not empirical measurement or native-device acceptance.</p>
-   <button type='button' aria-expanded={studioOpen} onClick={()=>setStudioOpen(v=>!v)}>{studioOpen?'Close Creation Studio':'Open Creation Studio'}</button>
-   {studioOpen&&<Suspense fallback={<p role='status'>Loading indexed creation studio…</p>}><CreationDesignStudioR881 address={address} onAddress={commit}/></Suspense>}
-  </section>}
 
   {route==='Create'&&<section data-r805-create-sound-temple='true' aria-label='Sound Temple' className='o7-native-surface'>
    <h2>Sound Temple · SOMA</h2>

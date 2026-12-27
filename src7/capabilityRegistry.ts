@@ -33,7 +33,7 @@ const DOMAIN_BY_ROUTE:Record<OmegaRouteName,Omega7Domain>={
  'Immersive Traversal':'EXPLORE',
  'Matter Traversal':'EXPLORE',
  'Extreme Traversal':'EXPLORE',
- 'Visual Instrument':'CREATE',
+ 'Visual Instrument':'EXPLORE',
  'Relativity':'EXPLORE',
  'Earth Now':'EXPLORE',
  'Forecast':'EXPLORE',
@@ -78,7 +78,8 @@ const LABEL_OVERRIDES:Partial<Record<OmegaRouteName,string>>={
  'Immersive Traversal':'Immersive Explorer',
  'Matter Traversal':'Matter Explorer',
  'Extreme Traversal':'Deep Explorer',
- 'Visual Instrument':'Visual Studio',
+ 'Visual Instrument':'Visual Traversal',
+ 'Create':'Creation Studio',
  'Earth Now':'Earth & Weather',
  'Atlas':'State Atlas',
  'Data Motion':'Motion Data',
@@ -105,7 +106,8 @@ const ACTION_OVERRIDES:Partial<Record<OmegaRouteName,string>>={
  'Command Center':'Ask or start a task',
  'Earth Now':'Open live Earth and weather',
  'Projects':'Open projects',
- 'Create':'Create something',
+ 'Create':'Open browser creation and artwork',
+ 'Visual Instrument':'Inspect source visual lenses and historical traversals',
  'Development':'Build or repair software',
  'Evidence & Proof':'Inspect evidence',
  'Hybrid Link':'Connect a computer or device',
@@ -144,7 +146,7 @@ export const OMEGA7_CAPABILITIES:readonly Omega7Capability[]=OMEGA_NAVIGATION.ma
   availability:healthForReality(reality),
   sourceBoundary:contract?.boundary||'UNKNOWN',
   primaryAction:ACTION_OVERRIDES[nav.name]||`Open ${LABEL_OVERRIDES[nav.name]||nav.name}`,
-  keywords:[nav.name,nav.group,nav.effect,nav.authority,contract?.family||'',contract?.purpose||'',nav.hint].join(' ').toLowerCase().split(/\s+/).filter(Boolean),
+  keywords:[nav.name,LABEL_OVERRIDES[nav.name]||'',nav.group,nav.effect,nav.authority,contract?.family||'',contract?.purpose||'',nav.hint,...(nav.name==='Create'?['artwork','studio','media','desktop','production']:nav.name==='Visual Instrument'?['visual traversal','research','phase','seven-star','source lenses']:[])].join(' ').toLowerCase().split(/\s+/).filter(Boolean),
   compatibility:'OMEGAV6_BRIDGE'
  };
 });
@@ -162,6 +164,10 @@ export function searchOmega7Capabilities(query:string){
  const q=normalizeSearch(query);
  if(!q)return OMEGA7_CAPABILITIES;
  const terms=q.split(/\s+/).filter(Boolean);
+ // Keep stored route names and IDs intact. The former ambiguous visible label
+ // now leads to the actual creation surface, while the exact original route
+ // remains searchable under its own name and its new research label.
+ if(q==='visual studio'||q==='production studio')return OMEGA7_CAPABILITIES.filter(c=>c.legacyRoute==='Create');
  return OMEGA7_CAPABILITIES
   .map(cap=>({cap,score:terms.reduce((n,t)=>{
    const label=normalizeSearch(cap.label),route=normalizeSearch(cap.legacyRoute),desc=normalizeSearch(cap.description),family=normalizeSearch(cap.family),keywords=normalizeSearch(cap.keywords.join(' '));

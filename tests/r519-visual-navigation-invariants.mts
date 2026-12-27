@@ -23,6 +23,9 @@ const exploreFeatured=quickActionsR512('EXPLORE');
 assert.ok(exploreFeatured.some(x=>x.legacyRoute==='Relativity'),'Science origin must remain directly reachable');
 assert.ok(exploreFeatured.some(x=>x.legacyRoute==='Traversal'),'R766 verified trajectory destination must be directly reachable from Explore');
 assert.ok(exploreFeatured.length<=6,'featured route capacity must not expand silently');
+const exploreDirect=[...exploreFeatured,...menuCapabilitiesR512('EXPLORE').filter(c=>!exploreFeatured.some(x=>x.id===c.id))].slice(0,9);
+assert.ok(exploreDirect.some(x=>x.legacyRoute==='Visual Instrument'),'Visual Traversal must be directly reachable inside the research constellation without dropping the prior six featured destinations');
+assert.ok(!menuCapabilitiesR512('CREATE').some(x=>x.legacyRoute==='Visual Instrument'),'Source visual research must stay out of the production menu');
 for(const word of ["R519VisualNavigation domain={state.domain} onNavigate={open}","R519VisualNavigation domain='HOME' onNavigate={open}","data-navigation-revision='R512'","data-design-revision='R519'","R512_DOMAIN_MENU.map","OmegaHomeR71","data-r510-visual-restoration","o7-recovered[data-r486-visible-convergence"]){
  if(word==="o7-recovered[data-r486-visible-convergence")continue;
  assert.ok(root.includes(word),'existing HOME/historical authority or new visual navigation missing: '+word);
