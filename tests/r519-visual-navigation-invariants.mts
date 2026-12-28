@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {OMEGA7_CAPABILITIES,OMEGA7_DOMAINS} from '../src7/capabilityRegistry.ts';
-import {R512_DOMAIN_MENU,menuCapabilitiesR512,quickActionsR512} from '../src7/capabilityMenuR512.ts';
+import {R512_DOMAIN_MENU,menuCapabilitiesR512,menuSectionsR512,quickActionsR512} from '../src7/capabilityMenuR512.ts';
 const root=readFileSync('src7/Omega7Root.tsx','utf8');
 const presentation=readFileSync('src7/visualNavigationR519.tsx','utf8');
 const style=readFileSync('src7/visualNavigationR519.css','utf8');
@@ -31,7 +31,17 @@ for(const word of ["R519VisualNavigation domain={state.domain} onNavigate={open}
  assert.ok(root.includes(word),'existing HOME/historical authority or new visual navigation missing: '+word);
 }
 assert.ok(root.includes("data-r486-visible-convergence='true'"),'recovered historical capabilities must remain accessible');
-assert.ok(root.includes('menuSectionsR512(menu.id).ready.length'),'sidebar numbers must come from capability metadata');
+// Every displayed counter represents all accessible tools, not just READY routes.
+for(const domain of OMEGA7_DOMAINS){
+ const rows=menuCapabilitiesR512(domain),{ready,gated}=menuSectionsR512(domain);
+ assert.deepEqual(ready.map(x=>x.id),rows.filter(x=>x.availability==='READY').map(x=>x.id),'ready count and identities must follow capability metadata: '+domain);
+ assert.deepEqual(gated.map(x=>x.id),rows.filter(x=>x.availability!=='READY').map(x=>x.id),'held/limited count and identities must follow capability metadata: '+domain);
+ assert.equal(ready.length+gated.length,rows.length,'sidebar total must include every accessible tool: '+domain);
+ assert.equal(new Set([...ready,...gated].map(x=>x.legacyRoute)).size,rows.length,'sidebar total cannot double-count routes: '+domain);
+}
+assert.ok(root.includes('{ready,gated}=menuSectionsR512(menu.id)')&&root.includes('total=ready.length+gated.length')&&root.includes("className='o7-r519-nav-count'>{total}"),'sidebar numbers must come from complete capability metadata');
+assert.ok(root.includes('summary=`${total} tools · ${ready.length} ready · ${gated.length} held or limited`')&&root.includes('aria-description={summary}'),'accessible sidebar description must distinguish ready and held/limited routes');
+assert.ok(browserTest.includes('sidebar metadata count')&&browserTest.includes('aria-description'),'actual browser must verify sidebar total and accessible status split');
 assert.ok(presentation.includes('onClick={()=>onNavigate(focus.legacyRoute)}'),'selected capability must launch real current route');
 assert.ok(presentation.includes('onClick={()=>onNavigate(cap.legacyRoute)}'),'all featured capability rails must launch real current routes');
 assert.ok(presentation.includes('onClick={()=>setSelectedIndex(i)}'),'visual nodes must change selection');
