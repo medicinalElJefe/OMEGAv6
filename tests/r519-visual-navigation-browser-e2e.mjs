@@ -25,6 +25,21 @@ async function prove(browser,label,viewport){
   await home.waitFor({state:'visible',timeout:30000});
   await home.locator('.r134-stage').waitFor({state:'visible',timeout:30000});
   await page.locator('.o7-r519-portal[data-r519-visual-navigation="HOME"]').waitFor({state:'visible',timeout:20000});
+  // Verify the actual sidebar against the rendered authoritative route directory.
+  // A non-ready tool remains reachable and must not disappear from the count.
+  const homeRoutes=new Set();
+  for(const name of ['Home','Work','Explore','Create','Develop','System']){
+   const button=nav.getByRole('button',{name,exact:true});
+   await button.click();
+   await page.waitForFunction(name=>document.querySelector('.o7-nav-r519 button.active')?.getAttribute('aria-label')===name,name,{timeout:10000});
+   const rows=await page.locator('.o7-route-directory-r913 button[data-r912-menu-route]').evaluateAll(es=>es.map(e=>({route:e.getAttribute('data-r912-menu-route'),status:e.querySelector('small')?.textContent})));
+   const count=Number(await button.locator('.o7-r519-nav-count').innerText());
+   const ready=rows.filter(r=>r.status==='Open').length;
+   if(!rows.length||rows.some(r=>!r.route||!['Open','Held','Limited'].includes(r.status))||new Set(rows.map(r=>r.route)).size!==rows.length||count!==rows.length)throw Error(label+': sidebar metadata count differs from route directory: '+name);
+   if(await button.getAttribute('aria-description')!==`${count} tools · ${ready} ready · ${count-ready} held or limited`)throw Error(label+': sidebar accessible status split differs from route directory: '+name);
+   if(name==='Home'){for(const r of rows)homeRoutes.add(r.route);if(homeRoutes.size!==44)throw Error(label+': complete Home route directory changed');}
+   else if(rows.some(r=>!homeRoutes.has(r.route)))throw Error(label+': sidebar domain invented a route: '+name);
+  }
   await nav.getByRole('button',{name:'Explore'}).click();
   const portal=page.locator('.o7-r519-portal[data-r519-visual-navigation="EXPLORE"]');
   await portal.waitFor({state:'visible',timeout:20000});
