@@ -1,0 +1,20 @@
+import assert from "node:assert/strict";import {pocketDiscoveryWorkerRoute,pocketDiscoveryRuntimeRoute} from "../src/pocketDiscovery/worker_adapter.mjs";import {registrationBytes} from "../src/pocketDiscovery/gateway_discovery.mjs";
+const kp=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]),pub=Buffer.from(await crypto.subtle.exportKey("spki",kp.publicKey)).toString("base64"),hex=b=>Buffer.from(b).toString("hex"),hash=async s=>hex(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)));
+const host="omega.example",token="1".repeat(64),phone="2".repeat(64),sid="a".repeat(32),ts=Date.now();
+let store={"unrelated-canonical-record":{unchanged:true}},calls=[],count=0;
+const env={POCKET_DISCOVERY_ENABLED:"1",POCKET_DISCOVERY_HOST:host,POCKET_DISCOVERY_OWNER_PUBLIC_SPKI:pub};
+const runtime={env,ctx:{storage:{transaction:async fn=>fn({get:async k=>structuredClone(store[k]),put:async(k,v)=>{store[k]=structuredClone(v)}})}}};
+env.OMEGA_RUNTIME={idFromName:n=>{calls.push(n);return n},get:()=>({fetch:req=>pocketDiscoveryRuntimeRoute(runtime,req)})};
+const rpc=async(j,expect,e=env,url="https://"+host+"/api/pocket/discovery")=>{let r=await pocketDiscoveryWorkerRoute(new Request(url,{method:"POST",headers:{"content-type":"application/json","origin":"https://"+host},body:JSON.stringify(j)}),e);if(expect===null)assert.equal(r,null);else assert.equal((await r.json()).state,expect);count++};
+let offer={v:1,sid,kind:"offer",from:"pc",ts,iv:"A".repeat(16),ct:"B".repeat(32)};
+let reg={action:"register",sid,expires:ts+300000,pcHash:await hash(token),phoneHash:await hash(phone),offer,signature:""};
+reg.signature=Buffer.from(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},kp.privateKey,registrationBytes(reg))).toString("base64");
+await rpc(reg,null,env,"https://"+host+"/api/health");
+await rpc(reg,"NOT_AVAILABLE",{...env,POCKET_DISCOVERY_ENABLED:"0"});
+await rpc(reg,"NOT_AVAILABLE",env,"https://foreign.example/api/pocket/discovery");
+await rpc(reg,"REGISTERED");await rpc({action:"read",sid,role:"phone",token:phone},"READY");await rpc({action:"read",sid,role:"phone",token},"NOT_AVAILABLE");
+await rpc({action:"answer",sid,role:"phone",token:phone,answer:{...offer,kind:"answer",from:"phone"}},"ACCEPTED");
+await rpc({action:"read",sid,role:"pc",token},"READY");
+assert.deepEqual(store["unrelated-canonical-record"],{unchanged:true});assert.equal(Object.keys(store).length,2);assert.ok(calls.every(x=>x==="gateway-pocket-discovery-r7-owner"));count+=3;
+await rpc({action:"revoke",sid,role:"pc",token},"REVOKED");await rpc({action:"read",sid,role:"phone",token:phone},"NOT_AVAILABLE");
+console.log(JSON.stringify({state:"PASSED_EXISTING_RUNTIME_ADAPTER_CONTRACT",checks:count,scope:"simulated durable transaction; not deployed",canonicalMutation:false,externalCalls:0}))
