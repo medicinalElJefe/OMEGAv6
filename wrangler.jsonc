@@ -16,7 +16,7 @@
     "not_found_handling": "single-page-application"
   },
   "r2_buckets": [{"binding":"OMEGA_ARCHIVE","bucket_name":"omegav6-private-archive"},{"binding":"OMEGA_ARCHIVE_BACKUP","bucket_name":"omegav6-private-archive-backup"}],
-  "vars": {"OMEGA_ARCHIVE_TOKEN_SHA256":"2daebb5e8798985fa63935ff34053257d5a3bc162310da39e6af2b83238d8737"},
+  "vars": {"POCKET_DISCOVERY_ENABLED":"1","POCKET_DISCOVERY_HOST":"omegav6.jeffdeweyeljefe.workers.dev","POCKET_DISCOVERY_OWNER_PUBLIC_SPKI":"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEyrUOkk3VYfCNaAwH24Qd9BDDosaX8nnHkNEkaviJjJJ6l7qjfONVahFZ5ftvgpIACZFNxuzd19iS/eYce34sTQ==","OMEGA_ARCHIVE_TOKEN_SHA256":"2daebb5e8798985fa63935ff34053257d5a3bc162310da39e6af2b83238d8737"},
   "ai": {
     "binding": "AI"
   },

@@ -41,6 +41,10 @@ jobs:
           node --version
       - name: Exercise address changes, fallback and cleanup for LF and CRLF
         run: node tests/r784-science-address-sync-invariants.mjs
+      - name: Pocket R8 signed discovery and isolated runtime contract
+        run: |
+          node tests/pocket_r8_test_gateway_discovery.mjs
+          node tests/pocket_r8_test_worker_adapter.mjs
       - name: R1072 real HTTP asset proof and natural process shutdown
         run: node tests/r1072-promoted-assets-runtime.mjs
       - name: R2309 music archive contract with 10000 synthetic audio candidates

@@ -1,3 +1,4 @@
+import {pocketDiscoveryWorkerRoute,pocketDiscoveryRuntimeRoute} from './pocketDiscovery/worker_adapter.mjs';
 import {cloudArchive} from './archive/cloudArchive.js';
 import {compileSaiCloudSource} from './execution/saiCloudCorpus.js';
 import {creationStudioApiR881} from './system/creationStudioApiR881.mjs';
@@ -191,6 +192,7 @@ async function probeFetchR130(request,env){
 }
 
 async function fetchR116(request,env){
+ const pocketDiscovery=await pocketDiscoveryWorkerRoute(request,env);if(pocketDiscovery)return pocketDiscovery;
  const archive=await cloudArchive(request,env);if(archive)return archive;
  const url=new URL(request.url),path=url.pathname,corsPath=path.startsWith('/api/hybrid/')||path.startsWith('/api/federation/')||path.startsWith('/api/execution/')||path.startsWith('/api/intelligence/r331/')||path.startsWith('/api/intelligence/r332/qti/')||path==='/api/earth/geocode'||path==='/api/chat'||path==='/api/health'||path==='/api/core-health'||path==='/api/system/convergence'||path==='/api/system/manifest'||path==='/api/system/operational';
  if(request.method==='OPTIONS'&&corsPath)return preflightR116(request);
@@ -230,6 +232,7 @@ async function fetchR116(request,env){
 
 export class OmegaRuntime extends OmegaRuntimeR115 {
  async fetch(request){
+  const pocketDiscovery=await pocketDiscoveryRuntimeRoute(this,request);if(pocketDiscovery)return pocketDiscovery;
   const url=new URL(request.url),path=url.pathname;
   const learningR331=await runtimeLearningR331(this,request);if(learningR331)return learningR331;
   if(path==='/missions'&&request.method==='POST'){
